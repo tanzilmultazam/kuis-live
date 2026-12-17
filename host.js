@@ -12,7 +12,8 @@ const G = () => `games/${pin}`;
 
 /* ---------- Bank soal & editor ---------- */
 let editingId = null, unsubBank = null, bank = {};
-const B = () => `banks/${db.uid()}`;
+const B = () => "bank"; // satu bank bersama untuk akun dosen yang diizinkan
+let allowed = false;
 const msg = (t) => ($("#setupMsg").textContent = t);
 
 function openEditor(id) {
@@ -27,28 +28,33 @@ function openEditor(id) {
   $("#editor").scrollIntoView({ behavior: "smooth" });
 }
 
-function renderAuth() {
+async function renderAuth() {
   const u = db.user();
-  $("#authInfo").textContent = u.google ? `Masuk sebagai ${u.email}` : "";
-  $("#btnLogin").classList.toggle("hidden", u.google);
-  $("#btnLogout").classList.toggle("hidden", !u.google);
-  $("#btnSave").disabled = !u.google;
-  $("#btnSave").title = u.google ? "" : "Masuk dengan Google untuk menyimpan";
+  allowed = false;
   if (unsubBank) { unsubBank(); unsubBank = null; }
   bank = {};
   if (u.google) {
-    unsubBank = db.on(B(), (v) => { bank = v || {}; renderBank(); });
-  } else {
-    renderBank();
-    openEditor(null); // tanpa login tetap bisa main sekali pakai
+    try { await db.get(B()); allowed = true; }
+    catch {
+      const email = u.email;
+      await db.signOut();
+      $("#authInfo").textContent = `Akun ${email} tidak diizinkan memakai layar dosen.`;
+    }
   }
+  if (allowed) $("#authInfo").textContent = `Masuk sebagai ${u.email}`;
+  else if (!u.google && !$("#authInfo").textContent.includes("tidak diizinkan")) $("#authInfo").textContent = "";
+  $("#btnLogin").classList.toggle("hidden", allowed);
+  $("#btnLogout").classList.toggle("hidden", !allowed);
+  document.querySelectorAll("#btnNew, #importFiles").forEach((el) => (el.closest("label") || el).classList.toggle("hidden", !allowed));
+  if (!allowed) $("#editor").classList.add("hidden");
+  if (allowed) unsubBank = db.on(B(), (v) => { bank = v || {}; renderBank(); });
+  else renderBank();
 }
 
 function renderBank() {
-  const u = db.user();
   const items = Object.entries(bank).sort((a, b) => (b[1].updated || 0) - (a[1].updated || 0));
-  $("#bankHint").textContent = !u.google
-    ? "Masuk dengan Google untuk menyimpan bank soal dan memakainya dari laptop mana pun. Tanpa login, soal hanya bisa dimainkan sekali pakai."
+  $("#bankHint").textContent = !allowed
+    ? "Layar dosen hanya untuk akun yang diizinkan. Silakan masuk dengan Google."
     : items.length ? "" : "Bank soal masih kosong. Klik + Kuis baru atau Impor file CSV.";
   $("#bankTable").classList.toggle("hidden", !items.length);
   $("#bankBody").innerHTML = items.map(([id, q]) => `<tr>
@@ -73,7 +79,8 @@ $("#bankBody").onclick = async (e) => {
 };
 
 $("#btnLogin").onclick = async () => {
-  try { await db.signInGoogle(); renderAuth(); }
+  $("#authInfo").textContent = "";
+  try { await db.signInGoogle(); await renderAuth(); }
   catch (err) { $("#authInfo").textContent = "Gagal masuk: " + (err.code || err.message); }
 };
 $("#btnLogout").onclick = async () => { await db.signOut(); renderAuth(); };
@@ -106,7 +113,7 @@ $("#btnSave").onclick = async () => {
 };
 
 $("#importFiles").onchange = async (e) => {
-  if (!db.user().google) { alert("Masuk dengan Google terlebih dahulu."); e.target.value = ""; return; }
+  if (!allowed) { e.target.value = ""; return; }
   const out = [];
   for (const f of e.target.files) {
     try { const n = await saveQuiz(newId(), titleFromFile(f.name), 5, await f.text()); out.push(`✔ ${f.name}: ${n} soal`); }

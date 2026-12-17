@@ -50,7 +50,13 @@ Klik **Masuk dengan Google** di layar dosen. Setelah masuk:
 - **Impor file CSV**: pilih satu atau beberapa file sekaligus. Tiap file menjadi satu kuis, dengan judul dari nama file (bisa diganti lewat **Edit**).
 - **Mainkan / Edit / Hapus** pada setiap kuis.
 
-Bank soal tersimpan di Firebase dan **hanya bisa dibaca akun Google Anda**, jadi bisa dipakai dari laptop mana pun tanpa membawa file. Tanpa login, soal tetap bisa dimainkan sekali pakai lewat tombol **Mainkan sekarang**.
+Bank soal tersimpan di Firebase sebagai **satu bank bersama** untuk akun dosen yang diizinkan, sehingga bisa dipakai dari laptop mana pun tanpa membawa file.
+
+## Pembatasan akses dosen
+
+Layar dosen (membuat sesi dan membuka bank soal) hanya bisa dipakai oleh email yang tercantum di *rules* Firebase. Mahasiswa tetap bisa bergabung dengan PIN tanpa login.
+
+Di `database.rules.json` dalam repo ini, email ditulis sebagai `EMAIL_DOSEN_1` dan `EMAIL_DOSEN_2` agar tidak terpublikasi. Versi yang terpasang di Firebase Console berisi email sebenarnya. Untuk menambah atau mengganti email, ubah langsung di **Realtime Database > Rules** pada Firebase Console, lalu klik **Publish**.
 
 ## Menjalankan kuis di kelas
 
