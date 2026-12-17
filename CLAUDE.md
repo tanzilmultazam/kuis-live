@@ -1,0 +1,64 @@
+# Kuis Live: panduan pengembangan
+
+Aplikasi kuis kelas langsung (mirip Kahoot) milik dosen Hukum Siber dan Blockchain, UMSIDA. Dipakai untuk post-test setelah kuliah, dengan peringkat langsung dan pacuan kuda.
+
+- Layar dosen: https://tanzilmultazam.github.io/kuis-live/host.html
+- Layar mahasiswa: https://tanzilmultazam.github.io/kuis-live/index.html (masuk lewat QR/PIN)
+- Hosting: GitHub Pages dari branch `main`, root. Setiap push ke `main` tayang dalam ~1 menit.
+- Backend: Firebase proyek `kuis-live-umsida`, Realtime Database di `asia-southeast1`, paket Spark (gratis).
+
+## Arsitektur
+
+Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
+
+| File | Isi |
+|---|---|
+| `host.html`, `host.js` | Layar dosen: login Google, bank soal, pengaturan sesi, lobi, soal, jawaban, pacuan, hasil akhir, CSV |
+| `index.html`, `player.js` | Layar mahasiswa (HP): PIN + Nama/NIM, tombol jawaban, hasil per soal |
+| `db.js` | Adapter basis data. Dua mode: Firebase (normal) dan demo lokal (`?demo=1`, BroadcastChannel; tab dosen = "server") |
+| `common.js` | Parser soal CSV, rumus poin, helper DOM |
+| `config.js` | Konfigurasi Firebase (apiKey memang publik; keamanan ada di rules) |
+| `database.rules.json` | Rules Realtime Database. Email dosen ditulis `EMAIL_DOSEN_1/2` (placeholder) |
+| `style.css` | Semua gaya |
+
+### Model data (Realtime Database)
+
+```
+bank/{quizId}            {title, limit, csv, n, updated}   hanya akun dosen yang diizinkan
+games/{pin}/host         uid dosen pembuat sesi             hanya email dosen yang diizinkan
+games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [text, options], [correct]}
+games/{pin}/players/{uid}  {name, at}                        ditulis mahasiswa sendiri, sekali
+games/{pin}/answers/{qKey}/{uid}  {c, at}                    sekali, hanya saat soal aktif, at = waktu server
+games/{pin}/scores/{uid} {name, score, correct, rank, of, last}  ditulis dosen
+```
+
+Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal berikutnya) … → `end`.
+
+### Prinsip yang harus dijaga
+
+1. **Kunci jawaban tidak pernah keluar dari laptop dosen** sebelum soal ditutup. `state.correct` baru ditulis pada fase `reveal`. Penilaian dilakukan di `host.js`.
+2. **Waktu jawab dicatat server** (`at: serverTimestamp`), dan rules menolak jawaban di luar `startAt + limitMs + 1000`.
+3. **Soal tidak tampil di HP secara bawaan** (anti salin ke AI). Opsi `Tampilkan soal di HP` menambahkan `text`/`options` ke `state`.
+4. **File soal dan email dosen tidak boleh masuk repo** (repo publik). `.gitignore` memblokir `*.csv`, `*.xlsx`, `soal*`, `hasil*`.
+5. **Rules di repo memakai placeholder email.** Versi aktif (dengan email asli) hanya di Firebase Console > Realtime Database > Rules. Bila rules diubah, ganti placeholder dengan email asli saat memasang di console, dan jangan commit email asli.
+
+## Cara kerja saat mengubah kode
+
+1. Uji lokal tanpa Firebase: `python3 -m http.server 8000`, buka `host.html?demo=1`, lalu beberapa tab `index.html?demo=1`. Uji otomatis dengan Playwright juga bisa (host + beberapa tab pemain dalam satu context).
+2. **Naikkan penanda versi** di semua impor dan tag `<script>` (`?v=N`) setiap kali file JS berubah, agar browser tidak memakai cache lama (GitHub Pages cache ±10 menit).
+3. Commit dan push ke `main`, tunggu ±1 menit, lalu cek file yang tayang dengan `fetch(..., {cache: "no-store"})`.
+4. Bila mengubah struktur data, perbarui `database.rules.json` dan pasang di Firebase Console (tab Rules > Publish).
+5. Bahasa antarmuka: Indonesia. Jangan gunakan `alert/confirm` baru tanpa alasan kuat.
+
+## Format soal (CSV, pemisah `;` atau tab)
+
+- Benar/Salah: `pernyataan ; B/S ; penjelasan`
+- Pilihan ganda (2–4 opsi): `soal ; A ; B ; C ; D ; kunci A-D ; penjelasan`
+- Teks yang mengandung `;` diapit tanda kutip ganda. Baris diawali `#` diabaikan. Baris judul `soal;...` dilewati.
+
+## Batas yang diketahui
+
+- Paket Spark: maksimal 100 koneksi serentak per proyek (aman ±90 mahasiswa).
+- Rekap skor ada di memori tab dosen; me-*refresh* tab dosen saat kuis berjalan menghilangkan rekap.
+- Identitas mahasiswa hanya Nama/NIM yang diketik sendiri; satu orang bisa masuk dua kali dari dua perangkat.
+- Login Google dosen memakai `signInWithPopup`; pemblokir pop-up bisa menggagalkannya.
