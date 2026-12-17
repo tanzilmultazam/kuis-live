@@ -55,6 +55,9 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - Benar/Salah: `pernyataan ; B/S ; penjelasan`
 - Pilihan ganda (2–4 opsi): `soal ; A ; B ; C ; D ; kunci A-D ; penjelasan`
 - Teks yang mengandung `;` diapit tanda kutip ganda. Baris diawali `#` diabaikan. Baris judul `soal;...` dilewati.
+- Template (format + kaidah mutu soal) dibuat di browser dari `TEMPLATE` di `common.js`, tombol *Unduh template soal*.
+- `lengthBias()` di `common.js` memperingatkan bila kunci terlalu sering menjadi opsi terpanjang (peringatan saat simpan/impor, label ⚠ di bank soal). Latar: kuis Bab 7 pada 17 Des 2026 bisa ditebak dari panjang opsi.
+- CSV hasil: `S1..Sn` benar/salah, `J1..Jn` huruf yang dipilih, `W1..Wn` waktu jawab (detik), baris `KUNCI` di bawah.
 
 ## Batas yang diketahui
 

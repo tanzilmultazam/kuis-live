@@ -50,3 +50,45 @@ export function parseQuestions(text) {
   if (!qs.length) throw new Error("Tidak ada soal yang valid.");
   return qs;
 }
+
+/* ---------- Pemeriksa bias panjang opsi ----------
+ Bila kunci terlalu sering menjadi opsi terpanjang, mahasiswa bisa menebak tanpa memahami soal. */
+export function lengthBias(qs) {
+  const mc = qs.map((q, i) => ({ q, i })).filter(({ q }) => !q.tf && q.options.length >= 3);
+  const hits = mc.filter(({ q }) => {
+    const L = q.options.map((o) => o.length), k = L[q.correct];
+    const other = Math.max(...L.filter((_, j) => j !== q.correct));
+    return k > other * 1.1; // kunci jelas lebih panjang (>10%) dari opsi lain
+  }).map(({ i }) => i + 1);
+  const expected = mc.reduce((s, { q }) => s + 1 / q.options.length, 0);
+  const warn = mc.length >= 4 && hits.length >= 3 && hits.length > expected + 0.2 * mc.length;
+  return { n: mc.length, hits, warn };
+}
+export const biasText = (b) => b.warn
+  ? `⚠ Kunci adalah opsi terpanjang pada ${b.hits.length} dari ${b.n} soal pilihan ganda (soal ${b.hits.join(", ")}). Mahasiswa bisa menebak dari panjang opsi; samakan panjang pengecoh.`
+  : "";
+
+/* ---------- Template soal ---------- */
+export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
+# Simpan sebagai .csv (UTF-8). Satu soal per baris. Pemisah: titik koma (;).
+# Baris yang diawali # diabaikan. Hapus atau biarkan baris panduan ini.
+#
+# FORMAT 1, Benar/Salah:   pernyataan ; B atau S ; penjelasan
+# FORMAT 2, Pilihan ganda: soal ; opsi A ; opsi B ; opsi C ; opsi D ; kunci (A-D) ; penjelasan
+#   - Boleh 2-4 opsi; kosongkan kolom opsi yang tidak dipakai, kolom kunci tetap di posisi ke-6.
+#   - Teks yang mengandung titik koma diapit tanda kutip ganda: "teks; lanjutan".
+#   - Benar/Salah dan pilihan ganda boleh dicampur dalam satu file.
+#
+# KAIDAH MUTU SOAL (agar tidak bisa ditebak):
+#   1. Panjang keempat opsi setara (selisih maksimal ±20%). Kunci JANGAN selalu opsi terpanjang atau terlengkap.
+#   2. Sebar posisi kunci: A, B, C, D masing-masing ±25%, tanpa pola berurutan.
+#   3. Pengecoh masuk akal: miskonsepsi yang nyata, bukan pernyataan absurd.
+#   4. Hindari kata mutlak (selalu, tidak pernah, mustahil) hanya pada pengecoh.
+#   5. Benar/Salah: jumlah B dan S seimbang; hindari kata mutlak sebagai petunjuk jawaban S.
+#   6. Penjelasan singkat menyebut dasar (bab/subbab/pasal), tampil setelah soal ditutup.
+#
+# CONTOH (hapus tanda # di depan untuk memakainya):
+# Fungsi hash mengenkripsi isi transaksi.;S;Salah. Hash menjaga integritas, bukan kerahasiaan.
+# Finalitas pada Proof of Work bersifat;Langsung final setelah satu blok ditambang;Probabilistik dan makin kuat seiring blok baru;Ditentukan oleh suara mayoritas validator;Final setelah disahkan oleh pengembang inti;B;Peluang pembatalan menurun seiring bertambahnya blok.
+soal;A;B;C;D;kunci;penjelasan
+`;

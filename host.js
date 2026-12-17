@@ -1,5 +1,5 @@
 import { connect, mode, TS } from "./db.js?v=6";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions } from "./common.js?v=6";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, lengthBias, biasText, TEMPLATE } from "./common.js?v=7";
 
 const db = await connect({ owner: true });
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -51,6 +51,12 @@ async function renderAuth() {
   else renderBank();
 }
 
+const biasCache = {};
+function biasOf(csv) {
+  if (!(csv in biasCache)) { try { biasCache[csv] = biasText(lengthBias(parseQuestions(csv))); } catch { biasCache[csv] = ""; } }
+  return biasCache[csv];
+}
+
 function renderBank() {
   const items = Object.entries(bank).sort((a, b) => (b[1].updated || 0) - (a[1].updated || 0));
   $("#bankHint").textContent = !allowed
@@ -58,7 +64,7 @@ function renderBank() {
     : items.length ? "" : "Bank soal masih kosong. Klik + Kuis baru atau Impor file CSV.";
   $("#bankTable").classList.toggle("hidden", !items.length);
   $("#bankBody").innerHTML = items.map(([id, q]) => `<tr>
-    <td><b>${esc(q.title)}</b></td><td>${q.n || "?"}</td>
+    <td><b>${esc(q.title)}</b>${biasOf(q.csv) ? ` <span class="warnchip" title="${esc(biasOf(q.csv))}">⚠ kunci terpanjang</span>` : ""}</td><td>${q.n || "?"}</td>
     <td class="muted">${q.updated ? new Date(q.updated).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : ""}</td>
     <td style="text-align:right;white-space:nowrap">
       <button class="btn" data-act="play" data-id="${id}">Mainkan</button>
@@ -85,6 +91,12 @@ $("#btnLogin").onclick = async () => {
 };
 $("#btnLogout").onclick = async () => { await db.signOut(); renderAuth(); };
 $("#btnNew").onclick = () => openEditor(null);
+function downloadTemplate() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + TEMPLATE], { type: "text/csv" }));
+  a.download = "template-soal-kuis-live.csv"; a.click();
+}
+document.querySelectorAll(".btnTemplate").forEach((b) => (b.onclick = (e) => { e.preventDefault(); downloadTemplate(); }));
 $("#btnCancel").onclick = () => { $("#editor").classList.add("hidden"); editingId = null; };
 $("#file").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
@@ -100,7 +112,7 @@ async function saveQuiz(id, title, csv) {
   const limit = Number($("#limit").value);
   const qs = parseQuestions(csv); // validasi dulu
   await db.set(`${B()}/${id}`, { title, limit, csv, n: qs.length, updated: TS });
-  return qs.length;
+  return { n: qs.length, warn: biasText(lengthBias(qs)) };
 }
 
 $("#btnSave").onclick = async () => {
@@ -108,8 +120,8 @@ $("#btnSave").onclick = async () => {
   if (!t) return msg("Isi judul kuis.");
   try {
     const id = editingId || newId();
-    const n = await saveQuiz(id, t, $("#paste").value);
-    editingId = id; $("#editorTitle").textContent = "Edit kuis"; msg(`Tersimpan: ${n} soal.`);
+    const { n, warn } = await saveQuiz(id, t, $("#paste").value);
+    editingId = id; $("#editorTitle").textContent = "Edit kuis"; msg(`Tersimpan: ${n} soal.` + (warn ? "\n" + warn : ""));
   } catch (err) { msg(err.message); }
 };
 
@@ -117,7 +129,7 @@ $("#importFiles").onchange = async (e) => {
   if (!allowed) { e.target.value = ""; return; }
   const out = [];
   for (const f of e.target.files) {
-    try { const n = await saveQuiz(newId(), titleFromFile(f.name), await f.text()); out.push(`✔ ${f.name}: ${n} soal`); }
+    try { const { n, warn } = await saveQuiz(newId(), titleFromFile(f.name), await f.text()); out.push(`✔ ${f.name}: ${n} soal` + (warn ? "\n   " + warn : "")); }
     catch (err) { out.push(`✖ ${f.name}: ${err.message}`); }
   }
   e.target.value = "";
@@ -228,10 +240,14 @@ async function endQuestion() {
     const r = res[u] || (res[u] = { name: players[u].name, score: 0, correct: 0, timeMs: 0, perQ: [] });
     const a = ans[u];
     let ok = false, pts = 0, answered = false;
+    r.ans = r.ans || []; r.sec = r.sec || [];
+    r.ans[idx] = "-"; r.sec[idx] = "";
     if (a && typeof a.c === "number") {
       const el = a.at - curStart;
       if (el <= limitMs + 500) {
         answered = true; dist[a.c] = (dist[a.c] || 0) + 1;
+        r.ans[idx] = q.tf ? ["B", "S"][a.c] : LETTERS[a.c];
+        r.sec[idx] = (Math.max(0, el) / 1000).toFixed(1).replace(".", ",");
         ok = a.c === q.correct;
         if (ok) { pts = points(el, limitMs); r.correct++; r.timeMs += Math.max(0, el); }
       }
@@ -293,9 +309,12 @@ async function finish() {
 
 $("#btnCsv").onclick = () => {
   const ranked = ranking();
-  const head = ["Peringkat", "Nama/NIM", "Skor", "Jumlah benar", "Nilai 0-100", ...Q.map((_, i) => "S" + (i + 1))];
-  const rows = ranked.map((r, i) => [i + 1, r.name, r.score, r.correct, Math.round(r.correct / Q.length * 100), ...Q.map((_, j) => r.perQ[j] ?? 0)]);
-  const csv = [head, ...rows].map((row) => row.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const head = ["Peringkat", "Nama/NIM", "Skor", "Jumlah benar", "Nilai 0-100", ...Q.map((_, i) => "S" + (i + 1)),
+    ...Q.map((_, i) => "J" + (i + 1)), ...Q.map((_, i) => "W" + (i + 1) + " (detik)")];
+  const rows = ranked.map((r, i) => [i + 1, r.name, r.score, r.correct, Math.round(r.correct / Q.length * 100), ...Q.map((_, j) => r.perQ[j] ?? 0),
+    ...Q.map((_, j) => (r.ans && r.ans[j]) || "-"), ...Q.map((_, j) => (r.sec && r.sec[j]) || "")]);
+  const keyRow = ["", "KUNCI", "", "", "", ...Q.map(() => ""), ...Q.map((q) => q.tf ? ["B", "S"][q.correct] : LETTERS[q.correct]), ...Q.map(() => "")];
+  const csv = [head, ...rows, keyRow].map((row) => row.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
   a.download = `hasil-${title.replace(/[^\w-]+/g, "_")}-${pin}.csv`; a.click();

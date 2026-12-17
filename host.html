@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kuis Live - Layar Dosen</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 </head>
 <body>
@@ -26,6 +26,7 @@
       <div class="row spread">
         <h2>Bank soal saya</h2>
         <div class="row">
+          <button class="btn ghost btnTemplate" title="Format dan kaidah penulisan soal">Unduh template soal</button>
           <label class="btn ghost" style="cursor:pointer">Impor file CSV<input type="file" id="importFiles" accept=".csv,.txt,.tsv" multiple hidden></label>
           <button class="btn" id="btnNew">+ Kuis baru</button>
         </div>
@@ -46,7 +47,7 @@
         <input id="title" placeholder="Judul kuis, mis. Post-test Bab 7" style="flex:1">
         <label class="btn ghost" style="cursor:pointer">Muat file CSV<input type="file" id="file" accept=".csv,.txt,.tsv" hidden></label>
       </div>
-      <p class="muted" style="margin-top:14px">Satu soal per baris. Benar/Salah: <code>pernyataan ; B/S ; penjelasan</code> · Pilihan ganda: <code>soal ; A ; B ; C ; D ; kunci ; penjelasan</code></p>
+      <p class="muted" style="margin-top:14px">Satu soal per baris. Benar/Salah: <code>pernyataan ; B/S ; penjelasan</code> · Pilihan ganda: <code>soal ; A ; B ; C ; D ; kunci ; penjelasan</code> · <a href="#" class="btnTemplate">unduh template</a></p>
       <textarea id="paste" placeholder="Fungsi hash mengenkripsi isi transaksi.;S;Hash menjaga integritas (7.3)."></textarea>
       <div class="row" style="margin-top:12px;justify-content:flex-end">
         <span class="muted" id="setupMsg" style="flex:1;white-space:pre-wrap"></span>
@@ -111,6 +112,6 @@
     <div class="panel" style="margin-top:18px"><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=7"></script>
+<script type="module" src="host.js?v=8"></script>
 </body>
 </html>
