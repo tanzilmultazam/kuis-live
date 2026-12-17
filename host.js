@@ -9,6 +9,9 @@ let players = {};            // uid -> {name}
 const res = {};              // uid -> {name, score, correct, timeMs, perQ: []}
 let unsubAns = null, tick = null, ending = false, curStart = 0;
 let unsubPlayers = null, csvDone = false, closed = false;
+let nTeams = 0, teamScoreMode = "avg", vehicle = "horse";
+const T = {};                // nomor kelompok -> {score, correct, perQ: [], members}
+const VEH = { horse: "🏇", car: "🏎️" };
 const G = () => `games/${pin}`;
 
 /* ---------- Bank soal & editor ---------- */
@@ -146,6 +149,7 @@ $("#btnCreate").onclick = async () => {
 async function startSession(qs, t) {
   Q = qs; title = t;
   limitMs = Number($("#limit").value) * 1000; showText = $("#showOnPhone").checked;
+  nTeams = Number($("#teams").value); teamScoreMode = $("#teamScore").value; vehicle = $("#vehicle").value;
   msg("Membuat sesi...");
   try {
     for (let i = 0; i < 20; i++) {
@@ -153,7 +157,7 @@ async function startSession(qs, t) {
       if (!(await db.get(`${G()}/host`))) break;
     }
     await db.set(`${G()}/host`, db.uid());
-    await db.update(G(), { title, created: TS, state: { phase: "lobby", total: Q.length } });
+    await db.update(G(), { title, created: TS, state: { phase: "lobby", total: Q.length, ...(nTeams ? { teams: nTeams } : {}) } });
   } catch (err) { msg("Gagal membuat sesi: " + err.message); return; }
   openLobby();
 }
@@ -163,9 +167,18 @@ try {
   const ps = JSON.parse(localStorage.getItem("kuislive_settings") || "{}");
   if (ps.limit) $("#limit").value = String(ps.limit);
   if (typeof ps.show === "boolean") $("#showOnPhone").checked = ps.show;
+  if (ps.teams != null) $("#teams").value = String(ps.teams);
+  if (ps.teamScore) $("#teamScore").value = ps.teamScore;
+  if (ps.vehicle) $("#vehicle").value = ps.vehicle;
 } catch {}
-const saveSettings = () => localStorage.setItem("kuislive_settings", JSON.stringify({ limit: Number($("#limit").value), show: $("#showOnPhone").checked }));
-$("#limit").onchange = saveSettings; $("#showOnPhone").onchange = saveSettings;
+const syncTeamBox = () => $("#teamScoreBox").classList.toggle("hidden", $("#teams").value === "0");
+syncTeamBox();
+const saveSettings = () => {
+  syncTeamBox();
+  localStorage.setItem("kuislive_settings", JSON.stringify({ limit: Number($("#limit").value), show: $("#showOnPhone").checked,
+    teams: Number($("#teams").value), teamScore: $("#teamScore").value, vehicle: $("#vehicle").value }));
+};
+["#limit", "#showOnPhone", "#teams", "#teamScore", "#vehicle"].forEach((id) => ($(id).onchange = saveSettings));
 
 renderAuth();
 
@@ -175,18 +188,26 @@ function joinUrl() {
 }
 
 function openLobby() {
-  $("#lobbyTitle").textContent = `${title} (${Q.length} soal, ${limitMs / 1000} detik/soal, soal ${showText ? "tampil" : "tidak tampil"} di HP)`;
+  $("#lobbyTitle").textContent = `${title} (${Q.length} soal, ${limitMs / 1000} detik/soal, soal ${showText ? "tampil" : "tidak tampil"} di HP` +
+    (nTeams ? `, ${nTeams} kelompok, nilai ${teamScoreMode === "all" ? "hanya bila semua benar" : "rata-rata anggota"})` : ", individu)");
   $("#pin").textContent = pin;
   const url = joinUrl();
   $("#joinUrl").textContent = url.replace(/^https?:\/\//, "");
   try { const qr = qrcode(0, "M"); qr.addData(url); qr.make(); $("#qr").innerHTML = qr.createSvgTag({ scalable: true, margin: 2 }); } catch { $("#qr").textContent = ""; }
   unsubPlayers = db.on(`${G()}/players`, (v) => {
     players = v || {};
-    for (const [u, p] of Object.entries(players)) if (!res[u]) res[u] = { name: p.name, score: 0, correct: 0, timeMs: 0, perQ: [] };
-    const names = Object.values(players).map((p) => p.name);
-    $("#nPlayers").textContent = names.length;
-    $("#chips").innerHTML = names.map((n) => `<span class="chip">${esc(n)}</span>`).join("");
-    $("#btnStart").disabled = names.length === 0;
+    if (idx < 0) for (const u of Object.keys(res)) if (!players[u]) delete res[u]; // keluar saat lobi
+    for (const [u, p] of Object.entries(players)) {
+      if (!res[u]) res[u] = { name: p.name, score: 0, correct: 0, timeMs: 0, perQ: [] };
+      if (idx < 0) { res[u].name = p.name; res[u].team = p.team || 0; } // ubah data saat lobi
+    }
+    const list = Object.values(players).sort((a, b) => a.name.localeCompare(b.name));
+    $("#nPlayers").textContent = list.length;
+    if (nTeams) {
+      const groups = Array.from({ length: nTeams }, (_, i) => list.filter((p) => p.team === i + 1));
+      $("#chips").innerHTML = groups.map((g, i) => `<div class="teamgrp"><h4>Kelompok ${i + 1} (${g.length})</h4>${g.map((p) => `<span class="chip">${esc(p.name)}</span>`).join(" ") || '<span class="muted">belum ada</span>'}</div>`).join("");
+    } else $("#chips").innerHTML = list.map((p) => `<span class="chip">${esc(p.name)}</span>`).join("");
+    $("#btnStart").disabled = list.length === 0;
   });
   show("s-lobby");
 }
@@ -256,9 +277,12 @@ async function endQuestion() {
     r.score += pts; r.perQ[idx] = ok ? 1 : 0;
     r._last = { ok, pts, answered };
   }
-  const ranked = ranking();
+  if (nTeams) scoreTeams();
+  const ranked = ranking(), tr = teamRanking();
   ranked.forEach((r, i) => {
     scoreUpd[r.uid] = { name: r.name, score: r.score, correct: r.correct, rank: i + 1, of: ranked.length, last: res[r.uid]._last };
+    const k = res[r.uid].team, ti = tr.findIndex((t) => t.k === k);
+    if (nTeams && ti >= 0) scoreUpd[r.uid].team = { k, score: tr[ti].score, rank: ti + 1, of: tr.length, allOk: T[k]._allOk };
   });
   await db.update(G(), { scores: scoreUpd, state: { phase: "reveal", idx, qKey, total: Q.length, correct: q.correct, nOpt: q.options.length } });
 
@@ -271,6 +295,27 @@ async function endQuestion() {
   show("s-reveal");
 }
 
+/* ---------- Kelompok ----------
+ Nilai kelompok per soal: rata-rata poin anggota (anggota salah/tidak menjawab = 0, sehingga menurunkan nilai kelompok),
+ atau, pada mode "all", poin hanya diberikan bila semua anggota benar. */
+function scoreTeams() {
+  const members = {};
+  for (const u of Object.keys(players)) { const r = res[u]; if (r && r.team) (members[r.team] = members[r.team] || []).push(r); }
+  for (const [k, ms] of Object.entries(members)) {
+    const t = T[k] || (T[k] = { score: 0, correct: 0, perQ: [] });
+    const allOk = ms.every((r) => r._last && r._last.ok);
+    const avg = Math.round(ms.reduce((s, r) => s + ((r._last && r._last.pts) || 0), 0) / ms.length);
+    const pts = teamScoreMode === "all" && !allOk ? 0 : avg;
+    t.score += pts; t.perQ[idx] = allOk ? 1 : 0; if (allOk) t.correct++;
+    t.members = ms.length; t._allOk = allOk;
+  }
+}
+function teamRanking() {
+  return Object.entries(T).map(([k, t]) => ({ k: Number(k), ...t }))
+    .sort((a, b) => b.score - a.score || b.correct - a.correct || a.k - b.k);
+}
+const memberNames = (k) => Object.values(res).filter((r) => r.team === k).map((r) => r.name);
+
 function ranking() {
   return Object.entries(res).map(([uid, r]) => ({ uid, ...r }))
     .sort((a, b) => b.score - a.score || b.correct - a.correct || a.timeMs - b.timeMs || a.name.localeCompare(b.name));
@@ -278,20 +323,29 @@ function ranking() {
 
 /* ---------- Pacuan ---------- */
 $("#btnToRace").onclick = () => {
-  const ranked = ranking(), top = ranked.slice(0, 10);
   const maxPossible = Math.max(1, (idx + 1) * 1000);
-  $("#raceInfo").textContent = `Setelah soal ${idx + 1} dari ${Q.length} · 10 teratas dari ${ranked.length}`;
+  const pos = (score) => Math.min(78, 3 + (score / maxPossible) * 75);
+  const ic = VEH[vehicle] || VEH.horse, laneCls = vehicle === "car" ? "lane car" : "lane";
+  let top, label, prevOf, info;
+  if (nTeams) {
+    const tr = teamRanking(); top = tr.slice(0, 20);
+    label = (t) => `Kelompok ${t.k} (${t.members} org) · ${t.score}`; prevOf = (t) => T[t.k];
+    info = `Setelah soal ${idx + 1} dari ${Q.length} · ${tr.length} kelompok`;
+  } else {
+    const ranked = ranking(); top = ranked.slice(0, 10);
+    label = (r) => `${r.name} · ${r.score}`; prevOf = (r) => res[r.uid];
+    info = `Setelah soal ${idx + 1} dari ${Q.length} · 10 teratas dari ${ranked.length}`;
+    ranked.slice(10).forEach((r) => { res[r.uid]._prev = pos(r.score); }); // posisi untuk yang di luar 10 besar
+  }
+  $("#raceInfo").textContent = info;
   const track = $("#track");
-  track.innerHTML = top.map((r, i) => `<div class="lane"><span class="rk">${i + 1}</span><div class="horse" data-u="${r.uid}" style="left:${r._prev || 0}%"><span class="h">🏇</span><span class="lbl">${esc(r.name)} · ${r.score}</span></div><div class="finish"></div></div>`).join("");
+  track.innerHTML = top.map((r, i) => `<div class="${laneCls}"><span class="rk">${i + 1}</span><div class="horse" data-i="${i}" style="left:${prevOf(r)._prev || 0}%"><span class="h">${ic}</span><span class="lbl">${esc(label(r))}</span></div><div class="finish"></div></div>`).join("");
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    top.forEach((r) => {
-      const pos = Math.min(78, 3 + (r.score / maxPossible) * 75);
-      const el = track.querySelector(`[data-u="${r.uid}"]`); if (el) el.style.left = pos + "%";
-      res[r.uid]._prev = pos;
+    top.forEach((r, i) => {
+      const el = track.querySelector(`[data-i="${i}"]`); if (el) el.style.left = pos(r.score) + "%";
+      prevOf(r)._prev = pos(r.score);
     });
   }));
-  // simpan posisi juga untuk yang di luar 10 besar
-  ranked.slice(10).forEach((r) => { res[r.uid]._prev = Math.min(78, 3 + (r.score / maxPossible) * 75); });
   $("#btnNext").textContent = idx + 1 >= Q.length ? "Lihat hasil akhir" : "Soal berikutnya";
   db.update(`${G()}/state`, { phase: "race" });
   show("s-race");
@@ -301,21 +355,30 @@ $("#btnToRace").onclick = () => {
 async function finish() {
   const ranked = ranking();
   await db.set(`${G()}/state`, { phase: "end", total: Q.length });
-  const p = [ranked[1], ranked[0], ranked[2]];
-  $("#podium").innerHTML = p.map((r, i) => r ? `<div class="p${[2, 1, 3][i]}"><div style="font-size:2rem">${["🥈", "🥇", "🥉"][i]}</div><b>${esc(r.name)}</b><div>${r.score} poin</div><div class="muted">${r.correct}/${Q.length} benar</div></div>` : "").join("");
-  $("#final").innerHTML = `<tr><th>#</th><th>Nama / NIM</th><th>Skor</th><th>Benar</th><th>Nilai (0-100)</th></tr>` +
-    ranked.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${r.score}</td><td>${r.correct}/${Q.length}</td><td>${Math.round(r.correct / Q.length * 100)}</td></tr>`).join("");
+  const tr = teamRanking();
+  const podiumOf = nTeams ? tr.map((t) => ({ name: `Kelompok ${t.k}`, score: t.score, sub: `${t.correct}/${Q.length} soal semua benar · ${t.members} org` }))
+    : ranked.map((r) => ({ name: r.name, score: r.score, sub: `${r.correct}/${Q.length} benar` }));
+  const p = [podiumOf[1], podiumOf[0], podiumOf[2]];
+  $("#podium").innerHTML = p.map((r, i) => r ? `<div class="p${[2, 1, 3][i]}"><div style="font-size:2rem">${["🥈", "🥇", "🥉"][i]}</div><b>${esc(r.name)}</b><div>${r.score} poin</div><div class="muted">${esc(r.sub)}</div></div>` : "").join("");
+  ["#finalTeamHead", "#finalTeam", "#finalIndHead"].forEach((id) => $(id).classList.toggle("hidden", !nTeams));
+  $("#finalTeam").innerHTML = `<tr><th>#</th><th>Kelompok</th><th>Skor</th><th>Soal semua benar</th><th>Anggota</th></tr>` +
+    tr.map((t, i) => `<tr><td>${i + 1}</td><td>Kelompok ${t.k}</td><td>${t.score}</td><td>${t.correct}/${Q.length}</td><td>${esc(memberNames(t.k).join(", "))}</td></tr>`).join("");
+  $("#final").innerHTML = `<tr><th>#</th><th>Nama / NIM</th>${nTeams ? "<th>Kelompok</th>" : ""}<th>Skor</th><th>Benar</th><th>Nilai (0-100)</th></tr>` +
+    ranked.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td>${nTeams ? `<td>${r.team || "-"}</td>` : ""}<td>${r.score}</td><td>${r.correct}/${Q.length}</td><td>${Math.round(r.correct / Q.length * 100)}</td></tr>`).join("");
   show("s-end");
 }
 
 $("#btnCsv").onclick = () => {
   const ranked = ranking();
-  const head = ["Peringkat", "Nama/NIM", "Skor", "Jumlah benar", "Nilai 0-100", ...Q.map((_, i) => "S" + (i + 1)),
+  const K = nTeams ? ["Kelompok"] : [], KE = nTeams ? [""] : [];
+  const head = ["Peringkat", "Nama/NIM", ...K, "Skor", "Jumlah benar", "Nilai 0-100", ...Q.map((_, i) => "S" + (i + 1)),
     ...Q.map((_, i) => "J" + (i + 1)), ...Q.map((_, i) => "W" + (i + 1) + " (detik)")];
-  const rows = ranked.map((r, i) => [i + 1, r.name, r.score, r.correct, Math.round(r.correct / Q.length * 100), ...Q.map((_, j) => r.perQ[j] ?? 0),
+  const rows = ranked.map((r, i) => [i + 1, r.name, ...(nTeams ? [r.team || ""] : []), r.score, r.correct, Math.round(r.correct / Q.length * 100), ...Q.map((_, j) => r.perQ[j] ?? 0),
     ...Q.map((_, j) => (r.ans && r.ans[j]) || "-"), ...Q.map((_, j) => (r.sec && r.sec[j]) || "")]);
-  const keyRow = ["", "KUNCI", "", "", "", ...Q.map(() => ""), ...Q.map((q) => q.tf ? ["B", "S"][q.correct] : LETTERS[q.correct]), ...Q.map(() => "")];
-  const csv = [head, ...rows, keyRow].map((row) => row.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const keyRow = ["", "KUNCI", ...KE, "", "", "", ...Q.map(() => ""), ...Q.map((q) => q.tf ? ["B", "S"][q.correct] : LETTERS[q.correct]), ...Q.map(() => "")];
+  const teamRows = nTeams ? [[], ["Peringkat kelompok", "Kelompok", "Skor kelompok", "Soal semua benar", "Jumlah anggota", "Anggota", ...Q.map((_, i) => "S" + (i + 1))],
+    ...teamRanking().map((t, i) => [i + 1, t.k, t.score, t.correct, t.members, memberNames(t.k).join(", "), ...Q.map((_, j) => t.perQ[j] ?? 0)])] : [];
+  const csv = [head, ...rows, keyRow, ...teamRows].map((row) => row.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
   a.download = `hasil-${title.replace(/[^\w-]+/g, "_")}-${pin}.csv`; a.click();
@@ -337,6 +400,7 @@ async function goHome(askCsv) {
   if (pin && !closed) { try { await db.set(G(), null); } catch {} } // data sesi online dibersihkan
   Q = []; idx = -1; pin = ""; players = {}; csvDone = false; closed = false; ending = false;
   for (const k of Object.keys(res)) delete res[k];
+  for (const k of Object.keys(T)) delete T[k];
   $("#btnClose").disabled = false; $("#btnClose").textContent = "Tutup sesi & hapus data online";
   $("#chips").innerHTML = ""; $("#nPlayers").textContent = "0"; $("#btnStart").disabled = true;
   msg("");

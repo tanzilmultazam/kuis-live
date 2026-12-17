@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kuis Live - Layar Dosen</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 </head>
 <body>
@@ -37,6 +37,18 @@
           <select id="limit"><option>5</option><option>10</option><option selected>15</option><option>20</option><option>30</option></select> detik
         </label>
         <label class="row" style="gap:8px"><input type="checkbox" id="showOnPhone"> Tampilkan soal di HP mahasiswa</label>
+        <label>Mode
+          <select id="teams"><option value="0">Individu</option>
+            <option value="2">Kelompok: 2</option><option value="3">Kelompok: 3</option><option value="4">Kelompok: 4</option><option value="5">Kelompok: 5</option>
+            <option value="6">Kelompok: 6</option><option value="7">Kelompok: 7</option><option value="8">Kelompok: 8</option><option value="9">Kelompok: 9</option>
+            <option value="10">Kelompok: 10</option><option value="12">Kelompok: 12</option><option value="15">Kelompok: 15</option><option value="20">Kelompok: 20</option></select>
+        </label>
+        <label id="teamScoreBox" class="hidden">Nilai kelompok
+          <select id="teamScore"><option value="avg">Rata-rata poin anggota</option><option value="all">Poin hanya bila semua anggota benar</option></select>
+        </label>
+        <label>Pacuan
+          <select id="vehicle"><option value="horse">🏇 Kuda</option><option value="car">🏎️ Mobil balap</option></select>
+        </label>
       </div>
       <p class="muted" id="bankHint">Masuk dengan Google untuk menyimpan dan memakai bank soal dari laptop mana pun.</p>
       <table id="bankTable" class="hidden"><thead><tr><th>Judul</th><th>Soal</th><th>Diubah</th><th></th></tr></thead><tbody id="bankBody"></tbody></table>
@@ -110,9 +122,10 @@
       <button class="btn ghost" id="btnClose">Tutup sesi &amp; hapus data online</button>
       <button class="btn ghost" id="btnHome">← Beranda (kuis lain)</button>
     </div>
-    <div class="panel" style="margin-top:18px"><table id="final"></table></div>
+    <div class="panel" style="margin-top:18px"><h3 id="finalTeamHead" class="hidden">Peringkat kelompok</h3><table id="finalTeam" class="hidden"></table>
+      <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=9"></script>
+<script type="module" src="host.js?v=10"></script>
 </body>
 </html>

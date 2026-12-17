@@ -23,8 +23,8 @@
           ".read": "auth != null && root.child('games/' + $pin + '/host').val() === auth.uid",
           "$uid": {
             ".read": "auth != null && auth.uid === $uid",
-            ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('games/' + $pin + '/host').exists()",
-            ".validate": "newData.child('name').isString() && newData.child('name').val().length >= 2 && newData.child('name').val().length <= 40"
+            ".write": "auth != null && auth.uid === $uid && root.child('games/' + $pin + '/host').exists() && (!data.exists() || root.child('games/' + $pin + '/state/phase').val() === 'lobby')",
+            ".validate": "newData.child('name').isString() && newData.child('name').val().length >= 2 && newData.child('name').val().length <= 80 && (!newData.child('team').exists() || (newData.child('team').isNumber() && newData.child('team').val() >= 1 && newData.child('team').val() <= 50))"
           }
         },
         "answers": {

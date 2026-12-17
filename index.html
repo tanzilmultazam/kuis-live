@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Kuis Live</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div class="player">
@@ -14,7 +14,13 @@
   <section id="p-join" data-screen class="center">
     <div class="huge">Kuis Live</div>
     <input id="pinIn" inputmode="numeric" maxlength="6" placeholder="PIN" style="font-size:1.6rem;text-align:center;width:240px">
-    <input id="nameIn" maxlength="40" placeholder="Nama / NIM" style="font-size:1.2rem;text-align:center;width:280px">
+    <input id="nameIn" maxlength="60" placeholder="Nama lengkap" autocomplete="name" style="font-size:1.2rem;text-align:center;width:280px">
+    <input id="nimIn" inputmode="numeric" maxlength="15" placeholder="NIM lengkap" style="font-size:1.2rem;text-align:center;width:280px">
+    <div class="muted" style="max-width:300px;font-size:.9rem">Tulis <b>nama lengkap</b> dan <b>NIM lengkap</b> sesuai KRS. Data ini dipakai untuk nilai.</div>
+    <div id="teamBox" class="hidden" style="width:300px">
+      <div style="margin-bottom:6px">Pilih nomor kelompok Anda</div>
+      <div class="teampick" id="teamPick"></div>
+    </div>
     <button class="btn" id="btnJoin" style="width:280px">Masuk</button>
     <div class="muted" id="joinMsg"></div>
   </section>
@@ -22,6 +28,11 @@
   <section id="p-wait" data-screen class="center hidden">
     <div class="huge">✔</div>
     <div id="waitMsg">Anda sudah masuk. Lihat layar dosen.</div>
+    <div id="myData" class="mydata"></div>
+    <div class="row" id="lobbyActs" style="justify-content:center">
+      <button class="btn ghost" id="btnEdit">Ubah data</button>
+      <button class="btn ghost" id="btnLeave">Keluar</button>
+    </div>
   </section>
 
   <section id="p-q" data-screen class="hidden" style="flex:1;display:flex;flex-direction:column;gap:12px">
@@ -38,14 +49,16 @@
     <div class="huge" id="resHead"></div>
     <div id="resPts" style="font-size:1.5rem"></div>
     <div id="resRank" class="muted" style="font-size:1.2rem"></div>
+    <div id="resTeam" style="font-size:1.2rem"></div>
   </section>
 
   <section id="p-end" data-screen class="center hidden">
     <div>Kuis selesai</div>
     <div class="huge" id="endRank"></div>
     <div id="endScore" style="font-size:1.3rem"></div>
+    <div id="endTeam" style="font-size:1.2rem"></div>
   </section>
 </div>
-<script type="module" src="player.js?v=8"></script>
+<script type="module" src="player.js?v=9"></script>
 </body>
 </html>

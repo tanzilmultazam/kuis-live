@@ -26,10 +26,10 @@ Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
 ```
 bank/{quizId}            {title, limit, csv, n, updated}   hanya akun dosen yang diizinkan
 games/{pin}/host         uid dosen pembuat sesi             hanya email dosen yang diizinkan
-games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [text, options], [correct]}
-games/{pin}/players/{uid}  {name, at}                        ditulis mahasiswa sendiri, sekali
+games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [text, options], [correct], [teams] (lobi, mode kelompok)}
+games/{pin}/players/{uid}  {name: "Nama / NIM", at, [team]}   ditulis mahasiswa sendiri; ubah/hapus (keluar) hanya saat fase lobby
 games/{pin}/answers/{qKey}/{uid}  {c, at}                    sekali, hanya saat soal aktif, at = waktu server
-games/{pin}/scores/{uid} {name, score, correct, rank, of, last}  ditulis dosen
+games/{pin}/scores/{uid} {name, score, correct, rank, of, last, [team: {k, score, rank, of, allOk}]}  ditulis dosen
 ```
 
 Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal berikutnya) … → `end`.
@@ -59,9 +59,16 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - `lengthBias()` di `common.js` memperingatkan bila kunci terlalu sering menjadi opsi terpanjang (peringatan saat simpan/impor, label ⚠ di bank soal). Latar: kuis Bab 7 pada 17 Des 2026 bisa ditebak dari panjang opsi.
 - CSV hasil: `S1..Sn` benar/salah, `J1..Jn` huruf yang dipilih, `W1..Wn` waktu jawab (detik), baris `KUNCI` di bawah.
 
+## Mode kelompok
+
+- Dosen memilih jumlah kelompok (pengaturan *Mode*) dan cara nilai: rata-rata poin anggota (anggota salah/tidak menjawab = 0) atau poin hanya bila semua anggota benar.
+- Mahasiswa memilih nomor kelompok saat masuk (kelompok ditentukan offline). Ubah data dan keluar hanya bisa di lobi; rules menolaknya setelah kuis dimulai.
+- Rekap kelompok (`T` di `host.js`) juga hanya di memori tab dosen. Pacuan menampilkan kelompok; pilihan kendaraan kuda/mobil balap.
+
 ## Batas yang diketahui
 
 - Paket Spark: maksimal 100 koneksi serentak per proyek (aman ±90 mahasiswa).
 - Rekap skor ada di memori tab dosen; me-*refresh* tab dosen saat kuis berjalan menghilangkan rekap.
-- Identitas mahasiswa hanya Nama/NIM yang diketik sendiri; satu orang bisa masuk dua kali dari dua perangkat.
+- Identitas mahasiswa hanya Nama lengkap + NIM yang diketik sendiri (NIM divalidasi 8-15 digit); satu orang bisa masuk dua kali dari dua perangkat.
+- Mahasiswa yang masuk setelah kuis dimulai tidak bisa memilih kelompok (ikut sebagai individu).
 - Login Google dosen memakai `signInWithPopup`; pemblokir pop-up bisa menggagalkannya.

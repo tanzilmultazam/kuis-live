@@ -6,37 +6,98 @@ if (mode === "demo") $("#demoBanner").classList.remove("hidden");
 const uid = db.uid();
 const params = new URLSearchParams(location.search);
 if (params.get("pin")) $("#pinIn").value = params.get("pin");
-$("#nameIn").value = localStorage.getItem("kuislive_name") || "";
+$("#nameIn").value = localStorage.getItem("kuislive_nama") || "";
+$("#nimIn").value = localStorage.getItem("kuislive_nim") || "";
 
 let pin = "", G = "", state = null, myScore = null, answeredKey = null, tick = null;
+let me = null, team = 0, nTeams = 0, unsubs = [], editing = false;
 
+/* ---------- Pilihan kelompok ---------- */
+function renderTeams(n) {
+  nTeams = n || 0;
+  $("#teamBox").classList.toggle("hidden", !nTeams);
+  if (team > nTeams) team = 0;
+  $("#teamPick").innerHTML = Array.from({ length: nTeams }, (_, i) =>
+    `<button data-t="${i + 1}" class="${team === i + 1 ? "sel" : ""}">${i + 1}</button>`).join("");
+}
+$("#teamPick").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  team = Number(b.dataset.t); renderTeams(nTeams);
+};
+async function checkPin() {
+  const p = $("#pinIn").value.trim();
+  if (!/^\d{6}$/.test(p)) return renderTeams(0);
+  try { const s = await db.get(`games/${p}/state`); renderTeams(s && s.teams); } catch { renderTeams(0); }
+}
+$("#pinIn").oninput = checkPin;
+checkPin();
+
+/* ---------- Masuk ---------- */
 $("#btnJoin").onclick = async () => {
-  const p = $("#pinIn").value.trim(), name = $("#nameIn").value.trim();
+  const p = $("#pinIn").value.trim();
+  const nama = $("#nameIn").value.trim().replace(/\s+/g, " "), nim = $("#nimIn").value.trim().replace(/\s+/g, "");
   if (!/^\d{6}$/.test(p)) return ($("#joinMsg").textContent = "PIN harus 6 angka.");
-  if (name.length < 2) return ($("#joinMsg").textContent = "Isi nama atau NIM.");
+  if (nama.length < 3 || !/\s/.test(nama)) return ($("#joinMsg").textContent = "Tulis nama lengkap (minimal dua kata).");
+  if (!/^\d{8,15}$/.test(nim)) return ($("#joinMsg").textContent = "Tulis NIM lengkap (angka saja, 8-15 digit).");
   $("#btnJoin").disabled = true; $("#joinMsg").textContent = "Menghubungkan...";
   try {
     if (!(await db.get(`games/${p}/host`))) throw new Error("PIN tidak ditemukan.");
+    const s = await db.get(`games/${p}/state`);
+    renderTeams(s && s.teams);
+    if (nTeams && !team) throw new Error("Pilih nomor kelompok Anda.");
     const existing = await db.get(`games/${p}/players/${uid}`);
-    if (!existing) await db.set(`games/${p}/players/${uid}`, { name, at: TS });
-    localStorage.setItem("kuislive_name", name);
-    start(p, existing ? existing.name : name);
-  } catch (e) { $("#joinMsg").textContent = e.message; $("#btnJoin").disabled = false; }
+    const rec = { name: `${nama} / ${nim}`, at: TS, ...(nTeams ? { team } : {}) };
+    if (!existing || (s && s.phase === "lobby")) await db.set(`games/${p}/players/${uid}`, rec);
+    localStorage.setItem("kuislive_nama", nama); localStorage.setItem("kuislive_nim", nim);
+    $("#joinMsg").textContent = ""; editing = false;
+    if (pin === p) render(); else start(p);
+  } catch (e) { $("#joinMsg").textContent = e.code === "PERMISSION_DENIED" ? "Kuis sudah dimulai; data tidak bisa diubah." : e.message; }
+  $("#btnJoin").disabled = false;
 };
 
-function start(p, name) {
+function start(p) {
   pin = p; G = `games/${p}`;
-  $("#me").textContent = name; $("#status").textContent = "PIN " + p;
-  show("p-wait");
-  db.on(`${G}/scores/${uid}`, (v) => { myScore = v; render(); });
-  db.on(`${G}/state`, (v) => { state = v; render(); });
+  $("#status").textContent = "PIN " + p;
+  unsubs.forEach((u) => u()); unsubs = [];
+  unsubs.push(db.on(`${G}/players/${uid}`, (v) => { me = v; renderMe(); }));
+  unsubs.push(db.on(`${G}/scores/${uid}`, (v) => { myScore = v; render(); }));
+  unsubs.push(db.on(`${G}/state`, (v) => { state = v; render(); }));
 }
+
+function renderMe() {
+  $("#me").textContent = me ? me.name : "";
+  $("#myData").innerHTML = me ? `${esc(me.name)}${me.team ? `<br><b>Kelompok ${me.team}</b>` : ""}` : "";
+}
+
+/* ---------- Ubah data / keluar (hanya di lobi) ---------- */
+$("#btnEdit").onclick = () => {
+  if (!state || state.phase !== "lobby") return;
+  if (me && me.team) team = me.team;
+  renderTeams(state.teams); editing = true;
+  $("#joinMsg").textContent = "Perbaiki data, lalu tekan Masuk.";
+  show("p-join");
+};
+$("#btnLeave").onclick = async () => {
+  if (!state || state.phase !== "lobby") return;
+  try { await db.set(`${G}/players/${uid}`, null); } catch { return; }
+  unsubs.forEach((u) => u()); unsubs = [];
+  me = null; state = null; team = 0; pin = ""; editing = false; renderMe();
+  $("#status").textContent = ""; $("#joinMsg").textContent = "Anda sudah keluar. Masukkan PIN untuk masuk lagi.";
+  checkPin(); show("p-join");
+};
 
 function render() {
   const s = state; clearInterval(tick);
-  if (!s) { $("#waitMsg").textContent = "Sesi sudah ditutup."; return show("p-wait"); }
-  if (s.phase === "lobby") { $("#waitMsg").textContent = "Anda sudah masuk. Tunggu dosen memulai."; return show("p-wait"); }
+  if (!pin) return;
+  if (!s) { $("#waitMsg").textContent = "Sesi sudah ditutup."; $("#lobbyActs").classList.add("hidden"); return show("p-wait"); }
+  $("#lobbyActs").classList.toggle("hidden", s.phase !== "lobby");
+  if (s.phase === "lobby") {
+    if (editing) return; // sedang mengubah data
+    $("#waitMsg").textContent = "Anda sudah masuk. Tunggu dosen memulai. Periksa data Anda:"; return show("p-wait");
+  }
+  editing = false;
   if (s.phase === "question") {
+    if (!me) { $("#waitMsg").textContent = "Kuis sudah dimulai tanpa Anda."; return show("p-wait"); }
     if (answeredKey === s.qKey) return show("p-sent");
     $("#pNum").textContent = `Soal ${s.idx + 1}/${s.total}`;
     const box = $("#pBtns");
@@ -57,17 +118,21 @@ function render() {
     upd(); tick = setInterval(upd, 100);
     return show("p-q");
   }
+  const t = myScore && myScore.team;
+  const teamLine = t ? `Kelompok ${t.k}: ${t.score} poin · peringkat ${t.rank} dari ${t.of}` : "";
   if (s.phase === "reveal" || s.phase === "race") {
     const l = myScore && myScore.last;
     if (!l || !l.answered) { $("#resHead").innerHTML = `<span class="badc">Tidak menjawab</span>`; $("#resPts").textContent = "+0"; }
     else if (l.ok) { $("#resHead").innerHTML = `<span class="okc">Benar!</span>`; $("#resPts").textContent = `+${l.pts}`; }
     else { $("#resHead").innerHTML = `<span class="badc">Salah</span>`; $("#resPts").textContent = "+0"; }
     $("#resRank").textContent = myScore ? `Skor ${myScore.score} · peringkat ${myScore.rank} dari ${myScore.of}` : "";
+    $("#resTeam").textContent = t ? `${teamLine}${t.allOk === false ? " · ada anggota yang salah" : ""}` : "";
     return show("p-res");
   }
   if (s.phase === "end") {
-    $("#endRank").textContent = myScore ? `#${myScore.rank}` : "-";
-    $("#endScore").textContent = myScore ? `${myScore.score} poin · ${myScore.correct}/${s.total} benar` : "";
+    $("#endRank").textContent = t ? `Kelompok #${t.rank}` : myScore ? `#${myScore.rank}` : "-";
+    $("#endScore").textContent = myScore ? `${myScore.score} poin pribadi · ${myScore.correct}/${s.total} benar` : "";
+    $("#endTeam").textContent = teamLine;
     return show("p-end");
   }
 }
