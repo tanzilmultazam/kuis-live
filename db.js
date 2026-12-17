@@ -1,7 +1,7 @@
 // Adapter basis data. Dua mode:
 //  - Firebase Realtime Database (mode normal)
 //  - Demo lokal (?demo=1): semua tab di satu browser saling terhubung, tanpa internet/akun.
-import { firebaseConfig } from "./config.js";
+import { firebaseConfig } from "./config.js?v=5";
 
 export const TS = { ".sv": "timestamp" };
 const isDemo = new URLSearchParams(location.search).has("demo") ||

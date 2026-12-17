@@ -1,5 +1,5 @@
-import { connect, mode, TS } from "./db.js";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions } from "./common.js";
+import { connect, mode, TS } from "./db.js?v=5";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions } from "./common.js?v=5";
 
 const db = await connect({ owner: true });
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -8,6 +8,7 @@ let Q = [], limitMs = 5000, pin = "", title = "", idx = -1;
 let players = {};            // uid -> {name}
 const res = {};              // uid -> {name, score, correct, timeMs, perQ: []}
 let unsubAns = null, tick = null, ending = false, curStart = 0;
+let unsubPlayers = null, csvDone = false, closed = false;
 const G = () => `games/${pin}`;
 
 /* ---------- Bank soal & editor ---------- */
@@ -156,7 +157,7 @@ function openLobby() {
   const url = joinUrl();
   $("#joinUrl").textContent = url.replace(/^https?:\/\//, "");
   try { const qr = qrcode(0, "M"); qr.addData(url); qr.make(); $("#qr").innerHTML = qr.createSvgTag({ scalable: true, margin: 2 }); } catch { $("#qr").textContent = ""; }
-  db.on(`${G()}/players`, (v) => {
+  unsubPlayers = db.on(`${G()}/players`, (v) => {
     players = v || {};
     for (const [u, p] of Object.entries(players)) if (!res[u]) res[u] = { name: p.name, score: 0, correct: 0, timeMs: 0, perQ: [] };
     const names = Object.values(players).map((p) => p.name);
@@ -287,10 +288,29 @@ $("#btnCsv").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
   a.download = `hasil-${title.replace(/[^\w-]+/g, "_")}-${pin}.csv`; a.click();
+  csvDone = true;
 };
 
 $("#btnClose").onclick = async () => {
   if (!confirm("Hapus data sesi ini dari database online? Unduh CSV terlebih dahulu bila belum.")) return;
-  await db.set(G(), null);
+  await db.set(G(), null); closed = true;
   $("#btnClose").disabled = true; $("#btnClose").textContent = "Sesi ditutup";
 };
+
+/* ---------- Kembali ke beranda ---------- */
+async function goHome(askCsv) {
+  if (askCsv && !csvDone && !confirm("Hasil kuis ini belum diunduh (CSV). Tetap kembali ke beranda? Hasil akan hilang.")) return;
+  clearInterval(tick);
+  if (unsubAns) { unsubAns(); unsubAns = null; }
+  if (unsubPlayers) { unsubPlayers(); unsubPlayers = null; }
+  if (pin && !closed) { try { await db.set(G(), null); } catch {} } // data sesi online dibersihkan
+  Q = []; idx = -1; pin = ""; players = {}; csvDone = false; closed = false; ending = false;
+  for (const k of Object.keys(res)) delete res[k];
+  $("#btnClose").disabled = false; $("#btnClose").textContent = "Tutup sesi & hapus data online";
+  $("#chips").innerHTML = ""; $("#nPlayers").textContent = "0"; $("#btnStart").disabled = true;
+  msg("");
+  show("s-setup");
+  window.scrollTo(0, 0);
+}
+$("#btnHome").onclick = () => goHome(true);
+$("#btnLobbyBack").onclick = () => goHome(false);

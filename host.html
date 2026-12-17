@@ -66,7 +66,7 @@
     </div>
     <div class="row spread" style="margin-top:12px">
       <h3><span id="nPlayers">0</span> mahasiswa bergabung</h3>
-      <button class="btn" id="btnStart" disabled>Mulai kuis</button>
+      <div class="row"><button class="btn ghost" id="btnLobbyBack">Batal</button><button class="btn" id="btnStart" disabled>Mulai kuis</button></div>
     </div>
     <div class="chips" id="chips"></div>
   </section>
@@ -103,10 +103,11 @@
     <div class="row" style="justify-content:center">
       <button class="btn" id="btnCsv">Unduh hasil (CSV)</button>
       <button class="btn ghost" id="btnClose">Tutup sesi &amp; hapus data online</button>
+      <button class="btn ghost" id="btnHome">← Beranda (kuis lain)</button>
     </div>
     <div class="panel" style="margin-top:18px"><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js"></script>
+<script type="module" src="host.js?v=5"></script>
 </body>
 </html>
