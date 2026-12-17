@@ -1,6 +1,6 @@
 import { connect, mode, TS } from "./db.js?v=7";
 import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT } from "./common.js?v=9";
-import { initRekap, nimOf } from "./rekap.js?v=4";
+import { initRekap, nimOf } from "./rekap.js?v=5";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());

@@ -81,7 +81,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 ## Rekap nilai
 
 - Disimpan manual dari layar Hasil akhir (mata kuliah + tanggal), atau diimpor dari CSV hasil lama. Dosen bisa menghapus per kuis.
-- Tabel rekap diurutkan menurut NIM; yang tanpa NIM di bawah.
+- Tabel rekap bawaan urut NIM; klik judul kolom (Nama, NIM, K1.., Ikut, Rata-rata) untuk mengurutkan, klik lagi untuk membalik. Nilai kosong selalu di bawah. Unduhan CSV mengikuti urutan tampilan.
 - Pencocokan: kunci NIM (deret angka 8-15 digit terpanjang dalam nama); tanpa NIM, dicocokkan lewat nama yang dinormalisasi, dan ikut NIM bila nama itu hanya punya satu NIM. Masuk dua kali di satu kuis: diambil nilai tertinggi. Baris dengan nama sama tetapi NIM beda diberi ⚠.
 
 ## Batas yang diketahui

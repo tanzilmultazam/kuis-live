@@ -71,7 +71,19 @@ export function parseHasilCsv(text) {
 
 /* ---------- UI ---------- */
 export function initRekap(db, TS, onChange) {
-  let data = {}, unsub = null;
+  let data = {}, unsub = null, sortKey = "nim", sortDir = 1;
+  // Urutan tabel rekap: klik judul kolom; klik lagi untuk membalik. Kosong/tidak ikut selalu di bawah.
+  function sortStudents(list, ss) {
+    const val = (x) => sortKey === "name" ? x.name.toLowerCase() : sortKey === "nim" ? (x.nim ? x.nim.padStart(15, "0") : null)
+      : sortKey === "att" ? x.attended : sortKey === "avgA" ? x.avgAttended : sortKey === "avg0" ? x.avgAll
+      : sortKey.startsWith("k:") ? (x.cells[sortKey.slice(2)] ? x.cells[sortKey.slice(2)].nilai || 0 : null) : null;
+    return list.slice().sort((a, b) => {
+      const va = val(a), vb = val(b);
+      if (va === null || vb === null) return (va === null) - (vb === null) || a.name.localeCompare(b.name, "id");
+      const c = typeof va === "string" ? va.localeCompare(vb, "id") : va - vb;
+      return c * sortDir || a.name.localeCompare(b.name, "id");
+    });
+  }
   const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
   const fmtDate = (s) => s ? new Date(s + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "";
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -92,14 +104,21 @@ export function initRekap(db, TS, onChange) {
     $("#rkSessions").innerHTML = `<tr><th>#</th><th>Tanggal</th><th>Kuis</th><th>Soal</th><th>Peserta</th><th></th></tr>` +
       ss.map((s, i) => `<tr><td>K${i + 1}</td><td>${fmtDate(s.date)}</td><td>${esc(s.title)}</td><td>${s.nQ}</td><td>${Object.keys(s.rows || {}).length}</td>
         <td style="text-align:right"><button class="btn ghost" data-del="${s.id}">Hapus</button></td></tr>`).join("");
-    const st = matchStudents(ss);
+    const st = sortStudents(matchStudents(ss), ss);
     $("#rkInfo").textContent = `${st.length} mahasiswa dikenali dari ${ss.length} kuis. Nilai per kuis 0-100; kosong = tidak ikut.`;
-    $("#rkMatrix").innerHTML = `<tr><th>No</th><th>Nama</th><th>NIM</th>${ss.map((s, i) => `<th title="${esc(s.title)} · ${fmtDate(s.date)}">K${i + 1}</th>`).join("")}<th>Ikut</th><th>Rata-rata (yang diikuti)</th><th>Rata-rata (absen = 0)</th></tr>` +
+    const th = (key, label, title = "") => `<th class="sortable" data-sort="${key}" title="${esc(title || "Klik untuk mengurutkan")}">${label}${sortKey === key ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`;
+    $("#rkMatrix").innerHTML = `<tr><th>No</th>${th("name", "Nama")}${th("nim", "NIM")}${ss.map((s, i) => th("k:" + s.id, "K" + (i + 1), `${s.title} · ${fmtDate(s.date)}`)).join("")}${th("att", "Ikut")}${th("avgA", "Rata-rata (yang diikuti)")}${th("avg0", "Rata-rata (absen = 0)")}</tr>` +
       st.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}${x.nVar > 1 ? ` <span class="muted" title="${esc([...x.names].join(" | "))}">(${x.nVar} variasi nama)</span>` : ""}${x.warn ? ` <span class="warnchip" title="${esc(x.warn)}">⚠</span>` : ""}</td><td>${esc(x.nim) || "-"}</td>` +
         ss.map((s) => `<td>${x.cells[s.id] ? x.cells[s.id].nilai : ""}</td>`).join("") +
         `<td>${x.attended}/${ss.length}</td><td><b>${x.avgAttended.toFixed(1)}</b></td><td>${x.avgAll.toFixed(1)}</td></tr>`).join("");
   }
 
+  $("#rkMatrix").onclick = (e) => {
+    const h = e.target.closest("[data-sort]"); if (!h) return;
+    const k = h.dataset.sort;
+    if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === "name" || k === "nim" ? 1 : -1; } // nilai: tertinggi dulu
+    render();
+  };
   $("#rkCourse").onchange = () => { localStorage.setItem("kuislive_course", $("#rkCourse").value); render(); };
   $("#rkSessions").onclick = async (e) => {
     const b = e.target.closest("[data-del]"); if (!b) return;
@@ -109,7 +128,7 @@ export function initRekap(db, TS, onChange) {
   };
   $("#rkCsv").onclick = () => {
     const c = $("#rkCourse").value, ss = sessionsOf(c); if (!ss.length) return;
-    const st = matchStudents(ss);
+    const st = sortStudents(matchStudents(ss), ss);
     const head = ["No", "Nama", "NIM", ...ss.map((s, i) => `K${i + 1} ${s.date} ${s.title}`), "Ikut", "Rata-rata (yang diikuti)", "Rata-rata (absen = 0)", "Total benar", "Total soal diikuti", "Variasi nama tertulis"];
     const rows = st.map((x, i) => [i + 1, x.name, x.nim, ...ss.map((s) => x.cells[s.id] ? x.cells[s.id].nilai : ""), `${x.attended}/${ss.length}`,
       x.avgAttended.toFixed(1).replace(".", ","), x.avgAll.toFixed(1).replace(".", ","), x.correct, x.nQ, [...x.names].join(" | ")]);

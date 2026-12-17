@@ -83,3 +83,5 @@ details summary{cursor:pointer;color:var(--muted)}
 .antext{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #anTable td,#anTable th{padding:6px 8px;vertical-align:top}
 #anTable .warnchip{margin:2px 4px 2px 0}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{color:var(--accent)}
