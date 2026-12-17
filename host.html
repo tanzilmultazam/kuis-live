@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kuis Live - Layar Dosen</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div id="demoBanner" class="banner hidden">MODE DEMO: hanya tab di browser ini yang terhubung. Isi config.js agar HP mahasiswa bisa ikut.</div>
+
+  <!-- 1. Siapkan soal -->
+  <section id="s-setup" data-screen class="panel">
+    <h1>Kuis Live: Layar Dosen</h1>
+    <p class="muted">Muat file soal dari laptop Anda. File soal (berisi kunci) <b>jangan</b> diunggah ke GitHub.</p>
+    <div class="row">
+      <input type="file" id="file" accept=".csv,.txt,.tsv">
+      <label>Waktu per soal
+        <select id="limit"><option selected>5</option><option>10</option><option>20</option><option>30</option></select> detik
+      </label>
+    </div>
+    <p class="muted" style="margin-top:14px">Atau tempel langsung (dari Excel/CSV). Format Benar/Salah: <code>pernyataan ; B/S ; penjelasan</code>. Format pilihan ganda: <code>soal ; A ; B ; C ; D ; kunci ; penjelasan</code></p>
+    <textarea id="paste" placeholder="Blockchain dirancang untuk mencegah double spending;B;Subbab 7.2"></textarea>
+    <div class="row" style="margin-top:12px">
+      <input id="title" placeholder="Judul kuis" value="Post-test Bab 7" style="flex:1">
+      <button class="btn" id="btnCreate">Buat sesi</button>
+    </div>
+    <pre id="setupMsg" class="muted"></pre>
+  </section>
+
+  <!-- 2. Lobi -->
+  <section id="s-lobby" data-screen class="panel hidden">
+    <div class="row spread">
+      <div>
+        <h2 id="lobbyTitle"></h2>
+        <p class="muted">Buka di HP: <b id="joinUrl"></b></p>
+        <div>PIN</div><div class="pin" id="pin"></div>
+      </div>
+      <div class="qr" id="qr"></div>
+    </div>
+    <div class="row spread" style="margin-top:12px">
+      <h3><span id="nPlayers">0</span> mahasiswa bergabung</h3>
+      <button class="btn" id="btnStart" disabled>Mulai kuis</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <!-- 3. Soal -->
+  <section id="s-question" data-screen class="hidden">
+    <div class="row spread"><div class="muted" id="qNum"></div><div class="big-count" id="countdown"></div><div class="muted"><span id="nAns">0</span> menjawab</div></div>
+    <div class="timer"><div id="timerBar"></div></div>
+    <div class="qtext" id="qText"></div>
+    <div class="opts" id="qOpts"></div>
+  </section>
+
+  <!-- 4. Jawaban -->
+  <section id="s-reveal" data-screen class="hidden">
+    <div class="muted" id="rNum"></div>
+    <div class="qtext" id="rText" style="font-size:2rem"></div>
+    <div class="opts" id="rOpts"></div>
+    <div class="bar" id="rBar"></div>
+    <div class="expl" id="rExpl"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn" id="btnToRace">Lihat pacuan</button></div>
+  </section>
+
+  <!-- 5. Pacuan / peringkat sementara -->
+  <section id="s-race" data-screen class="hidden">
+    <div class="row spread"><h2>Pacuan sementara</h2><div class="muted" id="raceInfo"></div></div>
+    <div class="track" id="track"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn" id="btnNext">Soal berikutnya</button></div>
+  </section>
+
+  <!-- 6. Akhir -->
+  <section id="s-end" data-screen class="hidden">
+    <h1 style="text-align:center">Hasil akhir</h1>
+    <div class="podium" id="podium"></div>
+    <div class="row" style="justify-content:center">
+      <button class="btn" id="btnCsv">Unduh hasil (CSV)</button>
+      <button class="btn ghost" id="btnClose">Tutup sesi &amp; hapus data online</button>
+    </div>
+    <div class="panel" style="margin-top:18px"><table id="final"></table></div>
+  </section>
+</div>
+<script type="module" src="host.js"></script>
+</body>
+</html>

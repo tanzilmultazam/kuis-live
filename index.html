@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Kuis Live</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="player">
+  <div id="demoBanner" class="banner hidden">MODE DEMO (lokal)</div>
+  <div class="row spread"><b id="me"></b><span class="muted" id="status"></span></div>
+
+  <section id="p-join" data-screen class="center">
+    <div class="huge">Kuis Live</div>
+    <input id="pinIn" inputmode="numeric" maxlength="6" placeholder="PIN" style="font-size:1.6rem;text-align:center;width:240px">
+    <input id="nameIn" maxlength="40" placeholder="Nama / NIM" style="font-size:1.2rem;text-align:center;width:280px">
+    <button class="btn" id="btnJoin" style="width:280px">Masuk</button>
+    <div class="muted" id="joinMsg"></div>
+  </section>
+
+  <section id="p-wait" data-screen class="center hidden">
+    <div class="huge">✔</div>
+    <div id="waitMsg">Anda sudah masuk. Lihat layar dosen.</div>
+  </section>
+
+  <section id="p-q" data-screen class="hidden" style="flex:1;display:flex;flex-direction:column;gap:12px">
+    <div class="row spread"><span class="muted" id="pNum"></span><span class="huge" id="pCount" style="font-size:2rem"></span></div>
+    <div class="pbtns" id="pBtns"></div>
+  </section>
+
+  <section id="p-sent" data-screen class="center hidden">
+    <div class="huge">⏳</div><div>Jawaban terkirim. Tunggu hasil.</div>
+  </section>
+
+  <section id="p-res" data-screen class="center hidden">
+    <div class="huge" id="resHead"></div>
+    <div id="resPts" style="font-size:1.5rem"></div>
+    <div id="resRank" class="muted" style="font-size:1.2rem"></div>
+  </section>
+
+  <section id="p-end" data-screen class="center hidden">
+    <div>Kuis selesai</div>
+    <div class="huge" id="endRank"></div>
+    <div id="endScore" style="font-size:1.3rem"></div>
+  </section>
+</div>
+<script type="module" src="player.js"></script>
+</body>
+</html>

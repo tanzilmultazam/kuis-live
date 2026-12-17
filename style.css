@@ -1,0 +1,59 @@
+:root{--bg:#14213d;--panel:#1d2d50;--ink:#f5f5f5;--muted:#a9b4c8;--accent:#fca311;
+--c0:#e63946;--c1:#1d70b8;--c2:#e9b308;--c3:#2a9d55;--ok:#2a9d55;--bad:#e63946;}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Roboto,Arial,sans-serif}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px}
+.wrap{max-width:1200px;margin:0 auto;padding:24px}
+.panel{background:var(--panel);border-radius:16px;padding:24px}
+.btn{background:var(--accent);color:#111;font-weight:700;padding:12px 22px;font-size:1.05rem}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--muted)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.muted{color:var(--muted)}
+.row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.spread{justify-content:space-between}
+h1,h2,h3{margin:.2em 0}
+input,select,textarea{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #475a80;background:#0f1a30;color:var(--ink)}
+textarea{width:100%;min-height:160px;font-family:Consolas,monospace;font-size:.85rem}
+.banner{background:#7a4b00;color:#fff;padding:8px 14px;border-radius:10px;margin-bottom:12px;font-size:.95rem}
+.hidden{display:none!important}
+/* host */
+.pin{font-size:4.5rem;font-weight:800;letter-spacing:.15em;color:var(--accent)}
+.qr svg{background:#fff;padding:8px;border-radius:10px;width:220px;height:220px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{background:#2c3e66;padding:6px 12px;border-radius:999px}
+.qtext{font-size:clamp(1.8rem,3.6vw,3.2rem);font-weight:700;line-height:1.25;text-align:center;margin:28px 0}
+.timer{height:14px;background:#0f1a30;border-radius:999px;overflow:hidden}
+.timer>div{height:100%;background:var(--accent);width:100%}
+.big-count{font-size:3rem;font-weight:800}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.opt{padding:22px;border-radius:14px;font-size:1.5rem;font-weight:700;display:flex;gap:14px;align-items:center;color:#fff}
+.opt .shape{font-size:1.8rem}
+.opt.dim{opacity:.25}
+.c0{background:var(--c0)}.c1{background:var(--c1)}.c2{background:var(--c2);color:#111}.c3{background:var(--c3)}
+.bar{display:flex;align-items:flex-end;gap:18px;height:180px;justify-content:center;margin-top:18px}
+.bar>div{width:90px;border-radius:8px 8px 0 0;display:flex;align-items:flex-start;justify-content:center;font-weight:800;padding-top:6px;color:#fff;min-height:28px}
+.expl{margin-top:18px;font-size:1.2rem;text-align:center;color:#dfe6f3}
+/* race */
+.track{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.lane{position:relative;height:46px;background:repeating-linear-gradient(90deg,#24563a 0 60px,#2a6343 60px 120px);border-radius:8px;overflow:hidden}
+.lane .finish{position:absolute;right:0;top:0;bottom:0;width:10px;background:repeating-linear-gradient(0deg,#fff 0 8px,#111 8px 16px)}
+.horse{position:absolute;top:4px;left:0;transition:left 1.4s cubic-bezier(.2,.8,.2,1);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.horse .h{font-size:2rem;transform:scaleX(-1)}
+.horse .lbl{background:rgba(0,0,0,.55);padding:2px 10px;border-radius:999px;font-weight:700}
+.rk{position:absolute;left:8px;top:11px;font-weight:800;color:#fff;opacity:.7}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{padding:8px 10px;border-bottom:1px solid #33456d;text-align:left}
+th{color:var(--muted);font-weight:600}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:16px;margin:20px 0}
+.podium>div{width:200px;text-align:center;border-radius:12px 12px 0 0;padding:14px;background:#2c3e66}
+.podium .p1{height:230px;background:#b8860b}.podium .p2{height:180px;background:#7d8597}.podium .p3{height:150px;background:#8c5a2b}
+/* player */
+.player{min-height:100%;display:flex;flex-direction:column;padding:16px;gap:14px}
+.pbtns{flex:1;display:grid;gap:12px}
+.pbtns.n2{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+.pbtns.n3,.pbtns.n4{grid-template-columns:1fr 1fr}
+.pbtn{font-size:2.2rem;font-weight:800;color:#fff;border-radius:16px;min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
+.huge{font-size:3rem;font-weight:800}
+.okc{color:var(--ok)}.badc{color:var(--bad)}
+.podium .muted{color:#fff;opacity:.85}

@@ -1,0 +1,6 @@
+# File soal berisi kunci jawaban: jangan pernah di-commit
+*.csv
+*.tsv
+*.xlsx
+soal*
+hasil*
