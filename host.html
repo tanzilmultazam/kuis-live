@@ -11,23 +11,47 @@
 <div class="wrap">
   <div id="demoBanner" class="banner hidden">MODE DEMO: hanya tab di browser ini yang terhubung. Isi config.js agar HP mahasiswa bisa ikut.</div>
 
-  <!-- 1. Siapkan soal -->
-  <section id="s-setup" data-screen class="panel">
-    <h1>Kuis Live: Layar Dosen</h1>
-    <p class="muted">Muat file soal dari laptop Anda. File soal (berisi kunci) <b>jangan</b> diunggah ke GitHub.</p>
-    <div class="row">
-      <input type="file" id="file" accept=".csv,.txt,.tsv">
-      <label>Waktu per soal
-        <select id="limit"><option selected>5</option><option>10</option><option>20</option><option>30</option></select> detik
-      </label>
+  <!-- 1. Bank soal & editor -->
+  <section id="s-setup" data-screen>
+    <div class="row spread">
+      <h1>Kuis Live: Layar Dosen</h1>
+      <div class="row" id="authBox">
+        <span class="muted" id="authInfo"></span>
+        <button class="btn" id="btnLogin">Masuk dengan Google</button>
+        <button class="btn ghost hidden" id="btnLogout">Keluar</button>
+      </div>
     </div>
-    <p class="muted" style="margin-top:14px">Atau tempel langsung (dari Excel/CSV). Format Benar/Salah: <code>pernyataan ; B/S ; penjelasan</code>. Format pilihan ganda: <code>soal ; A ; B ; C ; D ; kunci ; penjelasan</code></p>
-    <textarea id="paste" placeholder="Blockchain dirancang untuk mencegah double spending;B;Subbab 7.2"></textarea>
-    <div class="row" style="margin-top:12px">
-      <input id="title" placeholder="Judul kuis" value="Post-test Bab 7" style="flex:1">
-      <button class="btn" id="btnCreate">Buat sesi</button>
+
+    <div class="panel" style="margin-top:14px">
+      <div class="row spread">
+        <h2>Bank soal saya</h2>
+        <div class="row">
+          <label class="btn ghost" style="cursor:pointer">Impor file CSV<input type="file" id="importFiles" accept=".csv,.txt,.tsv" multiple hidden></label>
+          <button class="btn" id="btnNew">+ Kuis baru</button>
+        </div>
+      </div>
+      <p class="muted" id="bankHint">Masuk dengan Google untuk menyimpan dan memakai bank soal dari laptop mana pun.</p>
+      <table id="bankTable" class="hidden"><thead><tr><th>Judul</th><th>Soal</th><th>Waktu</th><th>Diubah</th><th></th></tr></thead><tbody id="bankBody"></tbody></table>
     </div>
-    <pre id="setupMsg" class="muted"></pre>
+
+    <div class="panel hidden" id="editor" style="margin-top:14px">
+      <h2 id="editorTitle">Kuis baru</h2>
+      <div class="row">
+        <input id="title" placeholder="Judul kuis, mis. Post-test Bab 7" style="flex:1">
+        <label>Waktu per soal
+          <select id="limit"><option selected>5</option><option>10</option><option>20</option><option>30</option></select> detik
+        </label>
+        <label class="btn ghost" style="cursor:pointer">Muat file CSV<input type="file" id="file" accept=".csv,.txt,.tsv" hidden></label>
+      </div>
+      <p class="muted" style="margin-top:14px">Satu soal per baris. Benar/Salah: <code>pernyataan ; B/S ; penjelasan</code> · Pilihan ganda: <code>soal ; A ; B ; C ; D ; kunci ; penjelasan</code></p>
+      <textarea id="paste" placeholder="Fungsi hash mengenkripsi isi transaksi.;S;Hash menjaga integritas (7.3)."></textarea>
+      <div class="row" style="margin-top:12px;justify-content:flex-end">
+        <span class="muted" id="setupMsg" style="flex:1;white-space:pre-wrap"></span>
+        <button class="btn ghost" id="btnCancel">Batal</button>
+        <button class="btn ghost" id="btnSave">Simpan ke bank</button>
+        <button class="btn" id="btnCreate">Mainkan sekarang</button>
+      </div>
+    </div>
   </section>
 
   <!-- 2. Lobi -->

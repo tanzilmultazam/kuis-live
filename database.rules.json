@@ -7,10 +7,18 @@
           ".read": "auth != null",
           ".write": "auth != null && (!data.exists() || data.val() === auth.uid)"
         },
-        "title":   { ".read": "auth != null" },
-        "created": { ".read": "auth != null" },
-        "state":   { ".read": "auth != null" },
-        "scores":  { ".read": "auth != null" },
+        "title": {
+          ".read": "auth != null"
+        },
+        "created": {
+          ".read": "auth != null"
+        },
+        "state": {
+          ".read": "auth != null"
+        },
+        "scores": {
+          ".read": "auth != null"
+        },
         "players": {
           ".read": "auth != null && root.child('games/' + $pin + '/host').val() === auth.uid",
           "$uid": {
@@ -27,6 +35,15 @@
               ".validate": "newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() < root.child('games/' + $pin + '/state/nOpt').val() && newData.child('at').val() === now && now <= root.child('games/' + $pin + '/state/startAt').val() + root.child('games/' + $pin + '/state/limitMs').val() + 1000"
             }
           }
+        }
+      }
+    },
+    "banks": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.provider !== 'anonymous'",
+        ".write": "auth != null && auth.uid === $uid && auth.provider !== 'anonymous'",
+        "$quiz": {
+          ".validate": "newData.hasChildren(['title','limit','csv']) && newData.child('title').isString() && newData.child('title').val().length <= 120 && newData.child('csv').isString() && newData.child('csv').val().length <= 100000"
         }
       }
     }

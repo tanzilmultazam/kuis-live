@@ -30,7 +30,7 @@ Mode demo hanya menghubungkan tab-tab di satu browser. Tab dosen harus tetap ter
 1. Buka https://console.firebase.google.com, lalu **Add project** (Google Analytics tidak perlu).
 2. **Build > Realtime Database > Create database**. Pilih lokasi **Singapore (asia-southeast1)** dan mode **locked**.
 3. Di tab **Rules**, hapus isinya, tempel seluruh isi `database.rules.json`, lalu **Publish**.
-4. **Build > Authentication > Get started > Sign-in method > Anonymous > Enable**.
+4. **Build > Authentication > Get started > Sign-in method**: aktifkan **Anonymous** (untuk mahasiswa) dan **Google** (untuk bank soal dosen).
 5. **Authentication > Settings > Authorized domains > Add domain**, lalu isi `USERNAME.github.io` (ganti dengan username GitHub Anda).
 6. **Project settings (ikon roda) > General > Your apps > ikon `</>` (Web)**. Daftarkan aplikasi (Firebase Hosting tidak perlu), lalu salin objek `firebaseConfig` ke `config.js`. Pastikan `databaseURL` ikut tersalin.
 
@@ -43,9 +43,18 @@ Nilai `apiKey` di `config.js` memang boleh publik. Yang melindungi data adalah *
    - Layar dosen: `https://USERNAME.github.io/kuis-live/host.html`
    - Mahasiswa: cukup memindai QR di layar dosen.
 
+## Bank soal
+
+Klik **Masuk dengan Google** di layar dosen. Setelah masuk:
+- **+ Kuis baru**: tulis atau tempel soal, lalu klik **Simpan ke bank**.
+- **Impor file CSV**: pilih satu atau beberapa file sekaligus. Tiap file menjadi satu kuis, dengan judul dari nama file (bisa diganti lewat **Edit**).
+- **Mainkan / Edit / Hapus** pada setiap kuis.
+
+Bank soal tersimpan di Firebase dan **hanya bisa dibaca akun Google Anda**, jadi bisa dipakai dari laptop mana pun tanpa membawa file. Tanpa login, soal tetap bisa dimainkan sekali pakai lewat tombol **Mainkan sekarang**.
+
 ## Menjalankan kuis di kelas
 
-1. Buka `host.html` di laptop proyektor, muat file soal, pilih waktu per soal, lalu klik **Buat sesi**.
+1. Buka `host.html` di laptop proyektor, lalu klik **Mainkan** pada kuis di bank soal (atau tempel soal lalu klik **Mainkan sekarang**).
 2. Mahasiswa memindai QR, lalu mengisi **Nama / NIM**.
 3. Klik **Mulai kuis**. Setiap soal berlanjut otomatis ke layar jawaban saat waktu habis atau saat semua mahasiswa sudah menjawab.
 4. Alurnya: **Lihat pacuan**, lalu **Soal berikutnya**, sampai muncul hasil akhir.

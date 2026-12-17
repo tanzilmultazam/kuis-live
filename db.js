@@ -49,8 +49,12 @@ async function makeDemo(owner) {
   }
   const settle = () => new Promise((r) => setTimeout(r, owner ? 0 : 150));
 
+  let google = owner && localStorage.getItem("kuislive_demo_google") === "1";
   return {
     uid: () => uid,
+    user: () => ({ uid, email: google ? "dosen@demo.lokal" : null, google }),
+    async signInGoogle() { google = true; localStorage.setItem("kuislive_demo_google", "1"); },
+    async signOut() { google = false; localStorage.removeItem("kuislive_demo_google"); },
     async set(p, v) { write([[p, v]]); await settle(); },
     async update(p, obj) { write(Object.keys(obj).map((k) => [p + "/" + k, obj[k]])); await settle(); },
     async get(p) { return getAt(load(), p); },
@@ -67,7 +71,9 @@ async function makeFirebase() {
   const dbM = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`);
   const app = appM.initializeApp(firebaseConfig);
   const auth = authM.getAuth(app);
-  const cred = await authM.signInAnonymously(auth);
+  // Pakai sesi login yang tersimpan (mis. Google dosen); bila tidak ada, masuk anonim.
+  await new Promise((r) => { const un = authM.onAuthStateChanged(auth, () => { un(); r(); }); });
+  if (!auth.currentUser) await authM.signInAnonymously(auth);
   const db = dbM.getDatabase(app);
   let offset = 0;
   dbM.onValue(dbM.ref(db, ".info/serverTimeOffset"), (s) => { offset = s.val() || 0; });
@@ -75,7 +81,17 @@ async function makeFirebase() {
     : Array.isArray(v) ? v.map(conv)
     : (v && typeof v === "object") ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, conv(x)])) : v;
   return {
-    uid: () => cred.user.uid,
+    uid: () => auth.currentUser.uid,
+    user: () => {
+      const u = auth.currentUser;
+      return { uid: u.uid, email: u.email, google: !u.isAnonymous };
+    },
+    async signInGoogle() {
+      const provider = new authM.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      await authM.signInWithPopup(auth, provider);
+    },
+    async signOut() { await authM.signOut(auth); await authM.signInAnonymously(auth); },
     set: (p, v) => dbM.set(dbM.ref(db, p), conv(v)),
     update: (p, obj) => dbM.update(dbM.ref(db, p), conv(obj)),
     get: async (p) => (await dbM.get(dbM.ref(db, p))).val(),

@@ -57,3 +57,4 @@ th{color:var(--muted);font-weight:600}
 .huge{font-size:3rem;font-weight:800}
 .okc{color:var(--ok)}.badc{color:var(--bad)}
 .podium .muted{color:#fff;opacity:.85}
+td .btn{padding:6px 12px;font-size:.9rem;margin-left:4px}

@@ -10,18 +10,121 @@ const res = {};              // uid -> {name, score, correct, timeMs, perQ: []}
 let unsubAns = null, tick = null, ending = false, curStart = 0;
 const G = () => `games/${pin}`;
 
-/* ---------- Setup ---------- */
-const saved = localStorage.getItem("kuislive_soal");
-if (saved) $("#paste").value = saved;
-$("#file").onchange = async (e) => { const f = e.target.files[0]; if (f) $("#paste").value = await f.text(); };
+/* ---------- Bank soal & editor ---------- */
+let editingId = null, unsubBank = null, bank = {};
+const B = () => `banks/${db.uid()}`;
+const msg = (t) => ($("#setupMsg").textContent = t);
+
+function openEditor(id) {
+  editingId = id || null;
+  const q = id ? bank[id] : null;
+  $("#editorTitle").textContent = q ? "Edit kuis" : "Kuis baru";
+  $("#title").value = q ? q.title : "";
+  $("#limit").value = String(q ? q.limit : 5);
+  $("#paste").value = q ? q.csv : "";
+  msg("");
+  $("#editor").classList.remove("hidden");
+  $("#editor").scrollIntoView({ behavior: "smooth" });
+}
+
+function renderAuth() {
+  const u = db.user();
+  $("#authInfo").textContent = u.google ? `Masuk sebagai ${u.email}` : "";
+  $("#btnLogin").classList.toggle("hidden", u.google);
+  $("#btnLogout").classList.toggle("hidden", !u.google);
+  $("#btnSave").disabled = !u.google;
+  $("#btnSave").title = u.google ? "" : "Masuk dengan Google untuk menyimpan";
+  if (unsubBank) { unsubBank(); unsubBank = null; }
+  bank = {};
+  if (u.google) {
+    unsubBank = db.on(B(), (v) => { bank = v || {}; renderBank(); });
+  } else {
+    renderBank();
+    openEditor(null); // tanpa login tetap bisa main sekali pakai
+  }
+}
+
+function renderBank() {
+  const u = db.user();
+  const items = Object.entries(bank).sort((a, b) => (b[1].updated || 0) - (a[1].updated || 0));
+  $("#bankHint").textContent = !u.google
+    ? "Masuk dengan Google untuk menyimpan bank soal dan memakainya dari laptop mana pun. Tanpa login, soal hanya bisa dimainkan sekali pakai."
+    : items.length ? "" : "Bank soal masih kosong. Klik + Kuis baru atau Impor file CSV.";
+  $("#bankTable").classList.toggle("hidden", !items.length);
+  $("#bankBody").innerHTML = items.map(([id, q]) => `<tr>
+    <td><b>${esc(q.title)}</b></td><td>${q.n || "?"}</td><td>${q.limit} dtk</td>
+    <td class="muted">${q.updated ? new Date(q.updated).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : ""}</td>
+    <td style="text-align:right;white-space:nowrap">
+      <button class="btn" data-act="play" data-id="${id}">Mainkan</button>
+      <button class="btn ghost" data-act="edit" data-id="${id}">Edit</button>
+      <button class="btn ghost" data-act="del" data-id="${id}">Hapus</button>
+    </td></tr>`).join("");
+}
+
+$("#bankBody").onclick = async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const id = b.dataset.id, q = bank[id]; if (!q) return;
+  if (b.dataset.act === "edit") openEditor(id);
+  if (b.dataset.act === "del" && confirm(`Hapus kuis "${q.title}" dari bank soal?`)) await db.set(`${B()}/${id}`, null);
+  if (b.dataset.act === "play") {
+    try { await startSession(parseQuestions(q.csv), q.limit * 1000, q.title); }
+    catch (err) { alert("Soal tidak valid: " + err.message); }
+  }
+};
+
+$("#btnLogin").onclick = async () => {
+  try { await db.signInGoogle(); renderAuth(); }
+  catch (err) { $("#authInfo").textContent = "Gagal masuk: " + (err.code || err.message); }
+};
+$("#btnLogout").onclick = async () => { await db.signOut(); renderAuth(); };
+$("#btnNew").onclick = () => openEditor(null);
+$("#btnCancel").onclick = () => { $("#editor").classList.add("hidden"); editingId = null; };
+$("#file").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  $("#paste").value = await f.text();
+  if (!$("#title").value.trim()) $("#title").value = titleFromFile(f.name);
+  e.target.value = "";
+};
+
+const titleFromFile = (n) => n.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+async function saveQuiz(id, title, limit, csv) {
+  const qs = parseQuestions(csv); // validasi dulu
+  await db.set(`${B()}/${id}`, { title, limit, csv, n: qs.length, updated: TS });
+  return qs.length;
+}
+
+$("#btnSave").onclick = async () => {
+  const t = $("#title").value.trim();
+  if (!t) return msg("Isi judul kuis.");
+  try {
+    const id = editingId || newId();
+    const n = await saveQuiz(id, t, Number($("#limit").value), $("#paste").value);
+    editingId = id; $("#editorTitle").textContent = "Edit kuis"; msg(`Tersimpan: ${n} soal.`);
+  } catch (err) { msg(err.message); }
+};
+
+$("#importFiles").onchange = async (e) => {
+  if (!db.user().google) { alert("Masuk dengan Google terlebih dahulu."); e.target.value = ""; return; }
+  const out = [];
+  for (const f of e.target.files) {
+    try { const n = await saveQuiz(newId(), titleFromFile(f.name), 5, await f.text()); out.push(`✔ ${f.name}: ${n} soal`); }
+    catch (err) { out.push(`✖ ${f.name}: ${err.message}`); }
+  }
+  e.target.value = "";
+  alert("Hasil impor:\n" + out.join("\n"));
+};
 
 $("#btnCreate").onclick = async () => {
-  try { Q = parseQuestions($("#paste").value); }
-  catch (err) { $("#setupMsg").textContent = err.message; return; }
-  localStorage.setItem("kuislive_soal", $("#paste").value);
-  limitMs = Number($("#limit").value) * 1000;
-  title = $("#title").value.trim() || "Kuis";
-  $("#btnCreate").disabled = true; $("#setupMsg").textContent = "Membuat sesi...";
+  let qs;
+  try { qs = parseQuestions($("#paste").value); } catch (err) { return msg(err.message); }
+  await startSession(qs, Number($("#limit").value) * 1000, $("#title").value.trim() || "Kuis");
+};
+
+async function startSession(qs, lim, t) {
+  Q = qs; limitMs = lim; title = t;
+  msg("Membuat sesi...");
   try {
     for (let i = 0; i < 20; i++) {
       pin = String(Math.floor(100000 + Math.random() * 900000));
@@ -29,11 +132,11 @@ $("#btnCreate").onclick = async () => {
     }
     await db.set(`${G()}/host`, db.uid());
     await db.update(G(), { title, created: TS, state: { phase: "lobby", total: Q.length } });
-  } catch (err) {
-    $("#setupMsg").textContent = "Gagal membuat sesi: " + err.message; $("#btnCreate").disabled = false; return;
-  }
+  } catch (err) { msg("Gagal membuat sesi: " + err.message); return; }
   openLobby();
-};
+}
+
+renderAuth();
 
 function joinUrl() {
   const base = location.href.replace(/host\.html.*$/, "").split("?")[0];
