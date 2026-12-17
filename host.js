@@ -4,7 +4,7 @@ import { $, esc, show, SHAPES, LETTERS, points, parseQuestions } from "./common.
 const db = await connect({ owner: true });
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
 
-let Q = [], limitMs = 15000, showText = true, pin = "", title = "", idx = -1;
+let Q = [], limitMs = 15000, showText = false, pin = "", title = "", idx = -1;
 let players = {};            // uid -> {name}
 const res = {};              // uid -> {name, score, correct, timeMs, perQ: []}
 let unsubAns = null, tick = null, ending = false, curStart = 0;

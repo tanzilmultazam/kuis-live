@@ -56,7 +56,7 @@ Bank soal tersimpan di Firebase sebagai **satu bank bersama** untuk akun dosen y
 
 Di atas daftar bank soal ada dua pengaturan yang berlaku untuk kuis yang dimainkan berikutnya (diingat oleh browser):
 - **Waktu per soal**: 5, 10, 15 (bawaan), 20, atau 30 detik.
-- **Tampilkan soal di HP mahasiswa** (bawaan: aktif). Bila dimatikan, HP hanya menampilkan tombol warna dan soal hanya terlihat di proyektor. Pilihan ini lebih tahan terhadap mahasiswa yang menyalin soal ke AI.
+- **Tampilkan soal di HP mahasiswa** (bawaan: mati). Saat mati, HP hanya menampilkan tombol jawaban dan soal hanya terlihat di proyektor, sehingga lebih tahan terhadap mahasiswa yang menyalin soal ke AI.
 
 ## Pembatasan akses dosen
 
