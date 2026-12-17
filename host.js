@@ -1,10 +1,10 @@
-import { connect, mode, TS } from "./db.js?v=5";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions } from "./common.js?v=5";
+import { connect, mode, TS } from "./db.js?v=6";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions } from "./common.js?v=6";
 
 const db = await connect({ owner: true });
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
 
-let Q = [], limitMs = 5000, pin = "", title = "", idx = -1;
+let Q = [], limitMs = 15000, showText = true, pin = "", title = "", idx = -1;
 let players = {};            // uid -> {name}
 const res = {};              // uid -> {name, score, correct, timeMs, perQ: []}
 let unsubAns = null, tick = null, ending = false, curStart = 0;
@@ -22,7 +22,6 @@ function openEditor(id) {
   const q = id ? bank[id] : null;
   $("#editorTitle").textContent = q ? "Edit kuis" : "Kuis baru";
   $("#title").value = q ? q.title : "";
-  $("#limit").value = String(q ? q.limit : 5);
   $("#paste").value = q ? q.csv : "";
   msg("");
   $("#editor").classList.remove("hidden");
@@ -59,7 +58,7 @@ function renderBank() {
     : items.length ? "" : "Bank soal masih kosong. Klik + Kuis baru atau Impor file CSV.";
   $("#bankTable").classList.toggle("hidden", !items.length);
   $("#bankBody").innerHTML = items.map(([id, q]) => `<tr>
-    <td><b>${esc(q.title)}</b></td><td>${q.n || "?"}</td><td>${q.limit} dtk</td>
+    <td><b>${esc(q.title)}</b></td><td>${q.n || "?"}</td>
     <td class="muted">${q.updated ? new Date(q.updated).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : ""}</td>
     <td style="text-align:right;white-space:nowrap">
       <button class="btn" data-act="play" data-id="${id}">Mainkan</button>
@@ -74,7 +73,7 @@ $("#bankBody").onclick = async (e) => {
   if (b.dataset.act === "edit") openEditor(id);
   if (b.dataset.act === "del" && confirm(`Hapus kuis "${q.title}" dari bank soal?`)) await db.set(`${B()}/${id}`, null);
   if (b.dataset.act === "play") {
-    try { await startSession(parseQuestions(q.csv), q.limit * 1000, q.title); }
+    try { await startSession(parseQuestions(q.csv), q.title); }
     catch (err) { alert("Soal tidak valid: " + err.message); }
   }
 };
@@ -97,7 +96,8 @@ $("#file").onchange = async (e) => {
 const titleFromFile = (n) => n.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-async function saveQuiz(id, title, limit, csv) {
+async function saveQuiz(id, title, csv) {
+  const limit = Number($("#limit").value);
   const qs = parseQuestions(csv); // validasi dulu
   await db.set(`${B()}/${id}`, { title, limit, csv, n: qs.length, updated: TS });
   return qs.length;
@@ -108,7 +108,7 @@ $("#btnSave").onclick = async () => {
   if (!t) return msg("Isi judul kuis.");
   try {
     const id = editingId || newId();
-    const n = await saveQuiz(id, t, Number($("#limit").value), $("#paste").value);
+    const n = await saveQuiz(id, t, $("#paste").value);
     editingId = id; $("#editorTitle").textContent = "Edit kuis"; msg(`Tersimpan: ${n} soal.`);
   } catch (err) { msg(err.message); }
 };
@@ -117,7 +117,7 @@ $("#importFiles").onchange = async (e) => {
   if (!allowed) { e.target.value = ""; return; }
   const out = [];
   for (const f of e.target.files) {
-    try { const n = await saveQuiz(newId(), titleFromFile(f.name), 5, await f.text()); out.push(`✔ ${f.name}: ${n} soal`); }
+    try { const n = await saveQuiz(newId(), titleFromFile(f.name), await f.text()); out.push(`✔ ${f.name}: ${n} soal`); }
     catch (err) { out.push(`✖ ${f.name}: ${err.message}`); }
   }
   e.target.value = "";
@@ -127,11 +127,12 @@ $("#importFiles").onchange = async (e) => {
 $("#btnCreate").onclick = async () => {
   let qs;
   try { qs = parseQuestions($("#paste").value); } catch (err) { return msg(err.message); }
-  await startSession(qs, Number($("#limit").value) * 1000, $("#title").value.trim() || "Kuis");
+  await startSession(qs, $("#title").value.trim() || "Kuis");
 };
 
-async function startSession(qs, lim, t) {
-  Q = qs; limitMs = lim; title = t;
+async function startSession(qs, t) {
+  Q = qs; title = t;
+  limitMs = Number($("#limit").value) * 1000; showText = $("#showOnPhone").checked;
   msg("Membuat sesi...");
   try {
     for (let i = 0; i < 20; i++) {
@@ -144,6 +145,15 @@ async function startSession(qs, lim, t) {
   openLobby();
 }
 
+// Pengaturan sesi diingat di browser ini
+try {
+  const ps = JSON.parse(localStorage.getItem("kuislive_settings") || "{}");
+  if (ps.limit) $("#limit").value = String(ps.limit);
+  if (typeof ps.show === "boolean") $("#showOnPhone").checked = ps.show;
+} catch {}
+const saveSettings = () => localStorage.setItem("kuislive_settings", JSON.stringify({ limit: Number($("#limit").value), show: $("#showOnPhone").checked }));
+$("#limit").onchange = saveSettings; $("#showOnPhone").onchange = saveSettings;
+
 renderAuth();
 
 function joinUrl() {
@@ -152,7 +162,7 @@ function joinUrl() {
 }
 
 function openLobby() {
-  $("#lobbyTitle").textContent = `${title} (${Q.length} soal, ${limitMs / 1000} detik/soal)`;
+  $("#lobbyTitle").textContent = `${title} (${Q.length} soal, ${limitMs / 1000} detik/soal, soal ${showText ? "tampil" : "tidak tampil"} di HP)`;
   $("#pin").textContent = pin;
   const url = joinUrl();
   $("#joinUrl").textContent = url.replace(/^https?:\/\//, "");
@@ -186,6 +196,7 @@ async function nextQuestion() {
   await db.set(`${G()}/state`, {
     phase: "question", idx, qKey, total: Q.length, limitMs, nOpt: q.options.length,
     labels: q.tf ? ["BENAR", "SALAH"] : LETTERS.slice(0, q.options.length), startAt: TS,
+    ...(showText ? { text: q.text, options: q.tf ? null : q.options } : {}),
   });
   curStart = await db.get(`${G()}/state/startAt`);
   if (unsubAns) unsubAns();

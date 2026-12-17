@@ -52,6 +52,12 @@ Klik **Masuk dengan Google** di layar dosen. Setelah masuk:
 
 Bank soal tersimpan di Firebase sebagai **satu bank bersama** untuk akun dosen yang diizinkan, sehingga bisa dipakai dari laptop mana pun tanpa membawa file.
 
+## Pengaturan sesi
+
+Di atas daftar bank soal ada dua pengaturan yang berlaku untuk kuis yang dimainkan berikutnya (diingat oleh browser):
+- **Waktu per soal**: 5, 10, 15 (bawaan), 20, atau 30 detik.
+- **Tampilkan soal di HP mahasiswa** (bawaan: aktif). Bila dimatikan, HP hanya menampilkan tombol warna dan soal hanya terlihat di proyektor. Pilihan ini lebih tahan terhadap mahasiswa yang menyalin soal ke AI.
+
 ## Pembatasan akses dosen
 
 Layar dosen (membuat sesi dan membuka bank soal) hanya bisa dipakai oleh email yang tercantum di *rules* Firebase. Mahasiswa tetap bisa bergabung dengan PIN tanpa login.

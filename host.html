@@ -30,17 +30,20 @@
           <button class="btn" id="btnNew">+ Kuis baru</button>
         </div>
       </div>
+      <div class="row settings" id="sessionSettings">
+        <label>Waktu per soal
+          <select id="limit"><option>5</option><option>10</option><option selected>15</option><option>20</option><option>30</option></select> detik
+        </label>
+        <label class="row" style="gap:8px"><input type="checkbox" id="showOnPhone" checked> Tampilkan soal di HP mahasiswa</label>
+      </div>
       <p class="muted" id="bankHint">Masuk dengan Google untuk menyimpan dan memakai bank soal dari laptop mana pun.</p>
-      <table id="bankTable" class="hidden"><thead><tr><th>Judul</th><th>Soal</th><th>Waktu</th><th>Diubah</th><th></th></tr></thead><tbody id="bankBody"></tbody></table>
+      <table id="bankTable" class="hidden"><thead><tr><th>Judul</th><th>Soal</th><th>Diubah</th><th></th></tr></thead><tbody id="bankBody"></tbody></table>
     </div>
 
     <div class="panel hidden" id="editor" style="margin-top:14px">
       <h2 id="editorTitle">Kuis baru</h2>
       <div class="row">
         <input id="title" placeholder="Judul kuis, mis. Post-test Bab 7" style="flex:1">
-        <label>Waktu per soal
-          <select id="limit"><option selected>5</option><option>10</option><option>20</option><option>30</option></select> detik
-        </label>
         <label class="btn ghost" style="cursor:pointer">Muat file CSV<input type="file" id="file" accept=".csv,.txt,.tsv" hidden></label>
       </div>
       <p class="muted" style="margin-top:14px">Satu soal per baris. Benar/Salah: <code>pernyataan ; B/S ; penjelasan</code> · Pilihan ganda: <code>soal ; A ; B ; C ; D ; kunci ; penjelasan</code></p>
@@ -108,6 +111,6 @@
     <div class="panel" style="margin-top:18px"><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=5"></script>
+<script type="module" src="host.js?v=6"></script>
 </body>
 </html>

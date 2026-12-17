@@ -1,5 +1,5 @@
-import { connect, mode, TS } from "./db.js?v=5";
-import { $, esc, show, SHAPES } from "./common.js?v=5";
+import { connect, mode, TS } from "./db.js?v=6";
+import { $, esc, show, SHAPES } from "./common.js?v=6";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -42,8 +42,11 @@ function render() {
     const box = $("#pBtns");
     if (box.dataset.k !== s.qKey) {
       box.dataset.k = s.qKey;
-      box.className = "pbtns n" + s.nOpt;
-      box.innerHTML = Object.values(s.labels || {}).map((l, i) => `<button class="pbtn c${i}" data-i="${i}"><span>${SHAPES[i]}</span><span>${esc(l)}</span></button>`).join("");
+      const opts = s.options ? Object.values(s.options) : null;
+      $("#pText").textContent = s.text || "";
+      $("#pText").classList.toggle("hidden", !s.text);
+      box.className = "pbtns n" + s.nOpt + (opts ? " withtext" : "");
+      box.innerHTML = Object.values(s.labels || {}).map((l, i) => `<button class="pbtn c${i}" data-i="${i}"><span>${SHAPES[i]} ${esc(l)}</span>${opts ? `<span class="otext">${esc(opts[i])}</span>` : ""}</button>`).join("");
       box.querySelectorAll("button").forEach((b) => (b.onclick = () => answer(s.qKey, Number(b.dataset.i))));
     }
     const upd = () => {
