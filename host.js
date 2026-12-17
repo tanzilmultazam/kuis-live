@@ -1,6 +1,6 @@
 import { connect, mode, TS } from "./db.js?v=6";
 import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, lengthBias, biasText, TEMPLATE, PROMPT } from "./common.js?v=8";
-import { initRekap } from "./rekap.js?v=2";
+import { initRekap } from "./rekap.js?v=3";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -171,11 +171,24 @@ $("#btnCreate").onclick = async () => {
   await startSession(qs, $("#title").value.trim() || "Kuis", $("#qCourse").value.trim());
 };
 
-let curCourse = "";
+let curCourse = "", requireNim = true;
+// Acak urutan soal dan/atau urutan opsi pilihan ganda (sama untuk semua peserta karena opsi tampil di proyektor).
+const shuffled = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function shuffleQuiz(qs, byQ, byOpt) {
+  let out = byQ ? shuffled(qs) : qs.slice();
+  if (byOpt) out = out.map((q) => {
+    if (q.tf) return q;
+    const order = shuffled(q.options.map((_, i) => i));
+    return { ...q, options: order.map((i) => q.options[i]), correct: order.indexOf(q.correct) };
+  });
+  return out;
+}
 async function startSession(qs, t, course) {
   Q = qs; title = t; curCourse = course || "";
   limitMs = Number($("#limit").value) * 1000; showText = $("#showOnPhone").checked;
   nTeams = Number($("#teams").value); teamScoreMode = $("#teamScore").value; vehicle = $("#vehicle").value;
+  requireNim = $("#requireNim").checked;
+  Q = shuffleQuiz(Q, $("#shuffleQ").checked, $("#shuffleOpt").checked);
   msg("Membuat sesi...");
   try {
     for (let i = 0; i < 20; i++) {
@@ -183,7 +196,7 @@ async function startSession(qs, t, course) {
       if (!(await db.get(`${G()}/host`))) break;
     }
     await db.set(`${G()}/host`, db.uid());
-    await db.update(G(), { title, created: TS, state: { phase: "lobby", total: Q.length, ...(nTeams ? { teams: nTeams } : {}) } });
+    await db.update(G(), { title, created: TS, state: { phase: "lobby", total: Q.length, ...(nTeams ? { teams: nTeams } : {}), ...(requireNim ? {} : { nim: false }) } });
   } catch (err) { msg("Gagal membuat sesi: " + err.message); return; }
   openLobby();
 }
@@ -196,15 +209,17 @@ try {
   if (ps.teams != null) $("#teams").value = String(ps.teams);
   if (ps.teamScore) $("#teamScore").value = ps.teamScore;
   if (ps.vehicle) $("#vehicle").value = ps.vehicle;
+  for (const k of ["shuffleQ", "shuffleOpt", "requireNim"]) if (typeof ps[k] === "boolean") $("#" + k).checked = ps[k];
 } catch {}
 const syncTeamBox = () => $("#teamScoreBox").classList.toggle("hidden", $("#teams").value === "0");
 syncTeamBox();
 const saveSettings = () => {
   syncTeamBox();
   localStorage.setItem("kuislive_settings", JSON.stringify({ limit: Number($("#limit").value), show: $("#showOnPhone").checked,
-    teams: Number($("#teams").value), teamScore: $("#teamScore").value, vehicle: $("#vehicle").value }));
+    teams: Number($("#teams").value), teamScore: $("#teamScore").value, vehicle: $("#vehicle").value,
+    shuffleQ: $("#shuffleQ").checked, shuffleOpt: $("#shuffleOpt").checked, requireNim: $("#requireNim").checked }));
 };
-["#limit", "#showOnPhone", "#teams", "#teamScore", "#vehicle"].forEach((id) => ($(id).onchange = saveSettings));
+["#limit", "#showOnPhone", "#teams", "#teamScore", "#vehicle", "#shuffleQ", "#shuffleOpt", "#requireNim"].forEach((id) => ($(id).onchange = saveSettings));
 
 renderAuth();
 
@@ -215,7 +230,8 @@ function joinUrl() {
 
 function openLobby() {
   $("#lobbyTitle").textContent = `${title} (${Q.length} soal, ${limitMs / 1000} detik/soal, soal ${showText ? "tampil" : "tidak tampil"} di HP` +
-    (nTeams ? `, ${nTeams} kelompok, nilai ${teamScoreMode === "all" ? "hanya bila semua benar" : "rata-rata anggota"})` : ", individu)");
+    (nTeams ? `, ${nTeams} kelompok, nilai ${teamScoreMode === "all" ? "hanya bila semua benar" : "rata-rata anggota"}` : ", individu") +
+    ($("#shuffleQ").checked ? ", soal diacak" : "") + ($("#shuffleOpt").checked ? ", opsi diacak" : "") + (requireNim ? "" : ", tanpa NIM") + ")";
   $("#pin").textContent = pin;
   const url = joinUrl();
   $("#joinUrl").textContent = url.replace(/^https?:\/\//, "");

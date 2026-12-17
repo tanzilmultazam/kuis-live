@@ -61,6 +61,11 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - `lengthBias()` di `common.js` memperingatkan bila kunci terlalu sering menjadi opsi terpanjang (peringatan saat simpan/impor, label ⚠ di bank soal). Latar: kuis Bab 7 pada 17 Des 2026 bisa ditebak dari panjang opsi.
 - CSV hasil: `S1..Sn` benar/salah, `J1..Jn` huruf yang dipilih, `W1..Wn` waktu jawab (detik), baris `KUNCI` di bawah.
 
+## Pengaturan sesi lain
+
+- *Acak urutan soal* dan *Acak urutan opsi* (pilihan ganda; B/S tidak diacak): diacak sekali per sesi di `shuffleQuiz()`, sama untuk semua peserta karena opsi tampil di proyektor. Kunci dipetakan ulang.
+- *Wajib isi NIM*: bila mati, `state.nim = false` saat lobi, kolom NIM disembunyikan di HP dan nama disimpan tanpa NIM (untuk kegiatan non-kelas). Nama tidak boleh berisi angka; NIM hanya angka 8-15 digit.
+
 ## Mode kelompok
 
 - Dosen memilih jumlah kelompok (pengaturan *Mode*) dan cara nilai: rata-rata poin anggota (anggota salah/tidak menjawab = 0) atau poin hanya bila semua anggota benar.
@@ -70,6 +75,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 ## Rekap nilai
 
 - Disimpan manual dari layar Hasil akhir (mata kuliah + tanggal), atau diimpor dari CSV hasil lama. Dosen bisa menghapus per kuis.
+- Tabel rekap diurutkan menurut NIM; yang tanpa NIM di bawah.
 - Pencocokan: kunci NIM (deret angka 8-15 digit terpanjang dalam nama); tanpa NIM, dicocokkan lewat nama yang dinormalisasi, dan ikut NIM bila nama itu hanya punya satu NIM. Masuk dua kali di satu kuis: diambil nilai tertinggi. Baris dengan nama sama tetapi NIM beda diberi ⚠.
 
 ## Batas yang diketahui

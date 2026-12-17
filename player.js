@@ -10,7 +10,13 @@ $("#nameIn").value = localStorage.getItem("kuislive_nama") || "";
 $("#nimIn").value = localStorage.getItem("kuislive_nim") || "";
 
 let pin = "", G = "", state = null, myScore = null, answeredKey = null, tick = null;
-let me = null, team = 0, nTeams = 0, unsubs = [], editing = false;
+let me = null, team = 0, nTeams = 0, unsubs = [], editing = false, needNim = true;
+function setNimRequired(req) {
+  needNim = req !== false;
+  $("#nimBox").classList.toggle("hidden", !needNim);
+  $("#idHint").innerHTML = needNim ? "Tulis <b>nama lengkap</b> dan <b>NIM lengkap</b> sesuai KRS. Data ini dipakai untuk nilai." : "Tulis <b>nama lengkap</b> Anda.";
+}
+$("#nimIn").oninput = () => $("#nimWarn").classList.toggle("hidden", /^\d*$/.test($("#nimIn").value.trim()));
 
 /* ---------- Pilihan kelompok ---------- */
 function renderTeams(n) {
@@ -27,7 +33,7 @@ $("#teamPick").onclick = (e) => {
 async function checkPin() {
   const p = $("#pinIn").value.trim();
   if (!/^\d{6}$/.test(p)) return renderTeams(0);
-  try { const s = await db.get(`games/${p}/state`); renderTeams(s && s.teams); } catch { renderTeams(0); }
+  try { const s = await db.get(`games/${p}/state`); renderTeams(s && s.teams); setNimRequired(s ? s.nim : true); } catch { renderTeams(0); }
 }
 $("#pinIn").oninput = checkPin;
 checkPin();
@@ -37,18 +43,20 @@ $("#btnJoin").onclick = async () => {
   const p = $("#pinIn").value.trim();
   const nama = $("#nameIn").value.trim().replace(/\s+/g, " "), nim = $("#nimIn").value.trim().replace(/\s+/g, "");
   if (!/^\d{6}$/.test(p)) return ($("#joinMsg").textContent = "PIN harus 6 angka.");
-  if (nama.length < 3 || !/\s/.test(nama)) return ($("#joinMsg").textContent = "Tulis nama lengkap (minimal dua kata).");
-  if (!/^\d{8,15}$/.test(nim)) return ($("#joinMsg").textContent = "Tulis NIM lengkap (angka saja, 8-15 digit).");
+  if (nama.length < 3) return ($("#joinMsg").textContent = "Tulis nama lengkap.");
+  if (/\d/.test(nama)) return ($("#joinMsg").textContent = "Nama tidak boleh berisi angka. Tulis NIM di kolom NIM.");
   $("#btnJoin").disabled = true; $("#joinMsg").textContent = "Menghubungkan...";
   try {
     if (!(await db.get(`games/${p}/host`))) throw new Error("PIN tidak ditemukan.");
     const s = await db.get(`games/${p}/state`);
-    renderTeams(s && s.teams);
+    renderTeams(s && s.teams); setNimRequired(s ? s.nim : true);
+    if (needNim && !/^\d+$/.test(nim)) throw new Error("NIM hanya boleh berisi angka (tanpa huruf, spasi, atau tanda baca).");
+    if (needNim && !/^\d{8,15}$/.test(nim)) throw new Error("NIM harus lengkap: 8-15 angka.");
     if (nTeams && !team) throw new Error("Pilih nomor kelompok Anda.");
     const existing = await db.get(`games/${p}/players/${uid}`);
-    const rec = { name: `${nama} / ${nim}`, at: TS, ...(nTeams ? { team } : {}) };
+    const rec = { name: needNim ? `${nama} / ${nim}` : nama, at: TS, ...(nTeams ? { team } : {}) };
     if (!existing || (s && s.phase === "lobby")) await db.set(`games/${p}/players/${uid}`, rec);
-    localStorage.setItem("kuislive_nama", nama); localStorage.setItem("kuislive_nim", nim);
+    localStorage.setItem("kuislive_nama", nama); if (needNim) localStorage.setItem("kuislive_nim", nim);
     $("#joinMsg").textContent = ""; editing = false;
     if (pin === p) render(); else start(p);
   } catch (e) { $("#joinMsg").textContent = e.code === "PERMISSION_DENIED" ? "Kuis sudah dimulai; data tidak bisa diubah." : e.message; }
@@ -73,7 +81,7 @@ function renderMe() {
 $("#btnEdit").onclick = () => {
   if (!state || state.phase !== "lobby") return;
   if (me && me.team) team = me.team;
-  renderTeams(state.teams); editing = true;
+  renderTeams(state.teams); setNimRequired(state.nim); editing = true;
   $("#joinMsg").textContent = "Perbaiki data, lalu tekan Masuk.";
   show("p-join");
 };

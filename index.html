@@ -15,8 +15,11 @@
     <div class="huge">Kuis Live</div>
     <input id="pinIn" inputmode="numeric" maxlength="6" placeholder="PIN" style="font-size:1.6rem;text-align:center;width:240px">
     <input id="nameIn" maxlength="60" placeholder="Nama lengkap" autocomplete="name" style="font-size:1.2rem;text-align:center;width:280px">
-    <input id="nimIn" inputmode="numeric" maxlength="15" placeholder="NIM lengkap" style="font-size:1.2rem;text-align:center;width:280px">
-    <div class="muted" style="max-width:300px;font-size:.9rem">Tulis <b>nama lengkap</b> dan <b>NIM lengkap</b> sesuai KRS. Data ini dipakai untuk nilai.</div>
+    <div id="nimBox" class="center" style="flex:none;gap:6px">
+      <input id="nimIn" inputmode="numeric" pattern="[0-9]*" maxlength="15" placeholder="NIM lengkap (angka)" style="font-size:1.2rem;text-align:center;width:280px">
+      <div class="badc hidden" id="nimWarn" style="font-size:.9rem">NIM hanya boleh berisi angka.</div>
+    </div>
+    <div class="muted" style="max-width:300px;font-size:.9rem" id="idHint">Tulis <b>nama lengkap</b> dan <b>NIM lengkap</b> sesuai KRS. Data ini dipakai untuk nilai.</div>
     <div id="teamBox" class="hidden" style="width:300px">
       <div style="margin-bottom:6px">Pilih nomor kelompok Anda</div>
       <div class="teampick" id="teamPick"></div>
@@ -59,6 +62,6 @@
     <div id="endTeam" style="font-size:1.2rem"></div>
   </section>
 </div>
-<script type="module" src="player.js?v=9"></script>
+<script type="module" src="player.js?v=10"></script>
 </body>
 </html>

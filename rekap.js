@@ -48,7 +48,8 @@ export function matchStudents(sessions) {
     st.score = got.reduce((a, s) => a + (st.cells[s.id].score || 0), 0);
     st.warn = !st.nim ? "Tanpa NIM: dicocokkan lewat nama" : npCount[namePart(st.name)] > 1 ? "Nama sama dengan baris lain; periksa NIM" : "";
   }
-  return list.sort((a, b) => a.name.localeCompare(b.name, "id"));
+  // urut NIM (numerik); yang tanpa NIM di bawah, urut nama
+  return list.sort((a, b) => (!a.nim - !b.nim) || (a.nim.length - b.nim.length) || a.nim.localeCompare(b.nim) || a.name.localeCompare(b.name, "id"));
 }
 
 /* ---------- Impor CSV hasil (format unduhan Kuis Live) ---------- */
