@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Kuis Live</title>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <div class="player">
@@ -25,6 +25,14 @@
       <div class="teampick" id="teamPick"></div>
     </div>
     <button class="btn" id="btnJoin" style="width:280px">Masuk</button>
+    <details class="privacy">
+      <summary>Data apa yang dicatat? (baca sebelum masuk)</summary>
+      <p><b>Yang dicatat:</b> nama dan NIM yang Anda tulis, kelompok (bila ada), jawaban, dan waktu menjawab tiap soal.</p>
+      <p><b>Tujuan:</b> penilaian dan evaluasi pembelajaran oleh dosen yang menjalankan kuis ini. Tidak dipakai untuk tujuan lain dan tidak dibagikan kepada pihak lain.</p>
+      <p><b>Siapa yang bisa melihat:</b> hanya dosen. Peserta lain hanya melihat nama dan skor di papan peringkat selama kuis.</p>
+      <p><b>Lama penyimpanan:</b> data sesi dihapus saat dosen menutup sesi. Bila dosen menyimpannya ke rekap nilai, data disimpan sampai dosen menghapusnya, paling lambat setelah nilai akhir mata kuliah ditetapkan.</p>
+      <p>Pertanyaan, perbaikan, atau permintaan penghapusan data dapat disampaikan langsung kepada dosen pengampu. Dengan menekan <b>Masuk</b>, Anda memahami pemrosesan ini.</p>
+    </details>
     <div class="muted" id="joinMsg"></div>
   </section>
 
@@ -62,6 +70,6 @@
     <div id="endTeam" style="font-size:1.2rem"></div>
   </section>
 </div>
-<script type="module" src="player.js?v=11"></script>
+<script type="module" src="player.js?v=12"></script>
 </body>
 </html>

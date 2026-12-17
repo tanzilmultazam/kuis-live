@@ -27,6 +27,14 @@ function splitLine(line, d) {
 }
 const TF = { B: 0, BENAR: 0, T: 0, TRUE: 0, S: 1, SALAH: 1, F: 1, FALSE: 1 };
 
+// Kolom waktu opsional (detik): kosong = ikut pengaturan sesi; false = tidak valid
+function parseTime(v) {
+  v = String(v ?? "").trim().replace(/\s*(detik|dtk|s)$/i, "");
+  if (!v) return 0;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 5 && n <= 300 ? n : false;
+}
+
 export function parseQuestions(text) {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith("#"));
   if (!lines.length) throw new Error("Tidak ada soal.");
@@ -36,15 +44,19 @@ export function parseQuestions(text) {
     const c = splitLine(line, d);
     if (i === 0 && /^(soal|pernyataan|question)$/i.test(c[0])) return;
     const k2 = (c[1] || "").toUpperCase();
-    if (c.length <= 3 && k2 in TF) {
-      qs.push({ text: c[0], options: ["Benar", "Salah"], correct: TF[k2], expl: c[2] || "", tf: true });
+    if (c.length <= 4 && k2 in TF) {
+      const t = parseTime(c[3]);
+      if (t === false) { errs.push(`Baris ${i + 1}: waktu harus angka 5-300 (detik)`); return; }
+      qs.push({ text: c[0], options: ["Benar", "Salah"], correct: TF[k2], expl: c[2] || "", tf: true, ...(t ? { time: t } : {}) });
       return;
     }
     const opts = c.slice(1, 5).filter((x) => x !== "");
     const key = (c[5] || "").toUpperCase().trim();
     const ci = LETTERS.indexOf(key);
     if (!c[0] || opts.length < 2 || ci < 0 || ci >= opts.length) { errs.push(`Baris ${i + 1}: format tidak dikenali`); return; }
-    qs.push({ text: c[0], options: opts, correct: ci, expl: c[6] || "", tf: false });
+    const t = parseTime(c[7]);
+    if (t === false) { errs.push(`Baris ${i + 1}: waktu harus angka 5-300 (detik)`); return; }
+    qs.push({ text: c[0], options: opts, correct: ci, expl: c[6] || "", tf: false, ...(t ? { time: t } : {}) });
   });
   if (errs.length) throw new Error(errs.slice(0, 5).join("\n"));
   if (!qs.length) throw new Error("Tidak ada soal yang valid.");
@@ -89,8 +101,10 @@ export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
 # Simpan sebagai .csv (UTF-8). Satu soal per baris. Pemisah: titik koma (;).
 # Baris yang diawali # diabaikan. Hapus atau biarkan baris panduan ini.
 #
-# FORMAT 1, Benar/Salah:   pernyataan ; B atau S ; penjelasan
-# FORMAT 2, Pilihan ganda: soal ; opsi A ; opsi B ; opsi C ; opsi D ; kunci (A-D) ; penjelasan
+# FORMAT 1, Benar/Salah:   pernyataan ; B atau S ; penjelasan ; waktu
+# FORMAT 2, Pilihan ganda: soal ; opsi A ; opsi B ; opsi C ; opsi D ; kunci (A-D) ; penjelasan ; waktu
+#   - Kolom waktu (detik, 5-300) boleh dikosongkan: soal itu memakai waktu dari pengaturan sesi.
+#     Contoh: soal kasus 30, soal Benar/Salah pendek 10.
 #   - Boleh 2-4 opsi; kosongkan kolom opsi yang tidak dipakai, kolom kunci tetap di posisi ke-6.
 #   - Teks yang mengandung titik koma diapit tanda kutip ganda: "teks; lanjutan".
 #   - Benar/Salah dan pilihan ganda boleh dicampur dalam satu file.
@@ -104,9 +118,9 @@ export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
 #   6. Penjelasan singkat menyebut dasar (bab/subbab/pasal), tampil setelah soal ditutup.
 #
 # CONTOH (hapus tanda # di depan untuk memakainya):
-# Fungsi hash mengenkripsi isi transaksi.;S;Salah. Hash menjaga integritas, bukan kerahasiaan.
-# Finalitas pada Proof of Work bersifat;Langsung final setelah satu blok ditambang;Probabilistik dan makin kuat seiring blok baru;Ditentukan oleh suara mayoritas validator;Final setelah disahkan oleh pengembang inti;B;Peluang pembatalan menurun seiring bertambahnya blok.
-soal;A;B;C;D;kunci;penjelasan
+# Fungsi hash mengenkripsi isi transaksi.;S;Salah. Hash menjaga integritas, bukan kerahasiaan.;10
+# Finalitas pada Proof of Work bersifat;Langsung final setelah satu blok ditambang;Probabilistik dan makin kuat seiring blok baru;Ditentukan oleh suara mayoritas validator;Final setelah disahkan oleh pengembang inti;B;Peluang pembatalan menurun seiring bertambahnya blok.;20
+soal;A;B;C;D;kunci;penjelasan;waktu
 `;
 
 /* ---------- Prompt AI untuk membuat soal (unduh sebagai .md) ---------- */
@@ -119,8 +133,9 @@ Salin teks di bawah ke chat baru, lalu lampirkan bab/materi sumbernya.
 Buatkan soal post-test untuk aplikasi Kuis Live dari materi terlampir: [JUMLAH] soal [Benar/Salah | pilihan ganda 4 opsi | campuran], tingkat [pemahaman/penerapan kasus], untuk mahasiswa S1 Ilmu Hukum.
 
 Format keluaran: satu blok kode CSV, pemisah titik koma, tanpa teks lain di dalam blok. Baris pertama adalah judul kolom.
-- Benar/Salah: \`pernyataan;B atau S;penjelasan\`
-- Pilihan ganda: \`soal;opsi A;opsi B;opsi C;opsi D;kunci A-D;penjelasan\`
+- Benar/Salah: \`pernyataan;B atau S;penjelasan;waktu\`
+- Pilihan ganda: \`soal;opsi A;opsi B;opsi C;opsi D;kunci A-D;penjelasan;waktu\`
+- Kolom waktu dalam detik (5–300): sekitar 10 untuk Benar/Salah pendek, 20 untuk pilihan ganda biasa, 30 untuk soal kasus. Boleh dikosongkan.
 - Teks yang mengandung titik koma diapit tanda kutip ganda.
 
 Kaidah mutu (wajib, periksa ulang sebelum menjawab):

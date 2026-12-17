@@ -1,12 +1,13 @@
 import { connect, mode, TS } from "./db.js?v=7";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT } from "./common.js?v=9";
-import { initRekap, nimOf } from "./rekap.js?v=5";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT } from "./common.js?v=10";
+import { initRekap, nimOf } from "./rekap.js?v=6";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
 
 let Q = [], limitMs = 15000, showText = false, pin = "", title = "", idx = -1;
+const qLimit = (q) => (q && q.time ? q.time * 1000 : limitMs); // waktu per soal dari CSV, bila ada
 let players = {};            // uid -> {name}
 const res = {};              // uid -> {name, score, correct, timeMs, perQ: []}
 let unsubAns = null, tick = null, ending = false, curStart = 0;
@@ -56,6 +57,7 @@ async function renderAuth() {
   if (allowed) unsubBank = db.on(B(), (v) => { bank = v || {}; renderBank(); });
   else renderBank();
   rekap.setAllowed(allowed);
+  $("#backupRow").classList.toggle("hidden", !allowed);
 }
 
 const biasCache = {};
@@ -230,7 +232,7 @@ function joinUrl() {
 
 let sessDesc = "";
 function openLobby() {
-  if (!sessDesc) sessDesc = `${title} (${Q.length} soal, ${limitMs / 1000} detik/soal, soal ${showText ? "tampil" : "tidak tampil"} di HP` +
+  if (!sessDesc) sessDesc = `${title} (${Q.length} soal, ${Q.some((q) => q.time) ? `${limitMs / 1000} detik/soal (sebagian soal memakai waktu dari CSV)` : `${limitMs / 1000} detik/soal`}, soal ${showText ? "tampil" : "tidak tampil"} di HP` +
     (nTeams ? `, ${nTeams} kelompok, nilai ${teamScoreMode === "all" ? "hanya bila semua benar" : "rata-rata anggota"}` : ", individu") +
     ($("#shuffleQ").checked ? ", soal diacak" : "") + ($("#shuffleOpt").checked ? ", opsi diacak" : "") + (requireNim ? "" : ", tanpa NIM") + ")";
   $("#lobbyTitle").textContent = sessDesc;
@@ -279,7 +281,7 @@ function showQuestion() {
   $("#qNum").textContent = `Soal ${idx + 1} dari ${Q.length}`;
   $("#qText").textContent = q.text;
   $("#qOpts").innerHTML = q.options.map((o, i) => `<div class="opt c${i}"><span class="shape">${SHAPES[i]}</span>${esc(o)}</div>`).join("");
-  $("#nAns").textContent = "0"; $("#countdown").textContent = limitMs / 1000;
+  $("#nAns").textContent = "0"; $("#countdown").textContent = qLimit(q) / 1000;
   $("#timerBar").style.width = "100%";
   show("s-question");
 }
@@ -290,7 +292,7 @@ async function nextQuestion() {
   ending = false; curStart = 0;
   showQuestion();
   await db.set(`${G()}/state`, {
-    phase: "question", idx, qKey, total: Q.length, limitMs, nOpt: q.options.length,
+    phase: "question", idx, qKey, total: Q.length, limitMs: qLimit(q), nOpt: q.options.length,
     labels: q.tf ? ["BENAR", "SALAH"] : LETTERS.slice(0, q.options.length), startAt: TS,
     ...(showText ? { text: q.text, options: q.tf ? null : q.options } : {}),
   });
@@ -308,9 +310,9 @@ function watchQuestion(qKey) {
   clearInterval(tick);
   tick = setInterval(() => {
     const serverNow = Date.now() + db.serverOffset();
-    const left = Math.max(0, curStart + limitMs - serverNow);
+    const lim = qLimit(Q[idx]), left = Math.max(0, curStart + lim - serverNow);
     $("#countdown").textContent = Math.ceil(left / 1000);
-    $("#timerBar").style.width = (left / limitMs * 100) + "%";
+    $("#timerBar").style.width = (left / lim * 100) + "%";
     if (left <= 0) endQuestion();
   }, 100);
 }
@@ -332,12 +334,12 @@ async function endQuestion() {
     r.ans[idx] = "-"; r.sec[idx] = "";
     if (a && typeof a.c === "number") {
       const el = a.at - curStart;
-      if (el <= limitMs + 500) {
+      if (el <= qLimit(q) + 500) {
         answered = true; dist[a.c] = (dist[a.c] || 0) + 1;
         r.ans[idx] = q.tf ? ["B", "S"][a.c] : LETTERS[a.c];
         r.sec[idx] = (Math.max(0, el) / 1000).toFixed(1).replace(".", ",");
         ok = a.c === q.correct;
-        if (ok) { pts = points(el, limitMs); r.correct++; r.timeMs += Math.max(0, el); }
+        if (ok) { pts = points(el, qLimit(q)); r.correct++; r.timeMs += Math.max(0, el); }
       }
     }
     r.score += pts; r.perQ[idx] = ok ? 1 : 0;
@@ -580,4 +582,27 @@ $("#btnAnCsv").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
   a.download = `analisis-${title.replace(/[^\w-]+/g, "_")}-${pin}.csv`; a.click();
+};
+
+/* ---------- Cadangan: bank soal + rekap nilai dalam satu file JSON ----------
+ File ini berisi kunci jawaban dan data mahasiswa: simpan di tempat aman, jangan diunggah ke repo. */
+$("#btnBackup").onclick = async () => {
+  const data = { app: "kuis-live", version: 1, exported: new Date().toISOString(), bank: (await db.get("bank")) || {}, rekap: (await db.get("rekap")) || {} };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+  const d = new Date(); a.download = `kuislive-cadangan-${new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)}.json`; a.click();
+  $("#backupMsg").textContent = `Tersimpan: ${Object.keys(data.bank).length} kuis, ${Object.keys(data.rekap).length} rekap. Simpan file ini di tempat aman (berisi kunci jawaban dan data mahasiswa).`;
+};
+$("#restoreFile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (d.app !== "kuis-live" || typeof d.bank !== "object" || typeof d.rekap !== "object") throw new Error("Bukan file cadangan Kuis Live.");
+    const nb = Object.keys(d.bank).filter((id) => !bank[id]), nr = Object.keys(d.rekap);
+    // tambahkan yang belum ada; kuis dengan id sama tidak ditimpa
+    if (nb.length) await db.update("bank", Object.fromEntries(nb.map((id) => [id, d.bank[id]])));
+    const cur = (await db.get("rekap")) || {}, newR = nr.filter((id) => !cur[id]);
+    if (newR.length) await db.update("rekap", Object.fromEntries(newR.map((id) => [id, d.rekap[id]])));
+    $("#backupMsg").textContent = `Dipulihkan: ${nb.length} kuis dan ${newR.length} rekap baru (yang sudah ada tidak ditimpa).`;
+  } catch (err) { $("#backupMsg").textContent = "Gagal memulihkan: " + (err.code || err.message); }
 };

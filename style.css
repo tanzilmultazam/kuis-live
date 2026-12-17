@@ -85,3 +85,7 @@ details summary{cursor:pointer;color:var(--muted)}
 #anTable .warnchip{margin:2px 4px 2px 0}
 th.sortable{cursor:pointer;user-select:none}
 th.sortable:hover{color:var(--accent)}
+.privacy{max-width:320px;font-size:.85rem;color:var(--muted);text-align:left}
+.privacy summary{cursor:pointer;text-align:center;color:var(--accent)}
+.privacy p{margin:6px 0}
+.btn.small{padding:6px 12px;font-size:.9rem}

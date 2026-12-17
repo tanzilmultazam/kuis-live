@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kuis Live - Layar Dosen</title>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 </head>
 <body>
@@ -61,6 +61,12 @@
       <div class="coursetabs" id="courseTabs"></div>
       <p class="muted" id="bankHint">Masuk dengan Google untuk menyimpan dan memakai bank soal dari laptop mana pun.</p>
       <table id="bankTable" class="hidden"><thead><tr><th>Judul</th><th id="thCourse">Mata kuliah</th><th>Soal</th><th>Diubah</th><th></th></tr></thead><tbody id="bankBody"></tbody></table>
+      <div class="row hidden" id="backupRow" style="margin-top:12px;gap:10px">
+        <span class="muted">Cadangan bank soal + rekap nilai:</span>
+        <button class="btn ghost small" id="btnBackup">Unduh cadangan</button>
+        <label class="btn ghost small" style="cursor:pointer">Pulihkan dari cadangan<input type="file" id="restoreFile" accept=".json" hidden></label>
+        <span class="muted" id="backupMsg"></span>
+      </div>
     </div>
 
     <div class="panel hidden" id="editor" style="margin-top:14px">
@@ -86,11 +92,17 @@
         <div class="row">
           <select id="rkCourse"></select>
           <button class="btn ghost" id="rkCsv">Unduh rekap (CSV)</button>
+          <button class="btn ghost" id="rkDelAll" title="Hapus semua rekap mata kuliah yang dipilih, mis. setelah nilai akhir ditetapkan">Hapus semua rekap ini</button>
         </div>
       </div>
       <p class="muted" id="rkEmpty">Belum ada rekap untuk mata kuliah ini. Simpan hasil dari layar Hasil akhir, atau impor CSV hasil lama di bawah.</p>
       <div id="rkBody" class="hidden">
         <p class="muted" id="rkInfo"></p>
+        <div class="row hidden" id="rkMergeBar" style="margin:8px 0;gap:10px">
+          <span class="muted" id="rkSelInfo"></span>
+          <button class="btn small" id="rkMerge" title="Satukan baris yang sebenarnya orang yang sama, mis. NIM salah ketik">Gabungkan baris terpilih</button>
+          <button class="btn ghost small" id="rkSplit" title="Batalkan penggabungan pada baris terpilih">Pisahkan lagi</button>
+        </div>
         <div class="scrollx"><table id="rkMatrix"></table></div>
         <h3 style="margin-top:16px">Kuis yang tersimpan</h3>
         <table id="rkSessions"></table>
@@ -175,6 +187,6 @@
       <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=15"></script>
+<script type="module" src="host.js?v=16"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // Rekap nilai lintas kuis per mata kuliah.
 // Data: rekap/{id} = {course, title, date: "YYYY-MM-DD", nQ, saved, rows: [{name, nim, score, correct, nilai, team}]}
 // Hanya akun dosen yang diizinkan (lihat database.rules.json). Nama disimpan persis seperti yang ditulis mahasiswa saat kuis.
-import { $, esc } from "./common.js?v=9";
+import { $, esc } from "./common.js?v=10";
 
 /* ---------- Pencocokan mahasiswa ---------- */
 export function nimOf(name) {
@@ -16,18 +16,19 @@ const displayName = (name) => String(name).replace(/\d{6,}/g, "").replace(/[\/_|
 // sessions: [{id, date, title, nQ, rows}] (urut tanggal). Hasil: daftar mahasiswa dengan nilai per sesi.
 export function matchStudents(sessions) {
   const entries = [];
-  sessions.forEach((s) => Object.values(s.rows || {}).forEach((r) => entries.push({ s, r, nim: r.nim || nimOf(r.name), np: namePart(r.name) })));
+  sessions.forEach((s) => Object.entries(s.rows || {}).forEach(([k, r]) => entries.push({ s, k, r, nim: r.nim || nimOf(r.name), np: namePart(r.name) })));
   const np2nim = {};
   for (const e of entries) if (e.nim && e.np) (np2nim[e.np] = np2nim[e.np] || new Set()).add(e.nim);
   const map = new Map();
   for (const e of entries) {
     let key;
-    if (e.nim) key = "n:" + e.nim;
+    if (e.r.key) key = e.r.key; // digabung manual oleh dosen
+    else if (e.nim) key = "n:" + e.nim;
     else if (np2nim[e.np] && np2nim[e.np].size === 1) key = "n:" + [...np2nim[e.np]][0];
     else key = "s:" + e.np;
     if (!e.np && !e.nim) continue; // baris kosong
-    const st = map.get(key) || { key, nim: key.startsWith("n:") ? key.slice(2) : "", names: new Set(), cells: {}, lastDate: "" };
-    st.names.add(e.r.name);
+    const st = map.get(key) || { key, nim: key.startsWith("n:") ? key.slice(2) : "", names: new Set(), cells: {}, lastDate: "", refs: [], merged: false };
+    st.names.add(e.r.name); st.refs.push([e.s.id, e.k, !!e.r.key]); if (e.r.key) st.merged = true;
     if (e.s.date >= st.lastDate) { st.lastDate = e.s.date; st.name = displayName(e.r.name) || e.r.name; }
     const prev = st.cells[e.s.id];
     if (!prev || (e.r.nilai || 0) > (prev.nilai || 0)) st.cells[e.s.id] = e.r; // masuk dua kali: ambil nilai tertinggi
@@ -72,6 +73,7 @@ export function parseHasilCsv(text) {
 /* ---------- UI ---------- */
 export function initRekap(db, TS, onChange) {
   let data = {}, unsub = null, sortKey = "nim", sortDir = 1;
+  const sel = new Set(); // baris yang dicentang untuk digabung/dipisah
   // Urutan tabel rekap: klik judul kolom; klik lagi untuk membalik. Kosong/tidak ikut selalu di bawah.
   function sortStudents(list, ss) {
     const val = (x) => sortKey === "name" ? x.name.toLowerCase() : sortKey === "nim" ? (x.nim ? x.nim.padStart(15, "0") : null)
@@ -95,9 +97,9 @@ export function initRekap(db, TS, onChange) {
   function render() {
     const cs = courses();
     if (onChange) onChange();
-    const sel = $("#rkCourse"), cur = sel.value || lastCourse();
-    sel.innerHTML = cs.length ? cs.map((c) => `<option ${c === cur ? "selected" : ""}>${esc(c)}</option>`).join("") : `<option value="">(belum ada rekap)</option>`;
-    const c = sel.value, ss = c ? sessionsOf(c) : [];
+    const cSel = $("#rkCourse"), cur = cSel.value || lastCourse();
+    cSel.innerHTML = cs.length ? cs.map((c) => `<option ${c === cur ? "selected" : ""}>${esc(c)}</option>`).join("") : `<option value="">(belum ada rekap)</option>`;
+    const c = cSel.value, ss = c ? sessionsOf(c) : [];
     $("#rkEmpty").classList.toggle("hidden", !!ss.length);
     $("#rkBody").classList.toggle("hidden", !ss.length);
     if (!ss.length) return;
@@ -107,24 +109,56 @@ export function initRekap(db, TS, onChange) {
     const st = sortStudents(matchStudents(ss), ss);
     $("#rkInfo").textContent = `${st.length} mahasiswa dikenali dari ${ss.length} kuis. Nilai per kuis 0-100; kosong = tidak ikut.`;
     const th = (key, label, title = "") => `<th class="sortable" data-sort="${key}" title="${esc(title || "Klik untuk mengurutkan")}">${label}${sortKey === key ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`;
-    $("#rkMatrix").innerHTML = `<tr><th>No</th>${th("name", "Nama")}${th("nim", "NIM")}${ss.map((s, i) => th("k:" + s.id, "K" + (i + 1), `${s.title} · ${fmtDate(s.date)}`)).join("")}${th("att", "Ikut")}${th("avgA", "Rata-rata (yang diikuti)")}${th("avg0", "Rata-rata (absen = 0)")}</tr>` +
-      st.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}${x.nVar > 1 ? ` <span class="muted" title="${esc([...x.names].join(" | "))}">(${x.nVar} variasi nama)</span>` : ""}${x.warn ? ` <span class="warnchip" title="${esc(x.warn)}">⚠</span>` : ""}</td><td>${esc(x.nim) || "-"}</td>` +
+    $("#rkMatrix").innerHTML = `<tr><th></th><th>No</th>${th("name", "Nama")}${th("nim", "NIM")}${ss.map((s, i) => th("k:" + s.id, "K" + (i + 1), `${s.title} · ${fmtDate(s.date)}`)).join("")}${th("att", "Ikut")}${th("avgA", "Rata-rata (yang diikuti)")}${th("avg0", "Rata-rata (absen = 0)")}</tr>` +
+      st.map((x, i) => `<tr><td><input type="checkbox" class="rksel" data-k="${esc(x.key)}" ${sel.has(x.key) ? "checked" : ""}></td><td>${i + 1}</td><td>${esc(x.name)}${x.merged ? ` <span class="muted">(digabung)</span>` : ""}${x.nVar > 1 ? ` <span class="muted" title="${esc([...x.names].join(" | "))}">(${x.nVar} variasi nama)</span>` : ""}${x.warn ? ` <span class="warnchip" title="${esc(x.warn)}">⚠</span>` : ""}</td><td>${esc(x.nim) || "-"}</td>` +
         ss.map((s) => `<td>${x.cells[s.id] ? x.cells[s.id].nilai : ""}</td>`).join("") +
         `<td>${x.attended}/${ss.length}</td><td><b>${x.avgAttended.toFixed(1)}</b></td><td>${x.avgAll.toFixed(1)}</td></tr>`).join("");
   }
 
+  $("#rkMatrix").onchange = (e) => {
+    const c = e.target.closest(".rksel"); if (!c) return;
+    c.checked ? sel.add(c.dataset.k) : sel.delete(c.dataset.k); syncSel();
+  };
+  const syncSel = () => {
+    $("#rkMergeBar").classList.toggle("hidden", !sel.size);
+    $("#rkSelInfo").textContent = `${sel.size} baris dipilih.`;
+    $("#rkMerge").disabled = sel.size < 2;
+  };
+  const selected = () => matchStudents(sessionsOf($("#rkCourse").value)).filter((x) => sel.has(x.key));
+  $("#rkMerge").onclick = async () => {
+    const xs = selected(); if (xs.length < 2) return;
+    // target: baris ber-NIM yang paling sering ikut (seri: yang terbaru); baris lain dialihkan ke kunci target
+    const target = xs.slice().sort((a, b) => (!a.nim - !b.nim) || b.attended - a.attended || (b.lastDate > a.lastDate) - (b.lastDate < a.lastDate))[0];
+    const upd = {};
+    for (const x of xs) if (x !== target) for (const [sid, k] of x.refs) upd[`${sid}/rows/${k}/key`] = target.key;
+    sel.clear(); syncSel(); // kosongkan dulu: update memicu render ulang
+    await db.update("rekap", upd);
+    $("#rkInfo").textContent = `Digabung ke ${target.name}${target.nim ? " / " + target.nim : ""}.`;
+  };
+  $("#rkSplit").onclick = async () => {
+    const upd = {};
+    for (const x of selected()) for (const [sid, k, hasKey] of x.refs) if (hasKey) upd[`${sid}/rows/${k}/key`] = null;
+    sel.clear(); syncSel();
+    if (Object.keys(upd).length) await db.update("rekap", upd); else render();
+  };
   $("#rkMatrix").onclick = (e) => {
     const h = e.target.closest("[data-sort]"); if (!h) return;
     const k = h.dataset.sort;
     if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === "name" || k === "nim" ? 1 : -1; } // nilai: tertinggi dulu
     render();
   };
-  $("#rkCourse").onchange = () => { localStorage.setItem("kuislive_course", $("#rkCourse").value); render(); };
+  $("#rkCourse").onchange = () => { sel.clear(); syncSel(); localStorage.setItem("kuislive_course", $("#rkCourse").value); render(); };
   $("#rkSessions").onclick = async (e) => {
     const b = e.target.closest("[data-del]"); if (!b) return;
     const r = data[b.dataset.del]; if (!r) return;
     if (!confirm(`Hapus rekap "${r.title}" (${fmtDate(r.date)}) dari ${r.course}? Data ini tidak bisa dikembalikan.`)) return;
     await db.set(`rekap/${b.dataset.del}`, null);
+  };
+  $("#rkDelAll").onclick = async () => {
+    const c = $("#rkCourse").value, ss = sessionsOf(c); if (!ss.length) return;
+    const typed = prompt(`Hapus SEMUA ${ss.length} rekap kuis mata kuliah "${c}"? Data tidak bisa dikembalikan. Unduh rekap (CSV) dulu bila perlu.\n\nKetik HAPUS untuk melanjutkan.`);
+    if ((typed || "").trim().toUpperCase() !== "HAPUS") return;
+    await db.update("rekap", Object.fromEntries(ss.map((s) => [s.id, null])));
   };
   $("#rkCsv").onclick = () => {
     const c = $("#rkCourse").value, ss = sessionsOf(c); if (!ss.length) return;

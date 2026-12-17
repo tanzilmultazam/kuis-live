@@ -47,7 +47,8 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 
 ## Cara kerja saat mengubah kode
 
-1. Uji lokal tanpa Firebase: `python3 -m http.server 8000`, buka `host.html?demo=1`, lalu beberapa tab `index.html?demo=1`. Uji otomatis dengan Playwright juga bisa (host + beberapa tab pemain dalam satu context).
+1. Uji lokal tanpa Firebase: `python3 -m http.server 8000`, buka `host.html?demo=1`, lalu beberapa tab `index.html?demo=1`.
+   Uji otomatis: `node tests/e2e.mjs` (Playwright, mode demo, data fiktif; lihat `tests/README.md`). Wajib `0 gagal` sebelum push ke `main`; tambahkan skenario untuk fitur baru.
 2. **Naikkan penanda versi** di semua impor dan tag `<script>` (`?v=N`) setiap kali file JS berubah, agar browser tidak memakai cache lama (GitHub Pages cache ±10 menit).
 3. Commit dan push ke `main`, tunggu ±1 menit, lalu cek file yang tayang dengan `fetch(..., {cache: "no-store"})`.
 4. Bila mengubah struktur data, perbarui `database.rules.json` dan pasang di Firebase Console (tab Rules > Publish).
@@ -57,6 +58,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 
 - Benar/Salah: `pernyataan ; B/S ; penjelasan`
 - Pilihan ganda (2–4 opsi): `soal ; A ; B ; C ; D ; kunci A-D ; penjelasan`
+- Kolom terakhir opsional `waktu` (detik, 5-300) untuk waktu per soal: B/S kolom ke-4, PG kolom ke-8. Kosong = waktu sesi. `qLimit(q)` di `host.js` memakai nilai ini untuk hitung mundur, `state.limitMs`, batas terlambat, dan poin.
 - Teks yang mengandung `;` diapit tanda kutip ganda. Baris diawali `#` diabaikan. Baris judul `soal;...` dilewati.
 - Template (format + kaidah mutu soal) dan prompt AI pembuat soal dibuat di browser dari `TEMPLATE` dan `PROMPT` di `common.js`, tombol *Unduh template soal* dan *Unduh prompt AI*.
 - `lengthBias()` di `common.js` memperingatkan bila kunci terlalu sering menjadi opsi terpanjang (peringatan saat simpan/impor, label ⚠ di bank soal). Latar: kuis Bab 7 pada 17 Des 2026 bisa ditebak dari panjang opsi.
@@ -80,9 +82,17 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 
 ## Rekap nilai
 
+- Gabung/pisah: centang baris lalu *Gabungkan baris terpilih* (mis. NIM salah ketik). Disimpan sebagai `rows/{k}/key` = kunci baris tujuan (ber-NIM, paling sering ikut, seri: terbaru). *Pisahkan lagi* menghapus `key`.
+- *Hapus semua rekap mata kuliah ini*: konfirmasi ketik HAPUS.
+- Cadangan: *Unduh cadangan* (JSON `{app, version, exported, bank, rekap}`, nama `kuislive-cadangan-*.json`, diabaikan git) dan *Pulihkan dari cadangan* (hanya menambah id yang belum ada, tidak menimpa).
+
 - Disimpan manual dari layar Hasil akhir (mata kuliah + tanggal), atau diimpor dari CSV hasil lama. Dosen bisa menghapus per kuis.
 - Tabel rekap bawaan urut NIM; klik judul kolom (Nama, NIM, K1.., Ikut, Rata-rata) untuk mengurutkan, klik lagi untuk membalik. Nilai kosong selalu di bawah. Unduhan CSV mengikuti urutan tampilan.
 - Pencocokan: kunci NIM (deret angka 8-15 digit terpanjang dalam nama); tanpa NIM, dicocokkan lewat nama yang dinormalisasi, dan ikut NIM bila nama itu hanya punya satu NIM. Masuk dua kali di satu kuis: diambil nilai tertinggi. Baris dengan nama sama tetapi NIM beda diberi ⚠.
+
+## Privasi
+
+- Layar masuk mahasiswa memuat `<details class="privacy">`: data yang dicatat, tujuan, siapa yang melihat, lama simpan, kontak dosen. Perbarui teks ini bila data yang dicatat berubah.
 
 ## Batas yang diketahui
 
