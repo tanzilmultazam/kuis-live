@@ -30,6 +30,7 @@ rekap/{id}               {course, title, date, nQ, saved, rows: [{name, nim, sco
 games/{pin}/host         uid dosen pembuat sesi             hanya email dosen yang diizinkan
 games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [text, options], [correct], [teams] (lobi, mode kelompok)}
 games/{pin}/players/{uid}  {name: "Nama / NIM", at, [team]}   ditulis mahasiswa sendiri; ubah/hapus (keluar) hanya saat fase lobby
+games/{pin}/nims/{nim}     uid pemilik NIM (satu NIM satu perangkat per sesi); hanya pemilik yang bisa menghapus, dosen lewat cascade
 games/{pin}/answers/{qKey}/{uid}  {c, at}                    sekali, hanya saat soal aktif, at = waktu server
 games/{pin}/scores/{uid} {name, score, correct, rank, of, last, [team: {k, score, rank, of, allOk}]}  ditulis dosen
 ```
@@ -66,6 +67,11 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - *Acak urutan soal* dan *Acak urutan opsi* (pilihan ganda; B/S tidak diacak): diacak sekali per sesi di `shuffleQuiz()`, sama untuk semua peserta karena opsi tampil di proyektor. Kunci dipetakan ulang.
 - *Wajib isi NIM*: bila mati, `state.nim = false` saat lobi, kolom NIM disembunyikan di HP dan nama disimpan tanpa NIM (untuk kegiatan non-kelas). Nama tidak boleh berisi angka; NIM hanya angka 8-15 digit.
 
+## Analisis butir soal
+
+- Di layar Hasil akhir: p (proporsi benar), D (atas 27% - bawah 27%), sebaran jawaban, catatan otomatis (D negatif, daya beda rendah, terlalu mudah/sulit, pengecoh tak dipilih). Bisa diunduh CSV.
+- `tfCue()` di `common.js`: peringatan bila pernyataan B/S berkata mutlak hampir selalu berkunci S. Digabung dengan `lengthBias()` di `qualityWarnings()`.
+
 ## Mode kelompok
 
 - Dosen memilih jumlah kelompok (pengaturan *Mode*) dan cara nilai: rata-rata poin anggota (anggota salah/tidak menjawab = 0) atau poin hanya bila semua anggota benar.
@@ -81,7 +87,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 ## Batas yang diketahui
 
 - Paket Spark: maksimal 100 koneksi serentak per proyek (aman ±90 mahasiswa).
-- Rekap skor ada di memori tab dosen; me-*refresh* tab dosen saat kuis berjalan menghilangkan rekap.
-- Identitas mahasiswa hanya Nama lengkap + NIM yang diketik sendiri (NIM divalidasi 8-15 digit); satu orang bisa masuk dua kali dari dua perangkat.
+- Rekap skor ada di memori tab dosen, dengan salinan di `localStorage` laptop dosen (`kuislive_session`, disimpan tiap lobi/soal/penilaian). Setelah refresh, layar dosen menawarkan *Lanjutkan sesi*. Bila laptop dosen mati total dan diganti laptop lain, rekap tetap hilang.
+- Identitas mahasiswa hanya Nama lengkap + NIM yang diketik sendiri (NIM divalidasi 8-15 digit); NIM yang sama ditolak dari perangkat kedua dalam satu sesi (dosen bisa mengeluarkan entri di lobi), tetapi orang bisa memakai NIM orang lain.
 - Mahasiswa yang masuk setelah kuis dimulai tidak bisa memilih kelompok (ikut sebagai individu).
 - Login Google dosen memakai `signInWithPopup`; pemblokir pop-up bisa menggagalkannya.

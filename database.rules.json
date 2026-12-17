@@ -27,6 +27,12 @@
             ".validate": "newData.child('name').isString() && newData.child('name').val().length >= 2 && newData.child('name').val().length <= 80 && (!newData.child('team').exists() || (newData.child('team').isNumber() && newData.child('team').val() >= 1 && newData.child('team').val() <= 50))"
           }
         },
+        "nims": {
+          ".read": "auth != null",
+          "$nim": {
+            ".write": "auth != null && root.child('games/' + $pin + '/host').exists() && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && (!newData.exists() || newData.val() === auth.uid)))"
+          }
+        },
         "answers": {
           ".read": "auth != null && root.child('games/' + $pin + '/host').val() === auth.uid",
           "$q": {

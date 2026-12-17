@@ -1,5 +1,5 @@
-import { connect, mode, TS } from "./db.js?v=6";
-import { $, esc, show, SHAPES } from "./common.js?v=8";
+import { connect, mode, TS } from "./db.js?v=7";
+import { $, esc, show, SHAPES } from "./common.js?v=9";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -10,7 +10,7 @@ $("#nameIn").value = localStorage.getItem("kuislive_nama") || "";
 $("#nimIn").value = localStorage.getItem("kuislive_nim") || "";
 
 let pin = "", G = "", state = null, myScore = null, answeredKey = null, tick = null;
-let me = null, team = 0, nTeams = 0, unsubs = [], editing = false, needNim = true;
+let me = null, team = 0, nTeams = 0, unsubs = [], editing = false, needNim = true, myNim = "", leaving = false;
 function setNimRequired(req) {
   needNim = req !== false;
   $("#nimBox").classList.toggle("hidden", !needNim);
@@ -54,6 +54,15 @@ $("#btnJoin").onclick = async () => {
     if (needNim && !/^\d{8,15}$/.test(nim)) throw new Error("NIM harus lengkap: 8-15 angka.");
     if (nTeams && !team) throw new Error("Pilih nomor kelompok Anda.");
     const existing = await db.get(`games/${p}/players/${uid}`);
+    if (needNim && (!existing || (s && s.phase === "lobby"))) {
+      // satu NIM hanya untuk satu perangkat per sesi
+      const owner = await db.get(`games/${p}/nims/${nim}`);
+      if (owner && owner !== uid) throw new Error(`NIM ${nim} sudah dipakai peserta lain di sesi ini. Bila itu Anda dari perangkat lain, minta dosen mengeluarkan entri lama di lobi.`);
+      try { await db.set(`games/${p}/nims/${nim}`, uid); }
+      catch { throw new Error(`NIM ${nim} sudah dipakai peserta lain di sesi ini.`); }
+      if (myNim && myNim !== nim && pin === p) { try { await db.set(`games/${p}/nims/${myNim}`, null); } catch {} }
+      myNim = nim;
+    }
     const rec = { name: needNim ? `${nama} / ${nim}` : nama, at: TS, ...(nTeams ? { team } : {}) };
     if (!existing || (s && s.phase === "lobby")) await db.set(`games/${p}/players/${uid}`, rec);
     localStorage.setItem("kuislive_nama", nama); if (needNim) localStorage.setItem("kuislive_nim", nim);
@@ -67,7 +76,14 @@ function start(p) {
   pin = p; G = `games/${p}`;
   $("#status").textContent = "PIN " + p;
   unsubs.forEach((u) => u()); unsubs = [];
-  unsubs.push(db.on(`${G}/players/${uid}`, (v) => { me = v; renderMe(); }));
+  unsubs.push(db.on(`${G}/players/${uid}`, (v) => {
+    const had = me; me = v; renderMe();
+    if (had && !v && !leaving && state && state.phase === "lobby") { // dikeluarkan dosen
+      unsubs.forEach((u) => u()); unsubs = []; pin = ""; myNim = ""; state = null;
+      $("#status").textContent = ""; $("#joinMsg").textContent = "Anda dikeluarkan dari sesi oleh dosen. Periksa data lalu masuk lagi bila perlu.";
+      checkPin(); show("p-join");
+    }
+  }));
   unsubs.push(db.on(`${G}/scores/${uid}`, (v) => { myScore = v; render(); }));
   unsubs.push(db.on(`${G}/state`, (v) => { state = v; render(); }));
 }
@@ -87,9 +103,11 @@ $("#btnEdit").onclick = () => {
 };
 $("#btnLeave").onclick = async () => {
   if (!state || state.phase !== "lobby") return;
-  try { await db.set(`${G}/players/${uid}`, null); } catch { return; }
+  leaving = true;
+  try { await db.set(`${G}/players/${uid}`, null); if (myNim) await db.set(`${G}/nims/${myNim}`, null); } catch { leaving = false; return; }
+  myNim = "";
   unsubs.forEach((u) => u()); unsubs = [];
-  me = null; state = null; team = 0; pin = ""; editing = false; renderMe();
+  me = null; state = null; team = 0; pin = ""; editing = false; leaving = false; renderMe();
   $("#status").textContent = ""; $("#joinMsg").textContent = "Anda sudah keluar. Masukkan PIN untuk masuk lagi.";
   checkPin(); show("p-join");
 };

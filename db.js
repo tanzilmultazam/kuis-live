@@ -18,9 +18,9 @@ async function makeDemo(owner) {
   const listeners = new Set();
   let uid = sessionStorage.getItem("kuislive_uid");
   if (!uid) { uid = "u" + Math.random().toString(36).slice(2, 10); sessionStorage.setItem("kuislive_uid", uid); }
-  let tree = {};
+  let tree = owner ? JSON.parse(sessionStorage.getItem("kuislive_demo_tree") || "{}") : {}; // tab dosen = "server", bertahan saat refresh
   const load = () => tree;
-  const applyOps = (ops) => { for (const [p, v] of ops) setAt(tree, p, resolveTS(v)); ch.postMessage({ t: "tree", tree }); fire(); };
+  const applyOps = (ops) => { for (const [p, v] of ops) setAt(tree, p, resolveTS(v)); sessionStorage.setItem("kuislive_demo_tree", JSON.stringify(tree)); ch.postMessage({ t: "tree", tree }); fire(); };
   const write = (ops) => { if (owner) applyOps(ops); else ch.postMessage({ t: "w", ops }); };
   const resolveTS = (v) => {
     if (v && typeof v === "object") {

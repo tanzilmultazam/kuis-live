@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kuis Live - Layar Dosen</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 </head>
 <body>
@@ -52,6 +52,11 @@
         <label class="row" style="gap:8px"><input type="checkbox" id="shuffleQ"> Acak urutan soal</label>
         <label class="row" style="gap:8px"><input type="checkbox" id="shuffleOpt"> Acak urutan opsi (pilihan ganda)</label>
         <label class="row" style="gap:8px"><input type="checkbox" id="requireNim" checked> Wajib isi NIM</label>
+      </div>
+      <div class="banner hidden" id="resumeBox" style="background:#1f5f3a">
+        <span id="resumeInfo"></span>
+        <button class="btn" id="btnResume" style="margin-left:10px">Lanjutkan sesi</button>
+        <button class="btn ghost" id="btnDiscard">Buang &amp; tutup sesi</button>
       </div>
       <div class="coursetabs" id="courseTabs"></div>
       <p class="muted" id="bankHint">Masuk dengan Google untuk menyimpan dan memakai bank soal dari laptop mana pun.</p>
@@ -153,6 +158,12 @@
       <button class="btn ghost" id="btnClose">Tutup sesi &amp; hapus data online</button>
       <button class="btn ghost" id="btnHome">← Beranda (kuis lain)</button>
     </div>
+    <div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost" id="btnAnalysis">Analisis butir soal</button></div>
+    <div class="panel hidden" id="analysis" style="margin-top:14px">
+      <div class="row spread"><h3>Analisis butir soal</h3><button class="btn ghost" id="btnAnCsv">Unduh analisis (CSV)</button></div>
+      <p class="muted" id="anNote"></p>
+      <div class="scrollx"><table id="anTable"></table></div>
+    </div>
     <div class="panel row" id="saveBox" style="margin-top:14px">
       <b>Simpan ke rekap nilai</b>
       <input id="saveCourse" list="bankCourseList" placeholder="Mata kuliah" style="flex:1;min-width:240px">
@@ -164,6 +175,6 @@
       <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=13"></script>
+<script type="module" src="host.js?v=14"></script>
 </body>
 </html>

@@ -78,3 +78,8 @@ details summary{cursor:pointer;color:var(--muted)}
 .coursetabs button{background:#2c3e66;color:var(--ink);font-weight:700;padding:8px 14px;border-radius:999px;font-size:.95rem}
 .coursetabs button span{opacity:.7;margin-left:4px}
 .coursetabs button.sel{background:var(--accent);color:#111}
+.chip .kick{background:none;color:var(--muted);padding:0 0 0 6px;font-size:.9rem;cursor:pointer}
+.chip .kick:hover{color:#ff6b6b}
+.antext{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#anTable td,#anTable th{padding:6px 8px;vertical-align:top}
+#anTable .warnchip{margin:2px 4px 2px 0}

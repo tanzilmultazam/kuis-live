@@ -1,6 +1,6 @@
-import { connect, mode, TS } from "./db.js?v=6";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, lengthBias, biasText, TEMPLATE, PROMPT } from "./common.js?v=8";
-import { initRekap } from "./rekap.js?v=3";
+import { connect, mode, TS } from "./db.js?v=7";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT } from "./common.js?v=9";
+import { initRekap, nimOf } from "./rekap.js?v=4";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -60,7 +60,7 @@ async function renderAuth() {
 
 const biasCache = {};
 function biasOf(csv) {
-  if (!(csv in biasCache)) { try { biasCache[csv] = biasText(lengthBias(parseQuestions(csv))); } catch { biasCache[csv] = ""; } }
+  if (!(csv in biasCache)) { try { biasCache[csv] = qualityWarnings(parseQuestions(csv)).join("\n"); } catch { biasCache[csv] = ""; } }
   return biasCache[csv];
 }
 
@@ -92,7 +92,7 @@ function renderBank() {
     : items.length ? "" : "Bank soal masih kosong. Klik + Kuis baru atau Impor file CSV.";
   $("#bankTable").classList.toggle("hidden", !items.length);
   $("#bankBody").innerHTML = items.map(([id, q]) => `<tr>
-    <td><b>${esc(q.title)}</b>${biasOf(q.csv) ? ` <span class="warnchip" title="${esc(biasOf(q.csv))}">⚠ kunci terpanjang</span>` : ""}</td>${bankCourse === ALL ? `<td class="muted">${esc(q.course || "-")}</td>` : ""}<td>${q.n || "?"}</td>
+    <td><b>${esc(q.title)}</b>${biasOf(q.csv) ? ` <span class="warnchip" title="${esc(biasOf(q.csv))}">⚠ pola kunci</span>` : ""}</td>${bankCourse === ALL ? `<td class="muted">${esc(q.course || "-")}</td>` : ""}<td>${q.n || "?"}</td>
     <td class="muted">${q.updated ? new Date(q.updated).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : ""}</td>
     <td style="text-align:right;white-space:nowrap">
       <button class="btn" data-act="play" data-id="${id}">Mainkan</button>
@@ -141,7 +141,7 @@ async function saveQuiz(id, title, csv, course) {
   const limit = Number($("#limit").value);
   const qs = parseQuestions(csv); // validasi dulu
   await db.set(`${B()}/${id}`, { title, limit, csv, n: qs.length, updated: TS, ...(course ? { course } : {}) });
-  return { n: qs.length, warn: biasText(lengthBias(qs)) };
+  return { n: qs.length, warn: qualityWarnings(qs).join("\n") };
 }
 
 $("#btnSave").onclick = async () => {
@@ -221,21 +221,37 @@ const saveSettings = () => {
 };
 ["#limit", "#showOnPhone", "#teams", "#teamScore", "#vehicle", "#shuffleQ", "#shuffleOpt", "#requireNim"].forEach((id) => ($(id).onchange = saveSettings));
 
-renderAuth();
+renderAuth().then(checkResume);
 
 function joinUrl() {
   const base = location.href.replace(/host\.html.*$/, "").split("?")[0];
   return `${base}index.html?pin=${pin}${mode === "demo" ? "&demo=1" : ""}`;
 }
 
+let sessDesc = "";
 function openLobby() {
-  $("#lobbyTitle").textContent = `${title} (${Q.length} soal, ${limitMs / 1000} detik/soal, soal ${showText ? "tampil" : "tidak tampil"} di HP` +
+  if (!sessDesc) sessDesc = `${title} (${Q.length} soal, ${limitMs / 1000} detik/soal, soal ${showText ? "tampil" : "tidak tampil"} di HP` +
     (nTeams ? `, ${nTeams} kelompok, nilai ${teamScoreMode === "all" ? "hanya bila semua benar" : "rata-rata anggota"}` : ", individu") +
     ($("#shuffleQ").checked ? ", soal diacak" : "") + ($("#shuffleOpt").checked ? ", opsi diacak" : "") + (requireNim ? "" : ", tanpa NIM") + ")";
+  $("#lobbyTitle").textContent = sessDesc;
   $("#pin").textContent = pin;
   const url = joinUrl();
   $("#joinUrl").textContent = url.replace(/^https?:\/\//, "");
   try { const qr = qrcode(0, "M"); qr.addData(url); qr.make(); $("#qr").innerHTML = qr.createSvgTag({ scalable: true, margin: 2 }); } catch { $("#qr").textContent = ""; }
+  subscribePlayers();
+  saveSnap();
+  show("s-lobby");
+}
+const chip = (p, u) => `<span class="chip">${esc(p.name)}${idx < 0 ? ` <button class="kick" data-u="${u}" title="Keluarkan dari sesi">✕</button>` : ""}</span>`;
+$("#chips").onclick = async (e) => {
+  const b = e.target.closest(".kick"); if (!b || idx >= 0) return;
+  const u = b.dataset.u, p = players[u]; if (!p) return;
+  const nim = nimOf(p.name), upd = { [`players/${u}`]: null };
+  if (nim) upd[`nims/${nim}`] = null;
+  await db.update(G(), upd);
+};
+function subscribePlayers() {
+  if (unsubPlayers) unsubPlayers();
   unsubPlayers = db.on(`${G()}/players`, (v) => {
     players = v || {};
     if (idx < 0) for (const u of Object.keys(res)) if (!players[u]) delete res[u]; // keluar saat lobi
@@ -243,38 +259,46 @@ function openLobby() {
       if (!res[u]) res[u] = { name: p.name, score: 0, correct: 0, timeMs: 0, perQ: [] };
       if (idx < 0) { res[u].name = p.name; res[u].team = p.team || 0; } // ubah data saat lobi
     }
-    const list = Object.values(players).sort((a, b) => a.name.localeCompare(b.name));
+    const list = Object.entries(players).sort((a, b) => a[1].name.localeCompare(b[1].name));
     $("#nPlayers").textContent = list.length;
     if (nTeams) {
-      const groups = Array.from({ length: nTeams }, (_, i) => list.filter((p) => p.team === i + 1));
-      $("#chips").innerHTML = groups.map((g, i) => `<div class="teamgrp"><h4>Kelompok ${i + 1} (${g.length})</h4>${g.map((p) => `<span class="chip">${esc(p.name)}</span>`).join(" ") || '<span class="muted">belum ada</span>'}</div>`).join("");
-    } else $("#chips").innerHTML = list.map((p) => `<span class="chip">${esc(p.name)}</span>`).join("");
+      const groups = Array.from({ length: nTeams }, (_, i) => list.filter(([, p]) => p.team === i + 1));
+      $("#chips").innerHTML = groups.map((g, i) => `<div class="teamgrp"><h4>Kelompok ${i + 1} (${g.length})</h4>${g.map(([u, p]) => chip(p, u)).join(" ") || '<span class="muted">belum ada</span>'}</div>`).join("");
+    } else $("#chips").innerHTML = list.map(([u, p]) => chip(p, u)).join("");
     $("#btnStart").disabled = list.length === 0;
+    if (idx < 0) saveSnap();
   });
-  show("s-lobby");
 }
 
 /* ---------- Soal ---------- */
 $("#btnStart").onclick = () => nextQuestion();
 $("#btnNext").onclick = () => nextQuestion();
 
-async function nextQuestion() {
-  idx++;
-  if (idx >= Q.length) return finish();
-  const q = Q[idx], qKey = "q" + idx;
-  ending = false; curStart = 0;
+function showQuestion() {
+  const q = Q[idx];
   $("#qNum").textContent = `Soal ${idx + 1} dari ${Q.length}`;
   $("#qText").textContent = q.text;
   $("#qOpts").innerHTML = q.options.map((o, i) => `<div class="opt c${i}"><span class="shape">${SHAPES[i]}</span>${esc(o)}</div>`).join("");
   $("#nAns").textContent = "0"; $("#countdown").textContent = limitMs / 1000;
   $("#timerBar").style.width = "100%";
   show("s-question");
+}
+async function nextQuestion() {
+  idx++;
+  if (idx >= Q.length) return finish();
+  const q = Q[idx], qKey = "q" + idx;
+  ending = false; curStart = 0;
+  showQuestion();
   await db.set(`${G()}/state`, {
     phase: "question", idx, qKey, total: Q.length, limitMs, nOpt: q.options.length,
     labels: q.tf ? ["BENAR", "SALAH"] : LETTERS.slice(0, q.options.length), startAt: TS,
     ...(showText ? { text: q.text, options: q.tf ? null : q.options } : {}),
   });
   curStart = await db.get(`${G()}/state/startAt`);
+  saveSnap();
+  watchQuestion(qKey);
+}
+function watchQuestion(qKey) {
   if (unsubAns) unsubAns();
   unsubAns = db.on(`${G()}/answers/${qKey}`, (v) => {
     const n = v ? Object.keys(v).length : 0;
@@ -327,6 +351,7 @@ async function endQuestion() {
     if (nTeams && ti >= 0) scoreUpd[r.uid].team = { k, score: tr[ti].score, rank: ti + 1, of: tr.length, allOk: T[k]._allOk };
   });
   await db.update(G(), { scores: scoreUpd, state: { phase: "reveal", idx, qKey, total: Q.length, correct: q.correct, nOpt: q.options.length } });
+  scored = idx; saveSnap();
 
   $("#rNum").textContent = `Soal ${idx + 1} dari ${Q.length}`;
   $("#rText").textContent = q.text;
@@ -397,6 +422,8 @@ $("#btnToRace").onclick = () => {
 async function finish() {
   const ranked = ranking();
   await db.set(`${G()}/state`, { phase: "end", total: Q.length });
+  idx = Q.length; saveSnap();
+  renderAnalysis();
   const tr = teamRanking();
   const podiumOf = nTeams ? tr.map((t) => ({ name: `Kelompok ${t.k}`, score: t.score, sub: `${t.correct}/${Q.length} soal semua benar · ${t.members} org` }))
     : ranked.map((r) => ({ name: r.name, score: r.score, sub: `${r.correct}/${Q.length} benar` }));
@@ -447,7 +474,8 @@ async function goHome(askCsv) {
   if (unsubAns) { unsubAns(); unsubAns = null; }
   if (unsubPlayers) { unsubPlayers(); unsubPlayers = null; }
   if (pin && !closed) { try { await db.set(G(), null); } catch {} } // data sesi online dibersihkan
-  Q = []; idx = -1; pin = ""; players = {}; csvDone = false; closed = false; ending = false;
+  Q = []; idx = -1; pin = ""; players = {}; csvDone = false; closed = false; ending = false; scored = -1; sessDesc = "";
+  clearSnap(); $("#analysis").classList.add("hidden");
   for (const k of Object.keys(res)) delete res[k];
   for (const k of Object.keys(T)) delete T[k];
   $("#btnClose").disabled = false; $("#btnClose").textContent = "Tutup sesi & hapus data online";
@@ -458,3 +486,98 @@ async function goHome(askCsv) {
 }
 $("#btnHome").onclick = () => goHome(true);
 $("#btnLobbyBack").onclick = () => goHome(false);
+
+/* ---------- Pemulihan sesi (tab dosen ter-refresh/tertutup) ----------
+ Rekap skor ada di memori tab dosen; salinannya disimpan di localStorage laptop dosen (kunci jawaban tidak dikirim ke mana pun). */
+let scored = -1;
+const SNAP = "kuislive_session";
+function saveSnap() {
+  if (!pin) return;
+  try {
+    localStorage.setItem(SNAP, JSON.stringify({ pin, title, Q, idx, scored, res, T, limitMs, showText, nTeams, teamScoreMode, vehicle,
+      requireNim, curCourse, sessDesc, csvDone, savedAt: Date.now() }));
+  } catch {}
+}
+function clearSnap() { localStorage.removeItem(SNAP); }
+
+async function checkResume() {
+  let s; try { s = JSON.parse(localStorage.getItem(SNAP) || "null"); } catch { s = null; }
+  if (!s || !s.pin || Date.now() - s.savedAt > 12 * 3600e3) return clearSnap();
+  let host = null, st = null;
+  try { host = await db.get(`games/${s.pin}/host`); st = await db.get(`games/${s.pin}/state`); } catch {}
+  if (!host || host !== db.uid() || !st) return clearSnap(); // sesi sudah ditutup atau milik akun lain
+  const where = st.phase === "lobby" ? "di lobi" : st.phase === "end" ? "sudah selesai" : `soal ${Math.min(s.Q.length, (st.idx ?? s.idx) + 1)} dari ${s.Q.length}`;
+  $("#resumeInfo").textContent = `Ada sesi yang terputus: "${s.title}", PIN ${s.pin}, ${where}, ${Object.keys(s.res || {}).length} peserta.`;
+  $("#resumeBox").classList.remove("hidden");
+  $("#btnResume").onclick = () => { $("#resumeBox").classList.add("hidden"); resume(s, st); };
+  $("#btnDiscard").onclick = async () => {
+    $("#resumeBox").classList.add("hidden"); clearSnap();
+    try { await db.set(`games/${s.pin}`, null); } catch {}
+  };
+}
+
+async function resume(s, st) {
+  ({ pin, title, Q, idx, scored, limitMs, showText, nTeams, teamScoreMode, vehicle, requireNim, curCourse, sessDesc, csvDone } = s);
+  for (const k of Object.keys(res)) delete res[k];
+  for (const k of Object.keys(T)) delete T[k];
+  Object.assign(res, s.res || {}); Object.assign(T, s.T || {});
+  ending = false;
+  players = (await db.get(`${G()}/players`)) || {};
+  if (st.phase === "lobby") return openLobby();
+  subscribePlayers();
+  if (st.phase === "end" || idx >= Q.length) { idx = Q.length - 1; return finish(); }
+  idx = st.idx;
+  if (st.phase === "question") {
+    curStart = st.startAt; showQuestion(); watchQuestion("q" + idx); return;
+  }
+  // reveal / race
+  if (scored !== idx) return endQuestion(); // terputus sebelum skor soal ini tersimpan
+  $("#btnToRace").onclick();
+}
+
+/* ---------- Analisis butir soal ----------
+ p = proporsi peserta yang menjawab benar (tingkat kesukaran); D = p kelompok atas 27% - p kelompok bawah 27% (daya beda). */
+function itemStats() {
+  const rs = Object.values(res);
+  const n = rs.length, k = Math.max(1, Math.round(n * 0.27));
+  const sorted = rs.slice().sort((a, b) => b.correct - a.correct || b.score - a.score);
+  const up = sorted.slice(0, k), lo = sorted.slice(-k);
+  const pOf = (g, j) => g.length ? g.reduce((s, r) => s + (r.perQ[j] || 0), 0) / g.length : 0;
+  return Q.map((q, j) => {
+    const labels = q.tf ? ["B", "S"] : LETTERS.slice(0, q.options.length);
+    const cnt = Object.fromEntries([...labels, "-"].map((l) => [l, 0]));
+    rs.forEach((r) => { const a = (r.ans && r.ans[j]) || "-"; cnt[a] = (cnt[a] || 0) + 1; });
+    const p = pOf(rs, j), D = pOf(up, j) - pOf(lo, j), key = labels[q.correct];
+    const flags = [];
+    if (n) {
+      if (D < 0) flags.push("D negatif: cek kunci");
+      else if (D < 0.2) flags.push("daya beda rendah");
+      if (p > 0.9) flags.push("terlalu mudah");
+      if (p < 0.25) flags.push("terlalu sulit / cek kunci");
+      const dead = labels.filter((l) => l !== key && cnt[l] / n < 0.05);
+      if (!q.tf && dead.length) flags.push(`pengecoh ${dead.join(", ")} hampir tak dipilih`);
+    }
+    return { j, q, labels, cnt, p, D, key, flags, n };
+  });
+}
+function renderAnalysis() {
+  const st = itemStats(), n = Object.keys(res).length;
+  $("#anNote").textContent = `${n} peserta. p = proporsi benar (0,3-0,7 ideal); D = daya beda (≥0,3 baik, 0,2-0,3 cukup, <0,2 perlu perbaikan, negatif = cek kunci).` +
+    (n < 20 ? " Peserta kurang dari 20: angka D belum stabil, baca sebagai petunjuk awal." : "");
+  const f2 = (x) => x.toFixed(2).replace(".", ",");
+  $("#anTable").innerHTML = `<tr><th>#</th><th>Soal</th><th>Kunci</th><th>p</th><th>D</th><th>Sebaran jawaban</th><th>Catatan</th></tr>` +
+    st.map((x) => `<tr><td>${x.j + 1}</td><td class="antext" title="${esc(x.q.text)}">${esc(x.q.text)}</td><td>${x.key}</td><td>${f2(x.p)}</td><td>${f2(x.D)}</td>
+      <td style="white-space:nowrap">${[...x.labels, "-"].map((l) => `<span class="${l === x.key ? "okc" : ""}">${l === "-" ? "kosong" : l}:${x.cnt[l] || 0}</span>`).join(" ")}</td>
+      <td>${x.flags.map((f) => `<span class="warnchip">${esc(f)}</span>`).join(" ")}</td></tr>`).join("");
+}
+$("#btnAnalysis").onclick = () => $("#analysis").classList.toggle("hidden");
+$("#btnAnCsv").onclick = () => {
+  const st = itemStats();
+  const head = ["No", "Soal", "Kunci", "p (kesukaran)", "D (daya beda)", "A", "B", "C", "D", "Benar (B/S)", "Salah (B/S)", "Kosong", "Catatan"];
+  const rows = st.map((x) => [x.j + 1, x.q.text, x.key, x.p.toFixed(2).replace(".", ","), x.D.toFixed(2).replace(".", ","),
+    ...(x.q.tf ? ["", "", "", "", x.cnt.B, x.cnt.S] : ["A", "B", "C", "D"].map((l) => x.cnt[l] ?? "").concat(["", ""])), x.cnt["-"], x.flags.join("; ")]);
+  const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
+  a.download = `analisis-${title.replace(/[^\w-]+/g, "_")}-${pin}.csv`; a.click();
+};

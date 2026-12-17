@@ -68,6 +68,22 @@ export const biasText = (b) => b.warn
   ? `⚠ Kunci adalah opsi terpanjang pada ${b.hits.length} dari ${b.n} soal pilihan ganda (soal ${b.hits.join(", ")}). Mahasiswa bisa menebak dari panjang opsi; samakan panjang pengecoh.`
   : "";
 
+/* ---------- Pemeriksa kata mutlak pada soal Benar/Salah ----------
+ Pernyataan berkata mutlak (selalu, mustahil, penuh, ...) yang hampir selalu berkunci S menjadi petunjuk tebakan. */
+const ABS = /\b(selalu|tidak pernah|tak pernah|mustahil|pasti|semua|seluruh(nya)?|sepenuhnya|penuh|otomatis|satu-satunya|hanya|sama sekali|mutlak|setiap)\b/i;
+export function tfCue(qs) {
+  const tf = qs.map((q, i) => ({ q, i })).filter(({ q }) => q.tf);
+  const abs = tf.filter(({ q }) => ABS.test(q.text));
+  const asS = abs.filter(({ q }) => q.correct === 1);
+  const share = abs.length ? asS.length / abs.length : 0;
+  const warn = abs.length >= 3 && share >= 0.8;
+  return { n: tf.length, abs: abs.map(({ i }) => i + 1), asS: asS.length, warn };
+}
+export const tfCueText = (c) => c.warn
+  ? `⚠ Benar/Salah: ${c.asS} dari ${c.abs.length} pernyataan berkata mutlak (selalu, mustahil, penuh, ...) berkunci S (soal ${c.abs.join(", ")}). Mahasiswa bisa menebak "Salah" dari kata itu; tambahkan pernyataan berkata mutlak yang benar, atau rumuskan ulang.`
+  : "";
+export const qualityWarnings = (qs) => [biasText(lengthBias(qs)), tfCueText(tfCue(qs))].filter(Boolean);
+
 /* ---------- Template soal ---------- */
 export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
 # Simpan sebagai .csv (UTF-8). Satu soal per baris. Pemisah: titik koma (;).
