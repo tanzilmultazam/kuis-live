@@ -1,5 +1,5 @@
 import { connect, mode, TS } from "./db.js?v=6";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, lengthBias, biasText, TEMPLATE } from "./common.js?v=7";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, lengthBias, biasText, TEMPLATE, PROMPT } from "./common.js?v=8";
 
 const db = await connect({ owner: true });
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -91,12 +91,13 @@ $("#btnLogin").onclick = async () => {
 };
 $("#btnLogout").onclick = async () => { await db.signOut(); renderAuth(); };
 $("#btnNew").onclick = () => openEditor(null);
-function downloadTemplate() {
+function download(text, name, type) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["\uFEFF" + TEMPLATE], { type: "text/csv" }));
-  a.download = "template-soal-kuis-live.csv"; a.click();
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + text], { type }));
+  a.download = name; a.click();
 }
-document.querySelectorAll(".btnTemplate").forEach((b) => (b.onclick = (e) => { e.preventDefault(); downloadTemplate(); }));
+document.querySelectorAll(".btnTemplate").forEach((b) => (b.onclick = (e) => { e.preventDefault(); download(TEMPLATE, "template-soal-kuis-live.csv", "text/csv"); }));
+document.querySelectorAll(".btnPrompt").forEach((b) => (b.onclick = (e) => { e.preventDefault(); download(PROMPT, "prompt-buat-soal-kuis-live.md", "text/markdown"); }));
 $("#btnCancel").onclick = () => { $("#editor").classList.add("hidden"); editingId = null; };
 $("#file").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;

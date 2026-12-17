@@ -92,3 +92,33 @@ export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
 # Finalitas pada Proof of Work bersifat;Langsung final setelah satu blok ditambang;Probabilistik dan makin kuat seiring blok baru;Ditentukan oleh suara mayoritas validator;Final setelah disahkan oleh pengembang inti;B;Peluang pembatalan menurun seiring bertambahnya blok.
 soal;A;B;C;D;kunci;penjelasan
 `;
+
+/* ---------- Prompt AI untuk membuat soal (unduh sebagai .md) ---------- */
+export const PROMPT = `# Prompt untuk membuat soal Kuis Live di chat lain
+
+Salin teks di bawah ke chat baru, lalu lampirkan bab/materi sumbernya.
+
+---
+
+Buatkan soal post-test untuk aplikasi Kuis Live dari materi terlampir: [JUMLAH] soal [Benar/Salah | pilihan ganda 4 opsi | campuran], tingkat [pemahaman/penerapan kasus], untuk mahasiswa S1 Ilmu Hukum.
+
+Format keluaran: satu blok kode CSV, pemisah titik koma, tanpa teks lain di dalam blok. Baris pertama adalah judul kolom.
+- Benar/Salah: \`pernyataan;B atau S;penjelasan\`
+- Pilihan ganda: \`soal;opsi A;opsi B;opsi C;opsi D;kunci A-D;penjelasan\`
+- Teks yang mengandung titik koma diapit tanda kutip ganda.
+
+Kaidah mutu (wajib, periksa ulang sebelum menjawab):
+1. Keempat opsi memiliki panjang setara (selisih maksimal ±20% jumlah karakter). Kunci TIDAK boleh menjadi opsi terpanjang atau paling lengkap secara sistematis; pada kurang dari sepertiga soal kunci boleh menjadi opsi terpanjang.
+2. Posisi kunci tersebar merata (A, B, C, D masing-masing ±25%), tanpa pola.
+3. Pengecoh berupa miskonsepsi yang masuk akal, setara gaya bahasanya dengan kunci, tidak absurd.
+4. Kata mutlak (selalu, mustahil, sepenuhnya, otomatis) tidak hanya muncul pada pengecoh atau pada pernyataan bernilai S.
+5. Benar/Salah: jumlah B dan S seimbang.
+6. Penjelasan 1–2 kalimat, menyebut bab/subbab/pasal sumber. Jangan mengarang nomor pasal; tulis "perlu verifikasi" bila ragu.
+7. Soal kasus diawali skenario singkat (maksimal 2 kalimat) agar terbaca dalam 15–20 detik.
+
+Setelah blok CSV, tampilkan tabel ringkas: nomor soal, kunci, panjang karakter opsi A/B/C/D.
+
+---
+
+Setelah itu: simpan sebagai \`.csv\` (UTF-8), lalu di layar dosen klik **Impor file CSV**. Bila muncul peringatan ⚠ kunci terpanjang, minta AI menyetarakan panjang opsi pada soal yang disebut.
+`;
