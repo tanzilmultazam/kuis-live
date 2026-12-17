@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kuis Live - Layar Dosen</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 </head>
 <body>
@@ -69,6 +69,32 @@
         <button class="btn" id="btnCreate">Mainkan sekarang</button>
       </div>
     </div>
+
+    <div class="panel hidden" id="rekapPanel" style="margin-top:14px">
+      <div class="row spread">
+        <h2>Rekap nilai per mata kuliah</h2>
+        <div class="row">
+          <select id="rkCourse"></select>
+          <button class="btn ghost" id="rkCsv">Unduh rekap (CSV)</button>
+        </div>
+      </div>
+      <p class="muted" id="rkEmpty">Belum ada rekap untuk mata kuliah ini. Simpan hasil dari layar Hasil akhir, atau impor CSV hasil lama di bawah.</p>
+      <div id="rkBody" class="hidden">
+        <p class="muted" id="rkInfo"></p>
+        <div class="scrollx"><table id="rkMatrix"></table></div>
+        <h3 style="margin-top:16px">Kuis yang tersimpan</h3>
+        <table id="rkSessions"></table>
+      </div>
+      <details style="margin-top:14px"><summary>Impor CSV hasil lama ke rekap</summary>
+        <div class="row" style="margin-top:10px">
+          <input id="rkImpCourse" list="courseList" placeholder="Mata kuliah, mis. Cyber Law and Blockchain (HKM23533)" style="flex:1;min-width:280px">
+          <input id="rkImpDate" type="date">
+          <label class="btn ghost" style="cursor:pointer">Pilih file hasil CSV<input type="file" id="rkImport" accept=".csv" multiple hidden></label>
+        </div>
+        <p class="muted" id="rkMsg" style="white-space:pre-wrap"></p>
+      </details>
+      <datalist id="courseList"></datalist>
+    </div>
   </section>
 
   <!-- 2. Lobi -->
@@ -122,10 +148,17 @@
       <button class="btn ghost" id="btnClose">Tutup sesi &amp; hapus data online</button>
       <button class="btn ghost" id="btnHome">← Beranda (kuis lain)</button>
     </div>
+    <div class="panel row" id="saveBox" style="margin-top:14px">
+      <b>Simpan ke rekap nilai</b>
+      <input id="saveCourse" list="courseList" placeholder="Mata kuliah" style="flex:1;min-width:240px">
+      <input id="saveDate" type="date">
+      <button class="btn" id="btnSaveRekap">Simpan</button>
+      <span class="muted" id="saveMsg"></span>
+    </div>
     <div class="panel" style="margin-top:18px"><h3 id="finalTeamHead" class="hidden">Peringkat kelompok</h3><table id="finalTeam" class="hidden"></table>
       <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=10"></script>
+<script type="module" src="host.js?v=11"></script>
 </body>
 </html>

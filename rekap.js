@@ -1,0 +1,161 @@
+// Rekap nilai lintas kuis per mata kuliah.
+// Data: rekap/{id} = {course, title, date: "YYYY-MM-DD", nQ, saved, rows: [{name, nim, score, correct, nilai, team}]}
+// Hanya akun dosen yang diizinkan (lihat database.rules.json). Nama disimpan persis seperti yang ditulis mahasiswa saat kuis.
+import { $, esc } from "./common.js?v=8";
+
+/* ---------- Pencocokan mahasiswa ---------- */
+export function nimOf(name) {
+  const runs = String(name).match(/\d{8,15}/g) || [];
+  return runs.sort((a, b) => b.length - a.length)[0] || "";
+}
+export function namePart(name) {
+  return String(name).replace(/\d+/g, " ").replace(/[\/_().,;:'’"\-|]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+}
+const displayName = (name) => String(name).replace(/\d{6,}/g, "").replace(/[\/_|(),]+\s*$/g, "").replace(/\s*[\/_|]\s*$/, "").replace(/\s+/g, " ").trim();
+
+// sessions: [{id, date, title, nQ, rows}] (urut tanggal). Hasil: daftar mahasiswa dengan nilai per sesi.
+export function matchStudents(sessions) {
+  const entries = [];
+  sessions.forEach((s) => Object.values(s.rows || {}).forEach((r) => entries.push({ s, r, nim: r.nim || nimOf(r.name), np: namePart(r.name) })));
+  const np2nim = {};
+  for (const e of entries) if (e.nim && e.np) (np2nim[e.np] = np2nim[e.np] || new Set()).add(e.nim);
+  const map = new Map();
+  for (const e of entries) {
+    let key;
+    if (e.nim) key = "n:" + e.nim;
+    else if (np2nim[e.np] && np2nim[e.np].size === 1) key = "n:" + [...np2nim[e.np]][0];
+    else key = "s:" + e.np;
+    if (!e.np && !e.nim) continue; // baris kosong
+    const st = map.get(key) || { key, nim: key.startsWith("n:") ? key.slice(2) : "", names: new Set(), cells: {}, lastDate: "" };
+    st.names.add(e.r.name);
+    if (e.s.date >= st.lastDate) { st.lastDate = e.s.date; st.name = displayName(e.r.name) || e.r.name; }
+    const prev = st.cells[e.s.id];
+    if (!prev || (e.r.nilai || 0) > (prev.nilai || 0)) st.cells[e.s.id] = e.r; // masuk dua kali: ambil nilai tertinggi
+    map.set(key, st);
+  }
+  const list = [...map.values()];
+  const npCount = {};
+  list.forEach((st) => { const k = namePart(st.name); npCount[k] = (npCount[k] || 0) + 1; });
+  for (const st of list) {
+    const got = sessions.filter((s) => st.cells[s.id]);
+    st.attended = got.length;
+    st.nVar = new Set([...st.names].map(namePart).filter(Boolean)).size;
+    st.sumNilai = got.reduce((a, s) => a + (st.cells[s.id].nilai || 0), 0);
+    st.avgAttended = got.length ? st.sumNilai / got.length : 0;
+    st.avgAll = sessions.length ? st.sumNilai / sessions.length : 0;
+    st.correct = got.reduce((a, s) => a + (st.cells[s.id].correct || 0), 0);
+    st.nQ = got.reduce((a, s) => a + (s.nQ || 0), 0);
+    st.score = got.reduce((a, s) => a + (st.cells[s.id].score || 0), 0);
+    st.warn = !st.nim ? "Tanpa NIM: dicocokkan lewat nama" : npCount[namePart(st.name)] > 1 ? "Nama sama dengan baris lain; periksa NIM" : "";
+  }
+  return list.sort((a, b) => a.name.localeCompare(b.name, "id"));
+}
+
+/* ---------- Impor CSV hasil (format unduhan Kuis Live) ---------- */
+export function parseHasilCsv(text) {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
+  const split = (l) => l.split(";").map((x) => x.replace(/^"|"$/g, "").replace(/""/g, '"').trim());
+  const head = split(lines[0] || "");
+  const iName = head.indexOf("Nama/NIM"), iScore = head.indexOf("Skor"), iCor = head.indexOf("Jumlah benar"), iNil = head.indexOf("Nilai 0-100"), iTeam = head.indexOf("Kelompok");
+  if (iName < 0 || iNil < 0) throw new Error("Bukan file hasil Kuis Live (kolom Nama/NIM dan Nilai 0-100 tidak ada).");
+  const nQ = head.filter((h) => /^S\d+$/.test(h)).length;
+  const rows = [];
+  for (const l of lines.slice(1)) {
+    const c = split(l);
+    if (!c[0] || !/^\d+$/.test(c[0])) break; // berhenti di baris KUNCI / rekap kelompok
+    rows.push({ name: c[iName], nim: nimOf(c[iName]), score: Number(c[iScore]) || 0, correct: Number(c[iCor]) || 0, nilai: Number(c[iNil]) || 0, ...(iTeam >= 0 && c[iTeam] ? { team: Number(c[iTeam]) } : {}) });
+  }
+  return { nQ, rows };
+}
+
+/* ---------- UI ---------- */
+export function initRekap(db, TS) {
+  let data = {}, unsub = null;
+  const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const fmtDate = (s) => s ? new Date(s + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "";
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const courses = () => [...new Set(Object.values(data).map((r) => r.course))].sort((a, b) => a.localeCompare(b, "id"));
+  const sessionsOf = (c) => Object.entries(data).filter(([, r]) => r.course === c).map(([id, r]) => ({ id, ...r }))
+    .sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.saved || 0) - (b.saved || 0));
+  const lastCourse = () => localStorage.getItem("kuislive_course") || "";
+
+  function render() {
+    const cs = courses();
+    $("#courseList").innerHTML = cs.map((c) => `<option value="${esc(c)}">`).join("");
+    const sel = $("#rkCourse"), cur = sel.value || lastCourse();
+    sel.innerHTML = cs.length ? cs.map((c) => `<option ${c === cur ? "selected" : ""}>${esc(c)}</option>`).join("") : `<option value="">(belum ada rekap)</option>`;
+    const c = sel.value, ss = c ? sessionsOf(c) : [];
+    $("#rkEmpty").classList.toggle("hidden", !!ss.length);
+    $("#rkBody").classList.toggle("hidden", !ss.length);
+    if (!ss.length) return;
+    $("#rkSessions").innerHTML = `<tr><th>#</th><th>Tanggal</th><th>Kuis</th><th>Soal</th><th>Peserta</th><th></th></tr>` +
+      ss.map((s, i) => `<tr><td>K${i + 1}</td><td>${fmtDate(s.date)}</td><td>${esc(s.title)}</td><td>${s.nQ}</td><td>${Object.keys(s.rows || {}).length}</td>
+        <td style="text-align:right"><button class="btn ghost" data-del="${s.id}">Hapus</button></td></tr>`).join("");
+    const st = matchStudents(ss);
+    $("#rkInfo").textContent = `${st.length} mahasiswa dikenali dari ${ss.length} kuis. Nilai per kuis 0-100; kosong = tidak ikut.`;
+    $("#rkMatrix").innerHTML = `<tr><th>No</th><th>Nama</th><th>NIM</th>${ss.map((s, i) => `<th title="${esc(s.title)} · ${fmtDate(s.date)}">K${i + 1}</th>`).join("")}<th>Ikut</th><th>Rata-rata (yang diikuti)</th><th>Rata-rata (absen = 0)</th></tr>` +
+      st.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}${x.nVar > 1 ? ` <span class="muted" title="${esc([...x.names].join(" | "))}">(${x.nVar} variasi nama)</span>` : ""}${x.warn ? ` <span class="warnchip" title="${esc(x.warn)}">⚠</span>` : ""}</td><td>${esc(x.nim) || "-"}</td>` +
+        ss.map((s) => `<td>${x.cells[s.id] ? x.cells[s.id].nilai : ""}</td>`).join("") +
+        `<td>${x.attended}/${ss.length}</td><td><b>${x.avgAttended.toFixed(1)}</b></td><td>${x.avgAll.toFixed(1)}</td></tr>`).join("");
+  }
+
+  $("#rkCourse").onchange = () => { localStorage.setItem("kuislive_course", $("#rkCourse").value); render(); };
+  $("#rkSessions").onclick = async (e) => {
+    const b = e.target.closest("[data-del]"); if (!b) return;
+    const r = data[b.dataset.del]; if (!r) return;
+    if (!confirm(`Hapus rekap "${r.title}" (${fmtDate(r.date)}) dari ${r.course}? Data ini tidak bisa dikembalikan.`)) return;
+    await db.set(`rekap/${b.dataset.del}`, null);
+  };
+  $("#rkCsv").onclick = () => {
+    const c = $("#rkCourse").value, ss = sessionsOf(c); if (!ss.length) return;
+    const st = matchStudents(ss);
+    const head = ["No", "Nama", "NIM", ...ss.map((s, i) => `K${i + 1} ${s.date} ${s.title}`), "Ikut", "Rata-rata (yang diikuti)", "Rata-rata (absen = 0)", "Total benar", "Total soal diikuti", "Variasi nama tertulis"];
+    const rows = st.map((x, i) => [i + 1, x.name, x.nim, ...ss.map((s) => x.cells[s.id] ? x.cells[s.id].nilai : ""), `${x.attended}/${ss.length}`,
+      x.avgAttended.toFixed(1).replace(".", ","), x.avgAll.toFixed(1).replace(".", ","), x.correct, x.nQ, [...x.names].join(" | ")]);
+    const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
+    a.download = `rekap-${c.replace(/[^\w-]+/g, "_")}-${today()}.csv`; a.click();
+  };
+  $("#rkImpDate").value = today();
+  $("#rkImport").onchange = async (e) => {
+    const course = $("#rkImpCourse").value.trim(), date = $("#rkImpDate").value;
+    const out = [];
+    if (!course || !date) { $("#rkMsg").textContent = "Isi nama mata kuliah dan tanggal dulu, lalu pilih file."; e.target.value = ""; return; }
+    for (const f of e.target.files) {
+      try {
+        const { nQ, rows } = parseHasilCsv(await f.text());
+        const title = f.name.replace(/\.[^.]+$/, "").replace(/^hasil-/, "").replace(/-\d{6}( \(\d+\))?$/, "").replace(/_+/g, " ").trim();
+        await db.set(`rekap/${newId()}`, { course, title, date, nQ, saved: TS, rows });
+        out.push(`✔ ${f.name}: ${rows.length} mahasiswa`);
+      } catch (err) { out.push(`✖ ${f.name}: ${err.message}`); }
+    }
+    e.target.value = ""; localStorage.setItem("kuislive_course", course);
+    $("#rkMsg").textContent = out.join("\n"); render();
+  };
+
+  return {
+    // dipanggil saat status login dosen berubah
+    setAllowed(ok) {
+      if (unsub) { unsub(); unsub = null; }
+      data = {};
+      $("#rekapPanel").classList.toggle("hidden", !ok);
+      if (ok) unsub = db.on("rekap", (v) => { data = v || {}; render(); });
+    },
+    prefillSave() {
+      $("#saveCourse").value = lastCourse(); $("#saveDate").value = today();
+      $("#btnSaveRekap").disabled = false; $("#saveMsg").textContent = "";
+    },
+    // rows: [{name, score, correct, nilai, team}]
+    async save(title, nQ, rows) {
+      const course = $("#saveCourse").value.trim(), date = $("#saveDate").value;
+      if (!course) return ($("#saveMsg").textContent = "Isi nama mata kuliah.");
+      if (!date) return ($("#saveMsg").textContent = "Isi tanggal.");
+      try {
+        await db.set(`rekap/${newId()}`, { course, title, date, nQ, saved: TS, rows: rows.map((r) => ({ ...r, nim: nimOf(r.name) })) });
+        localStorage.setItem("kuislive_course", course);
+        $("#btnSaveRekap").disabled = true; $("#saveMsg").textContent = `Tersimpan di rekap ${course}.`;
+      } catch (err) { $("#saveMsg").textContent = "Gagal menyimpan: " + (err.code || err.message); }
+    },
+  };
+}

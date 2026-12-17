@@ -1,7 +1,9 @@
 import { connect, mode, TS } from "./db.js?v=6";
 import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, lengthBias, biasText, TEMPLATE, PROMPT } from "./common.js?v=8";
+import { initRekap } from "./rekap.js?v=1";
 
 const db = await connect({ owner: true });
+const rekap = initRekap(db, TS);
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
 
 let Q = [], limitMs = 15000, showText = false, pin = "", title = "", idx = -1;
@@ -52,6 +54,7 @@ async function renderAuth() {
   if (!allowed) $("#editor").classList.add("hidden");
   if (allowed) unsubBank = db.on(B(), (v) => { bank = v || {}; renderBank(); });
   else renderBank();
+  rekap.setAllowed(allowed);
 }
 
 const biasCache = {};
@@ -365,6 +368,8 @@ async function finish() {
     tr.map((t, i) => `<tr><td>${i + 1}</td><td>Kelompok ${t.k}</td><td>${t.score}</td><td>${t.correct}/${Q.length}</td><td>${esc(memberNames(t.k).join(", "))}</td></tr>`).join("");
   $("#final").innerHTML = `<tr><th>#</th><th>Nama / NIM</th>${nTeams ? "<th>Kelompok</th>" : ""}<th>Skor</th><th>Benar</th><th>Nilai (0-100)</th></tr>` +
     ranked.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td>${nTeams ? `<td>${r.team || "-"}</td>` : ""}<td>${r.score}</td><td>${r.correct}/${Q.length}</td><td>${Math.round(r.correct / Q.length * 100)}</td></tr>`).join("");
+  $("#saveBox").classList.toggle("hidden", !allowed);
+  rekap.prefillSave();
   show("s-end");
 }
 
@@ -383,6 +388,11 @@ $("#btnCsv").onclick = () => {
   a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
   a.download = `hasil-${title.replace(/[^\w-]+/g, "_")}-${pin}.csv`; a.click();
   csvDone = true;
+};
+
+$("#btnSaveRekap").onclick = () => {
+  const rows = ranking().map((r) => ({ name: r.name, score: r.score, correct: r.correct, nilai: Math.round(r.correct / Q.length * 100), ...(r.team ? { team: r.team } : {}) }));
+  rekap.save(title, Q.length, rows);
 };
 
 $("#btnClose").onclick = async () => {

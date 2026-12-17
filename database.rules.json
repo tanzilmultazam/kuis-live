@@ -38,6 +38,13 @@
         }
       }
     },
+    "rekap": {
+      ".read": "auth != null && auth.token.email_verified === true && (auth.token.email === 'EMAIL_DOSEN_1' || auth.token.email === 'EMAIL_DOSEN_2')",
+      ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'EMAIL_DOSEN_1' || auth.token.email === 'EMAIL_DOSEN_2')",
+      "$id": {
+        ".validate": "newData.hasChildren(['course','title','date','nQ','rows']) && newData.child('course').isString() && newData.child('course').val().length <= 120 && newData.child('date').isString() && newData.child('date').val().length === 10"
+      }
+    },
     "bank": {
       ".read": "auth != null && auth.token.email_verified === true && (auth.token.email === 'EMAIL_DOSEN_1' || auth.token.email === 'EMAIL_DOSEN_2')",
       ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'EMAIL_DOSEN_1' || auth.token.email === 'EMAIL_DOSEN_2')",

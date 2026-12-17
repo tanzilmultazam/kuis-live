@@ -17,6 +17,7 @@ Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
 | `index.html`, `player.js` | Layar mahasiswa (HP): PIN + Nama/NIM, tombol jawaban, hasil per soal |
 | `db.js` | Adapter basis data. Dua mode: Firebase (normal) dan demo lokal (`?demo=1`, BroadcastChannel; tab dosen = "server") |
 | `common.js` | Parser soal CSV, rumus poin, helper DOM |
+| `rekap.js` | Rekap nilai lintas kuis per mata kuliah: simpan, impor CSV hasil lama, pencocokan mahasiswa (NIM, cadangan nama), unduh CSV |
 | `config.js` | Konfigurasi Firebase (apiKey memang publik; keamanan ada di rules) |
 | `database.rules.json` | Rules Realtime Database. Email dosen ditulis `EMAIL_DOSEN_1/2` (placeholder) |
 | `style.css` | Semua gaya |
@@ -25,6 +26,7 @@ Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
 
 ```
 bank/{quizId}            {title, limit, csv, n, updated}   hanya akun dosen yang diizinkan
+rekap/{id}               {course, title, date, nQ, saved, rows: [{name, nim, score, correct, nilai, [team]}]}  hanya akun dosen
 games/{pin}/host         uid dosen pembuat sesi             hanya email dosen yang diizinkan
 games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [text, options], [correct], [teams] (lobi, mode kelompok)}
 games/{pin}/players/{uid}  {name: "Nama / NIM", at, [team]}   ditulis mahasiswa sendiri; ubah/hapus (keluar) hanya saat fase lobby
@@ -64,6 +66,11 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - Dosen memilih jumlah kelompok (pengaturan *Mode*) dan cara nilai: rata-rata poin anggota (anggota salah/tidak menjawab = 0) atau poin hanya bila semua anggota benar.
 - Mahasiswa memilih nomor kelompok saat masuk (kelompok ditentukan offline). Ubah data dan keluar hanya bisa di lobi; rules menolaknya setelah kuis dimulai.
 - Rekap kelompok (`T` di `host.js`) juga hanya di memori tab dosen. Pacuan menampilkan kelompok; pilihan kendaraan kuda/mobil balap.
+
+## Rekap nilai
+
+- Disimpan manual dari layar Hasil akhir (mata kuliah + tanggal), atau diimpor dari CSV hasil lama. Dosen bisa menghapus per kuis.
+- Pencocokan: kunci NIM (deret angka 8-15 digit terpanjang dalam nama); tanpa NIM, dicocokkan lewat nama yang dinormalisasi, dan ikut NIM bila nama itu hanya punya satu NIM. Masuk dua kali di satu kuis: diambil nilai tertinggi. Baris dengan nama sama tetapi NIM beda diberi ⚠.
 
 ## Batas yang diketahui
 

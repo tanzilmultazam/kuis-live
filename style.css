@@ -71,3 +71,6 @@ td .btn{padding:6px 12px;font-size:.9rem;margin-left:4px}
 .teamgrp{background:#24365e;border-radius:12px;padding:10px 12px;margin-top:10px}
 .teamgrp h4{margin:0 0 6px}
 .lane.car{background:#3a3f47 repeating-linear-gradient(90deg,transparent 0 30px,#e8e8e8 30px 50px) center/100% 3px no-repeat}
+.scrollx{overflow-x:auto}
+#rkMatrix td,#rkMatrix th{white-space:nowrap;padding:6px 8px}
+details summary{cursor:pointer;color:var(--muted)}
