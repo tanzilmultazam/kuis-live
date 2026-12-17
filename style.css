@@ -74,3 +74,7 @@ td .btn{padding:6px 12px;font-size:.9rem;margin-left:4px}
 .scrollx{overflow-x:auto}
 #rkMatrix td,#rkMatrix th{white-space:nowrap;padding:6px 8px}
 details summary{cursor:pointer;color:var(--muted)}
+.coursetabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.coursetabs button{background:#2c3e66;color:var(--ink);font-weight:700;padding:8px 14px;border-radius:999px;font-size:.95rem}
+.coursetabs button span{opacity:.7;margin-left:4px}
+.coursetabs button.sel{background:var(--accent);color:#111}

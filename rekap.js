@@ -69,7 +69,7 @@ export function parseHasilCsv(text) {
 }
 
 /* ---------- UI ---------- */
-export function initRekap(db, TS) {
+export function initRekap(db, TS, onChange) {
   let data = {}, unsub = null;
   const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
   const fmtDate = (s) => s ? new Date(s + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "";
@@ -81,7 +81,7 @@ export function initRekap(db, TS) {
 
   function render() {
     const cs = courses();
-    $("#courseList").innerHTML = cs.map((c) => `<option value="${esc(c)}">`).join("");
+    if (onChange) onChange();
     const sel = $("#rkCourse"), cur = sel.value || lastCourse();
     sel.innerHTML = cs.length ? cs.map((c) => `<option ${c === cur ? "selected" : ""}>${esc(c)}</option>`).join("") : `<option value="">(belum ada rekap)</option>`;
     const c = sel.value, ss = c ? sessionsOf(c) : [];
@@ -142,8 +142,9 @@ export function initRekap(db, TS) {
       $("#rekapPanel").classList.toggle("hidden", !ok);
       if (ok) unsub = db.on("rekap", (v) => { data = v || {}; render(); });
     },
-    prefillSave() {
-      $("#saveCourse").value = lastCourse(); $("#saveDate").value = today();
+    courses,
+    prefillSave(course) {
+      $("#saveCourse").value = course || lastCourse(); $("#saveDate").value = today();
       $("#btnSaveRekap").disabled = false; $("#saveMsg").textContent = "";
     },
     // rows: [{name, score, correct, nilai, team}]

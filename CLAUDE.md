@@ -25,7 +25,7 @@ Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
 ### Model data (Realtime Database)
 
 ```
-bank/{quizId}            {title, limit, csv, n, updated}   hanya akun dosen yang diizinkan
+bank/{quizId}            {title, limit, csv, n, updated, [course]}   hanya akun dosen yang diizinkan; course = mata kuliah (tab kategori di bank soal)
 rekap/{id}               {course, title, date, nQ, saved, rows: [{name, nim, score, correct, nilai, [team]}]}  hanya akun dosen
 games/{pin}/host         uid dosen pembuat sesi             hanya email dosen yang diizinkan
 games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [text, options], [correct], [teams] (lobi, mode kelompok)}

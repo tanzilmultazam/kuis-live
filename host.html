@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kuis Live - Layar Dosen</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 </head>
 <body>
@@ -50,14 +50,16 @@
           <select id="vehicle"><option value="horse">🏇 Kuda</option><option value="car">🏎️ Mobil balap</option></select>
         </label>
       </div>
+      <div class="coursetabs" id="courseTabs"></div>
       <p class="muted" id="bankHint">Masuk dengan Google untuk menyimpan dan memakai bank soal dari laptop mana pun.</p>
-      <table id="bankTable" class="hidden"><thead><tr><th>Judul</th><th>Soal</th><th>Diubah</th><th></th></tr></thead><tbody id="bankBody"></tbody></table>
+      <table id="bankTable" class="hidden"><thead><tr><th>Judul</th><th id="thCourse">Mata kuliah</th><th>Soal</th><th>Diubah</th><th></th></tr></thead><tbody id="bankBody"></tbody></table>
     </div>
 
     <div class="panel hidden" id="editor" style="margin-top:14px">
       <h2 id="editorTitle">Kuis baru</h2>
       <div class="row">
         <input id="title" placeholder="Judul kuis, mis. Post-test Bab 7" style="flex:1">
+        <input id="qCourse" list="bankCourseList" placeholder="Mata kuliah, mis. Digital Forensik" style="flex:1">
         <label class="btn ghost" style="cursor:pointer">Muat file CSV<input type="file" id="file" accept=".csv,.txt,.tsv" hidden></label>
       </div>
       <p class="muted" style="margin-top:14px">Satu soal per baris. Benar/Salah: <code>pernyataan ; B/S ; penjelasan</code> · Pilihan ganda: <code>soal ; A ; B ; C ; D ; kunci ; penjelasan</code> · <a href="#" class="btnTemplate">unduh template</a> · <a href="#" class="btnPrompt">unduh prompt AI</a></p>
@@ -87,13 +89,13 @@
       </div>
       <details style="margin-top:14px"><summary>Impor CSV hasil lama ke rekap</summary>
         <div class="row" style="margin-top:10px">
-          <input id="rkImpCourse" list="courseList" placeholder="Mata kuliah, mis. Cyber Law and Blockchain (HKM23533)" style="flex:1;min-width:280px">
+          <input id="rkImpCourse" list="bankCourseList" placeholder="Mata kuliah, mis. Cyber Law and Blockchain (HKM23533)" style="flex:1;min-width:280px">
           <input id="rkImpDate" type="date">
           <label class="btn ghost" style="cursor:pointer">Pilih file hasil CSV<input type="file" id="rkImport" accept=".csv" multiple hidden></label>
         </div>
         <p class="muted" id="rkMsg" style="white-space:pre-wrap"></p>
       </details>
-      <datalist id="courseList"></datalist>
+      <datalist id="bankCourseList"></datalist>
     </div>
   </section>
 
@@ -150,7 +152,7 @@
     </div>
     <div class="panel row" id="saveBox" style="margin-top:14px">
       <b>Simpan ke rekap nilai</b>
-      <input id="saveCourse" list="courseList" placeholder="Mata kuliah" style="flex:1;min-width:240px">
+      <input id="saveCourse" list="bankCourseList" placeholder="Mata kuliah" style="flex:1;min-width:240px">
       <input id="saveDate" type="date">
       <button class="btn" id="btnSaveRekap">Simpan</button>
       <span class="muted" id="saveMsg"></span>
@@ -159,6 +161,6 @@
       <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=11"></script>
+<script type="module" src="host.js?v=12"></script>
 </body>
 </html>
