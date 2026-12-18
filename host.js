@@ -1,12 +1,12 @@
-import { connect, mode, TS } from "./db.js?v=7";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT, pickQuestions, kindsOf, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=14";
-import { initRekap, nimOf } from "./rekap.js?v=13";
-import { initTasks } from "./tasks.js?v=4";
+import { connect, mode, TS } from "./db.js?v=8";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT, pickQuestions, kindsOf, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=14";
+import { initRekap, nimOf } from "./rekap.js?v=14";
+import { initTasks } from "./tasks.js?v=5";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
 let bank = {}; // diisi oleh langganan bank soal di bawah
-const tasks = initTasks(db, TS, { bank: () => bank, demo: mode === "demo" });
+const tasks = initTasks(db, TS, { bank: () => bank, demo: mode === "demo", roster: (c) => rekap.roster(c) });
 if (mode === "demo") { $("#demoBanner").classList.remove("hidden"); window.kuisDemoDb = db; } // pengait uji (hanya mode demo)
 
 let Q = [], limitMs = 15000, showText = false, pin = "", title = "", idx = -1;
@@ -14,7 +14,7 @@ const qLimit = (q) => (q && q.time ? q.time * 1000 : limitMs); // waktu per soal
 let players = {};            // uid -> {name}
 const res = {};              // uid -> {name, score, correct, timeMs, perQ: []}
 let unsubAns = null, tick = null, ending = false, curStart = 0;
-let unsubPlayers = null, csvDone = false, closed = false;
+let unsubPlayers = null, csvDone = false, closed = false, rekapId = null; // rekapId: rekap yang tersimpan otomatis untuk sesi ini
 let nTeams = 0, teamScoreMode = "avg", vehicle = "horse";
 const T = {};                // nomor kelompok -> {score, correct, perQ: [], members}
 const VEH = { horse: "🏇", car: "🏎️" };
@@ -60,6 +60,9 @@ async function renderAuth() {
   if (allowed) unsubBank = db.on(B(), (v) => { bank = v || {}; renderBank(); });
   else renderBank();
   rekap.setAllowed(allowed); tasks.setAllowed(allowed);
+  $("#homeTabs").classList.toggle("hidden", !allowed);
+  setTab(allowed ? localStorage.getItem("kuislive_tab") || "bank" : "");
+  if (allowed) cleanOldSessions();
   $("#backupRow").classList.toggle("hidden", !allowed);
 }
 
@@ -67,6 +70,23 @@ const biasCache = {};
 function biasOf(csv) {
   if (!(csv in biasCache)) { try { biasCache[csv] = qualityWarnings(parseQuestions(csv)).join("\n"); } catch { biasCache[csv] = ""; } }
   return biasCache[csv];
+}
+
+/* Tab beranda dosen: Bank soal & kuis live · Tugas mandiri · Rekap */
+function setTab(t) {
+  if (t) $("#s-setup").dataset.cur = t; else delete $("#s-setup").dataset.cur;
+  document.querySelectorAll("#homeTabs button").forEach((b) => b.classList.toggle("sel", b.dataset.tab === t));
+  if (t) localStorage.setItem("kuislive_tab", t);
+}
+$("#homeTabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) setTab(b.dataset.tab); };
+window.kuisSetTab = setTab;
+
+/* Riwayat mutu butir per soal: bank/{id}/stats/{kunci teks} = {p, D, n, at, flag}. Kunci memakai teks + opsi terurut agar tahan acak opsi. */
+const statKey = (q) => qHash({ text: q.text, options: [...q.options].sort() });
+function flaggedOf(id) {
+  const b = bank[id]; if (!b || !b.stats) return [];
+  let qs; try { qs = parseQuestions(b.csv); } catch { return []; }
+  return qs.map((q, i) => ({ i, q, s: b.stats[statKey(q)] })).filter((x) => x.s && x.s.flag);
 }
 
 /* Kategori bank soal per mata kuliah */
@@ -97,7 +117,7 @@ function renderBank() {
     : items.length ? "" : "Bank soal masih kosong. Klik + Kuis baru atau Impor file CSV.";
   $("#bankTable").classList.toggle("hidden", !items.length);
   $("#bankBody").innerHTML = items.map(([id, q]) => `<tr>
-    <td><b>${esc(q.title)}</b>${biasOf(q.csv) ? ` <span class="warnchip" title="${esc(biasOf(q.csv))}">⚠ pola kunci</span>` : ""}</td>${bankCourse === ALL ? `<td class="muted">${esc(q.course || "-")}</td>` : ""}<td>${q.n || "?"}</td>
+    <td><b>${esc(q.title)}</b>${biasOf(q.csv) ? ` <span class="warnchip" title="${esc(biasOf(q.csv))}">⚠ pola kunci</span>` : ""}${(() => { const f = flaggedOf(id); return f.length ? ` <span class="warnchip" title="${esc(f.map((x) => `Soal ${x.i + 1}: ${x.s.flag} (p ${x.s.p}, D ${x.s.D}, ${x.s.n} peserta) · ${x.q.text.slice(0, 60)}`).join("\n"))}">⚠ ${f.length} soal perlu ditinjau</span>` : ""; })()}</td>${bankCourse === ALL ? `<td class="muted">${esc(q.course || "-")}</td>` : ""}<td>${q.n || "?"}</td>
     <td class="muted">${q.updated ? new Date(q.updated).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : ""}</td>
     <td style="text-align:right;white-space:nowrap">
       <button class="btn" data-act="play" data-id="${id}">Mainkan</button>
@@ -148,7 +168,8 @@ async function saveQuiz(id, title, csv, course) {
   const limit = Number($("#limit").value);
   const qs = parseQuestions(csv); // validasi dulu
   const used = bank[id] && bank[id].used; // riwayat rotasi dipertahankan; soal yang diubah otomatis dianggap baru
-  await db.set(`${B()}/${id}`, { title, limit, csv, n: qs.length, updated: TS, ...(course ? { course } : {}), ...(used ? { used } : {}) });
+  const stats = bank[id] && bank[id].stats; // riwayat mutu butir: soal yang teksnya diubah tidak lagi cocok (otomatis dianggap baru)
+  await db.set(`${B()}/${id}`, { title, limit, csv, n: qs.length, updated: TS, ...(course ? { course } : {}), ...(used ? { used } : {}), ...(stats ? { stats } : {}) });
   return { n: qs.length, warn: qualityWarnings(qs).join("\n") };
 }
 
@@ -179,7 +200,7 @@ $("#btnCreate").onclick = async () => {
   await startSession(qs, $("#title").value.trim() || "Kuis", $("#qCourse").value.trim());
 };
 
-let curCourse = "", requireNim = true;
+let curCourse = "", requireNim = true, curBankId = null;
 // Acak urutan soal dan/atau urutan opsi pilihan ganda (sama untuk semua peserta karena opsi tampil di proyektor).
 const shuffled = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function shuffleQuiz(qs, byQ, byOpt) {
@@ -193,7 +214,7 @@ function shuffleQuiz(qs, byQ, byOpt) {
 }
 let pickInfo = "", pendingUsed = null; // riwayat rotasi baru disimpan saat kuis dimulai (Batal di lobi tidak menghabiskan soal)
 async function startSession(qs, t, course, bankId) {
-  title = t; curCourse = course || "";
+  title = t; curCourse = course || ""; curBankId = bankId || null;
   // Jumlah soal tampil: n soal acak; rotasi (utamakan yang belum keluar) hanya untuk kuis dari bank soal
   const n = Math.floor(Number($("#nPick").value) || 0), rotate = $("#rotate").checked && !!bankId;
   const bq = bankId && bank[bankId];
@@ -261,7 +282,9 @@ function openLobby() {
   saveSnap();
   show("s-lobby");
 }
-const chip = (p, u) => `<span class="chip">${esc(p.name)}${idx < 0 ? ` <button class="kick" data-u="${u}" title="Keluarkan dari sesi">✕</button>` : ""}</span>`;
+// ⚠ bila mata kuliah sesi punya daftar peserta dan NIM tidak ada di daftar
+const offRoster = (p) => { const ro = curCourse && rekap.roster(curCourse), n = nimOf(p.name); return !!(ro && n && !ro[n]); };
+const chip = (p, u) => `<span class="chip${offRoster(p) ? " warn" : ""}" ${offRoster(p) ? 'title="NIM tidak ada di daftar peserta mata kuliah"' : ""}>${offRoster(p) ? "⚠ " : ""}${esc(p.name)}${idx < 0 ? ` <button class="kick" data-u="${u}" title="Keluarkan dari sesi">✕</button>` : ""}</span>`;
 $("#chips").onclick = async (e) => {
   const b = e.target.closest(".kick"); if (!b || idx >= 0) return;
   const u = b.dataset.u, p = players[u]; if (!p) return;
@@ -485,6 +508,7 @@ async function finish() {
   await db.set(`${G()}/state`, { phase: "end", total: Q.length });
   idx = Q.length; saveSnap();
   renderAnalysis();
+  saveItemStats();
   const tr = teamRanking();
   const podiumOf = nTeams ? tr.map((t) => ({ name: `Kelompok ${t.k}`, score: t.score, sub: `${t.correct}/${Q.length} soal semua benar · ${t.members} org` }))
     : ranked.map((r) => ({ name: r.name, score: r.score, sub: `${fmtNum(r.correct)}/${Q.length} benar` }));
@@ -496,8 +520,13 @@ async function finish() {
   $("#final").innerHTML = `<tr><th>#</th><th>Nama / NIM</th>${nTeams ? "<th>Kelompok</th>" : ""}<th>Skor</th><th>Benar</th><th>Nilai (0-100)</th></tr>` +
     ranked.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td>${nTeams ? `<td>${r.team || "-"}</td>` : ""}<td>${r.score}</td><td>${fmtNum(r.correct)}/${Q.length}</td><td>${Math.round(r.correct / Q.length * 100)}</td></tr>`).join("");
   $("#saveBox").classList.toggle("hidden", !allowed);
-  rekap.prefillSave(curCourse);
+  rekap.prefillSave(curCourse, rekapId);
   show("s-end");
+  // simpan ke rekap otomatis (sekali per sesi); dosen tetap bisa mengubah mata kuliah/tanggal lalu menyimpan ulang
+  if (allowed && !rekapId && ranked.length && $("#saveCourse").value.trim()) {
+    rekapId = await rekap.save(title, Q.length, rekapRows(), true);
+    saveSnap();
+  }
 }
 
 $("#btnCsv").onclick = () => {
@@ -517,10 +546,15 @@ $("#btnCsv").onclick = () => {
   csvDone = true;
 };
 
-$("#btnSaveRekap").onclick = () => {
-  const rows = ranking().map((r) => ({ name: r.name, score: r.score, correct: r.correct, nilai: Math.round(r.correct / Q.length * 100), ...(r.team ? { team: r.team } : {}) }));
-  rekap.save(title, Q.length, rows);
-};
+const rekapRows = () => ranking().map((r) => ({ name: r.name, score: r.score, correct: r.correct, nilai: Math.round(r.correct / Q.length * 100), ...(r.team ? { team: r.team } : {}) }));
+$("#btnSaveRekap").onclick = async () => { const id = await rekap.save(title, Q.length, rekapRows()); if (id) { rekapId = id; saveSnap(); } };
+
+// Tutup soal sebelum waktu habis / akhiri kuis di tengah jalan
+$("#btnCloseQ").onclick = () => endQuestion();
+document.querySelectorAll(".endEarly").forEach((b) => (b.onclick = () => {
+  if (idx < Q.length - 1 && !confirm(`Akhiri kuis setelah soal ${idx + 1} dari ${Q.length}? Nilai dihitung dari ${idx + 1} soal yang sudah dimainkan.`)) return;
+  autoStop(); Q = Q.slice(0, idx + 1); finish();
+}));
 
 $("#btnClose").onclick = async () => {
   if (!confirm("Hapus data sesi ini dari database online? Unduh CSV terlebih dahulu bila belum.")) return;
@@ -535,7 +569,7 @@ async function goHome(askCsv) {
   if (unsubAns) { unsubAns(); unsubAns = null; }
   if (unsubPlayers) { unsubPlayers(); unsubPlayers = null; }
   if (pin && !closed) { try { await db.set(G(), null); } catch {} } // data sesi online dibersihkan
-  autoStop(); Q = []; pickInfo = ""; pendingUsed = null; idx = -1; pin = ""; players = {}; csvDone = false; closed = false; ending = false; scored = -1; sessDesc = "";
+  autoStop(); Q = []; pickInfo = ""; pendingUsed = null; idx = -1; pin = ""; players = {}; csvDone = false; closed = false; rekapId = null; ending = false; scored = -1; sessDesc = "";
   clearSnap(); $("#analysis").classList.add("hidden");
   for (const k of Object.keys(res)) delete res[k];
   for (const k of Object.keys(T)) delete T[k];
@@ -556,7 +590,7 @@ function saveSnap() {
   if (!pin) return;
   try {
     localStorage.setItem(SNAP, JSON.stringify({ pin, title, Q, idx, scored, res, T, limitMs, showText, nTeams, teamScoreMode, vehicle,
-      requireNim, curCourse, sessDesc, csvDone, autoSec, savedAt: Date.now() }));
+      requireNim, curCourse, sessDesc, csvDone, autoSec, rekapId, curBankId, savedAt: Date.now() }));
   } catch {}
 }
 function clearSnap() { localStorage.removeItem(SNAP); }
@@ -579,6 +613,7 @@ async function checkResume() {
 
 async function resume(s, st) {
   ({ pin, title, Q, idx, scored, limitMs, showText, nTeams, teamScoreMode, vehicle, requireNim, curCourse, sessDesc, csvDone } = s);
+  rekapId = s.rekapId || null; curBankId = s.curBankId || null;
   autoSec = s.autoSec || 0; autoPaused = false;
   for (const k of Object.keys(res)) delete res[k];
   for (const k of Object.keys(T)) delete T[k];
@@ -595,6 +630,21 @@ async function resume(s, st) {
   // reveal / race
   if (scored !== idx) return endQuestion(); // terputus sebelum skor soal ini tersimpan
   $("#btnToRace").onclick();
+}
+
+/* ---------- Hapus otomatis data sesi lama ----------
+ Sesi live (nama, NIM, jawaban) yang dibuat lebih dari 7 hari lalu dihapus saat layar dosen dibuka, sesuai pemberitahuan privasi.
+ Rekap nilai yang sudah disimpan tidak terpengaruh. */
+const KEEP_DAYS = 7;
+let cleaned = false;
+async function cleanOldSessions() {
+  if (cleaned) return; cleaned = true;
+  try {
+    const old = await db.keysBefore("games", "created", Date.now() + db.serverOffset() - KEEP_DAYS * 864e5);
+    let n = 0;
+    for (const k of old) { if (k === pin) continue; try { await db.set(`games/${k}`, null); n++; } catch {} }
+    if (n) console.info(`Kuis Live: ${n} sesi lama (> ${KEEP_DAYS} hari) dihapus.`);
+  } catch (e) { console.warn("Pembersihan sesi lama gagal", e); }
 }
 
 /* ---------- Analisis butir soal ----------
@@ -627,6 +677,18 @@ function itemStats() {
     }
     return { j, q, labels, cnt, p, D, key, keyToks, flags, n };
   });
+}
+// simpan p dan D tiap soal ke bank (sekali per sesi); ditandai bila n >= 10 dan D negatif atau p sangat rendah
+let statsSaved = null;
+async function saveItemStats() {
+  if (!allowed || !curBankId || !bank[curBankId] || statsSaved === pin) return;
+  const st = itemStats(); if (!st.length || !st[0].n) return;
+  const upd = {};
+  for (const x of st) {
+    const flag = x.n >= 10 ? (x.D < 0 ? "D negatif (cek kunci)" : x.p < 0.2 ? "terlalu sulit / cek kunci" : x.p > 0.95 ? "terlalu mudah" : x.D < 0.1 ? "daya beda rendah" : "") : "";
+    upd[`stats/${statKey(x.q)}`] = { p: Math.round(x.p * 100) / 100, D: Math.round(x.D * 100) / 100, n: x.n, at: TS, flag };
+  }
+  try { await db.update(`bank/${curBankId}`, upd); statsSaved = pin; } catch (e) { console.warn("Gagal menyimpan statistik butir", e); }
 }
 function renderAnalysis() {
   const st = itemStats(), n = Object.keys(res).length;

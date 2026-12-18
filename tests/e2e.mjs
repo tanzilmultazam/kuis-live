@@ -52,6 +52,7 @@ async function hostPage(ctx) {
   return h;
 }
 async function play(h, title, opts = {}) {
+  await h.evaluate(() => window.kuisSetTab && window.kuisSetTab("bank"));
   await h.selectOption("#limit", String(opts.limit || 10)); await h.selectOption("#teams", String(opts.teams || 0));
   for (const id of ["shuffleQ", "shuffleOpt"]) await h.setChecked("#" + id, !!opts[id]);
   await h.setChecked("#requireNim", opts.nim !== false);
@@ -71,6 +72,7 @@ async function answerAll(h, plays) { // plays: [[page, index], ...]
   for (const [p, i] of plays) { await p.waitForSelector("#p-q:not(.hidden)"); await p.click(`.pbtn[data-i="${i}"]`); }
   await h.waitForSelector("#s-reveal:not(.hidden)", { timeout: 15000 });
 }
+const tab = (h, t) => h.evaluate((x) => window.kuisSetTab(x), t); // tab beranda dosen: bank | tugas | rekap
 const next = async (h) => { await h.click("#btnToRace"); await h.click("#btnNext"); };
 
 /* ---------- 1. Unit: parser, peringatan mutu, pencocokan rekap ---------- */
@@ -194,7 +196,7 @@ console.log("5. Mata kuliah, rekap nilai, cadangan");
   }
   await h.locator("#courseTabs button", { hasText: "Digital Forensik" }).click();
   ok((await h.locator("#bankBody tr").count()) === 1, "tab mata kuliah menyaring bank soal");
-  await h.click("#rekapPanel summary"); await h.fill("#rkImpCourse", "Uji Rekap");
+  await tab(h, "rekap"); await h.click("#rekapPanel details:has(#rkImpCourse) summary"); await h.fill("#rkImpCourse", "Uji Rekap");
   await h.fill("#rkImpDate", "2026-01-01"); await h.setInputFiles("#rkImport", [H1]); await h.waitForTimeout(300);
   await h.fill("#rkImpDate", "2026-01-08"); await h.setInputFiles("#rkImport", [H2]); await h.waitForTimeout(400);
   await h.selectOption("#rkCourse", "Uji Rekap"); await h.waitForTimeout(200);
@@ -210,7 +212,7 @@ console.log("5. Mata kuliah, rekap nilai, cadangan");
   await h.locator("#rkMatrix tr", { hasText: "(digabung)" }).locator(".rksel").check();
   await h.click("#rkSplit"); await h.waitForTimeout(400);
   ok((await rows()).length === 4, "pisahkan lagi");
-  const [bk] = await Promise.all([h.waitForEvent("download"), h.click("#btnBackup")]);
+  await tab(h, "bank"); const [bk] = await Promise.all([h.waitForEvent("download"), h.click("#btnBackup")]); await tab(h, "rekap");
   const backup = JSON.parse(await readDl(bk));
   ok(Object.keys(backup.bank).length === 2 && Object.keys(backup.rekap).length === 2, "unduh cadangan bank + rekap");
   await h.click("#rkDelAll"); await h.waitForTimeout(400);
@@ -272,7 +274,7 @@ for (const variant of ["biasa", "rumus bersama"]) {
     const ctx = await browser.newContext({ acceptDownloads: true }); const h = await hostPage(ctx);
     const S1 = await fx(`s1-${variant}.csv`, HASIL([["Ani Lestari / 242040100001", 80], ["Budi Santoso / 242040100002", 0], ["Orang Luar / 242040100777", 50]]));
     const S2 = await fx(`s2-${variant}.csv`, HASIL([["Ani Lestari / 242040100001", 100]]));
-    await h.click("#rekapPanel summary").catch(() => {});
+    await tab(h, "rekap"); await h.click("#rekapPanel details:has(#rkImpCourse) summary").catch(() => {});
     await h.fill("#rkImpCourse", "Uji SIAKAD " + variant); await h.fill("#rkImpDate", "2026-02-01"); await h.setInputFiles("#rkImport", [S1]); await h.waitForTimeout(300);
     await h.fill("#rkImpDate", "2026-02-08"); await h.setInputFiles("#rkImport", [S2]); await h.waitForTimeout(300);
     await h.selectOption("#rkCourse", "Uji SIAKAD " + variant); await h.waitForTimeout(200);
@@ -368,7 +370,7 @@ console.log("9. Tugas mandiri (Latihan/Ujian lewat link)");
   await h.fill("#paste", Array.from({ length: 4 }, (_, i) => `Pernyataan tugas ${i + 1}.;B;Karena memang benar.`).join("\n"));
   await h.click("#btnSave"); await h.waitForTimeout(200); await h.click("#btnCancel");
   const mkTask = async (modeV) => {
-    await h.locator("#bankBody tr", { hasText: "Tugas Uji" }).locator("[data-act=task]").click();
+    await tab(h, "bank"); await h.locator("#bankBody tr", { hasText: "Tugas Uji" }).locator("[data-act=task]").click();
     await h.selectOption("#tkMode", modeV); await h.fill("#tkN", "3"); if (modeV === "ujian") await h.setChecked("#tkReveal", true);
     await h.click("#tkCreate"); await h.waitForTimeout(300);
     const m = (await h.textContent("#tkMsg")).match(/https?:\S+/); return m ? m[0] : "";
@@ -480,7 +482,7 @@ console.log("10. PG lebih dari satu jawaban");
   await h.click("#btnHome").catch(() => {}); await h.goto(B + "host.html?demo=1"); await h.waitForTimeout(400);
   if (await h.isVisible("#btnDiscard")) await h.click("#btnDiscard");
   if (await h.isVisible("#btnLogin")) { await h.click("#btnLogin"); await h.waitForTimeout(300); }
-  await h.locator("#bankBody tr", { hasText: "Multi Uji" }).locator("[data-act=task]").click();
+  await tab(h, "bank"); await h.locator("#bankBody tr", { hasText: "Multi Uji" }).locator("[data-act=task]").click();
   await h.selectOption("#tkMode", "latihan"); await h.fill("#tkN", "2");
   await h.click("#tkCreate"); await h.waitForTimeout(300);
   const url = ((await h.textContent("#tkMsg")).match(/https?:\S+/) || [""])[0];
@@ -556,7 +558,7 @@ console.log("11. B/S + alasan");
   await h.goto(B + "host.html?demo=1"); await h.waitForTimeout(400);
   if (await h.isVisible("#btnDiscard")) await h.click("#btnDiscard");
   if (await h.isVisible("#btnLogin")) { await h.click("#btnLogin"); await h.waitForTimeout(300); }
-  await h.locator("#bankBody tr", { hasText: "Alasan Uji" }).locator("[data-act=task]").click();
+  await tab(h, "bank"); await h.locator("#bankBody tr", { hasText: "Alasan Uji" }).locator("[data-act=task]").click();
   await h.selectOption("#tkMode", "latihan"); await h.fill("#tkN", "1");
   await h.click("#tkCreate"); await h.waitForTimeout(300);
   const url = ((await h.textContent("#tkMsg")).match(/https?:\S+/) || [""])[0];
@@ -574,6 +576,82 @@ console.log("11. B/S + alasan");
   ok(/alasannya salah/.test(fb) && /SALAH, alasan: Kode immutable/.test(fb), "tugas: umpan balik gugur + kunci", fb);
   await p.click("#btnNextQ"); await p.waitForSelector("#t-done:not(.hidden)");
   ok((await p.textContent("#doneHead")).trim() === "0", "tugas: nilai 0 bila alasan salah");
+  await ctx.close();
+}
+
+/* ---------- 12. Perbaikan audit: keamanan, rekap otomatis, akhiri kuis, daftar peserta, tugas, panduan ---------- */
+console.log("12. Perbaikan audit");
+{
+  const R = JSON.parse(readFileSync(pjoin(ROOT, "database.rules.json"), "utf8")).rules;
+  ok(!R.games.$pin.scores[".read"] && /auth.uid === \$uid/.test(R.games.$pin.scores.$uid[".read"]), "rules: skor hanya terbaca pemiliknya dan dosen");
+  ok(!R.games.$pin.nims[".read"] && R.games.$pin.nims.$nim[".read"], "rules: daftar NIM sesi tidak bisa dibaca sekaligus");
+  ok(/604800000/.test(R.games.$pin[".write"]) && R.roster, "rules: hapus sesi > 7 hari oleh dosen, node daftar peserta");
+
+  const ctx = await browser.newContext({ acceptDownloads: true }); const h = await hostPage(ctx);
+  // sesi lama dibersihkan saat layar dosen dibuka
+  await h.evaluate(() => window.kuisDemoDb.set("games/111111", { host: "x", created: Date.now() - 8 * 864e5, title: "lama" }));
+  await h.evaluate(() => window.kuisDemoDb.set("games/222222", { host: "x", created: Date.now() - 864e5, title: "baru" }));
+  await h.reload(); await h.waitForTimeout(800);
+  const g = await h.evaluate(() => Object.keys(JSON.parse(sessionStorage.getItem("kuislive_demo_tree")).games || {}));
+  ok(!g.includes("111111") && g.includes("222222"), "sesi > 7 hari terhapus otomatis, sesi baru tetap", JSON.stringify(g));
+  ok(await h.isVisible("#homeTabs") && !(await h.isVisible("#rekapPanel")), "beranda dosen memakai tab");
+
+  // daftar peserta dari CSV
+  await tab(h, "rekap"); await h.click("#roPanel summary"); await h.fill("#roCourse", "Uji Audit"); await h.dispatchEvent("#roCourse", "input");
+  const RO = await fx("roster.csv", "NIM;Nama\n242040100101;Ani Resmi\n242040100102;Budi Resmi\n242040100103;Cici Resmi\n");
+  await h.setInputFiles("#roFile", RO); await h.waitForTimeout(400);
+  ok((await h.textContent("#roMsg")).includes("3 mahasiswa"), "impor daftar peserta (CSV NIM;Nama)", await h.textContent("#roMsg"));
+
+  await tab(h, "bank");
+  await h.click("#btnNew"); await h.fill("#title", "Audit Kuis"); await h.fill("#qCourse", "Uji Audit");
+  await h.fill("#paste", "Satu.;B\nDua.;S\nTiga.;B");
+  await h.click("#btnSave"); await h.waitForTimeout(200); await h.click("#btnCancel");
+  await h.selectOption("#limit", "30");
+  const pin = await play(h, "Audit Kuis", { limit: 30 });
+  const A = await join(ctx, pin, "Ani Audit", "242040100101"), X = await join(ctx, pin, "Xena Luar", "242040100199");
+  await h.waitForTimeout(300);
+  ok((await h.locator("#chips .chip.warn").count()) === 1 && (await h.locator("#chips .chip.warn").innerText()).includes("Xena"), "lobi: ⚠ untuk NIM di luar daftar peserta");
+  await h.click("#btnStart"); await h.waitForSelector("#s-question:not(.hidden)");
+  await A.waitForSelector("#p-q:not(.hidden)"); await A.click('.pbtn[data-i="0"]');
+  await h.click("#btnCloseQ"); await h.waitForSelector("#s-reveal:not(.hidden)", { timeout: 5000 });
+  ok(true, "Tutup soal sekarang menutup soal sebelum waktu habis");
+  await h.locator("#s-reveal .endEarly").click();
+  await h.waitForSelector("#s-end:not(.hidden)"); await h.waitForTimeout(500);
+  const rk = await h.evaluate(() => Object.values(JSON.parse(sessionStorage.getItem("kuislive_demo_tree")).rekap || {}).filter((r) => r.title === "Audit Kuis"));
+  ok(rk.length === 1 && rk[0].nQ === 1 && rk[0].course === "Uji Audit", "akhiri kuis di soal 1: rekap tersimpan otomatis dari 1 soal", JSON.stringify(rk.map((r) => [r.nQ, r.course])));
+  ok((await h.textContent("#saveMsg")).includes("otomatis"), "pesan rekap tersimpan otomatis");
+  await h.click("#btnSaveRekap"); await h.waitForTimeout(300);
+  ok(await h.evaluate(() => Object.values(JSON.parse(sessionStorage.getItem("kuislive_demo_tree")).rekap || {}).filter((r) => r.title === "Audit Kuis").length) === 1, "simpan ulang tidak membuat rekap ganda");
+  ok(await h.evaluate(() => { const b = Object.values(JSON.parse(sessionStorage.getItem("kuislive_demo_tree")).bank || {}).find((x) => x.title === "Audit Kuis"); return !!(b && b.stats && Object.keys(b.stats).length === 1); }), "statistik butir tersimpan di bank soal");
+
+  await h.click("#btnHome"); await h.waitForTimeout(300);
+  await tab(h, "rekap"); await h.selectOption("#rkCourse", "Uji Audit"); await h.waitForTimeout(200);
+  const mat = await h.locator("#rkMatrix").innerText();
+  ok(/belum pernah ikut/.test(mat) && /Cici Resmi/.test(mat) && /tidak terdaftar/.test(mat), "rekap: peserta yang belum ikut dan NIM tidak terdaftar", mat);
+
+  // tugas: lepas NIM + ubah deadline
+  await tab(h, "bank"); await h.locator("#bankBody tr", { hasText: "Audit Kuis" }).locator("[data-act=task]").click();
+  await h.selectOption("#tkMode", "ujian"); await h.fill("#tkN", "1"); await h.click("#tkCreate"); await h.waitForTimeout(300);
+  ok(await h.isVisible("#tkPanel"), "setelah membuat tugas, tab Tugas terbuka");
+  const url = ((await h.textContent("#tkMsg")).match(/https?:\S+/) || [""])[0], tid = url.match(/t=([^&]+)/)[1];
+  const thief = await ctx.newPage(); await thief.goto(url); await thief.waitForTimeout(400);
+  await thief.fill("#nameIn", "Iseng Saja"); await thief.fill("#nimIn", "242040100102"); await thief.click("#btnJoin"); await thief.waitForTimeout(400);
+  await h.locator("#tkList [data-tk=res]").first().click(); await h.waitForTimeout(200);
+  await h.fill("#tkRelNim", "242040100102"); await h.click("#tkRelease"); await h.waitForTimeout(400);
+  ok((await h.textContent("#tkResMsg")).includes("dilepas"), "dosen melepas NIM yang diklaim orang lain");
+  const real = await ctx.newPage(); await real.goto(url); await real.waitForTimeout(400);
+  await real.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("kuislive_task_")).forEach((k) => localStorage.removeItem(k)));
+  await real.reload(); await real.waitForTimeout(400);
+  await real.fill("#nameIn", "Budi Resmi"); await real.fill("#nimIn", "242040100102"); await real.click("#btnJoin"); await real.waitForTimeout(500);
+  ok(await real.isVisible("#t-ready"), "pemilik NIM bisa mulai setelah dilepas", await real.textContent("#joinMsg"));
+  const newDl = await h.evaluate(() => { const d = new Date(Date.now() + 3 * 864e5); const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; });
+  await h.fill("#tkNewDl", newDl); await h.click("#tkSaveDl"); await h.waitForTimeout(300);
+  ok((await h.textContent("#tkResMsg")).includes("Deadline diubah"), "dosen mengubah deadline tugas");
+  ok(/belum mengerjakan: 2 dari 3/i.test(await h.locator("#tkRes").innerText()), "hasil tugas: daftar peserta yang belum mengerjakan", await h.locator("#tkRes").innerText());
+
+  const pg = await ctx.newPage(); await pg.goto(B + "panduan.html");
+  ok((await pg.locator("h2").count()) >= 3 && (await pg.textContent("body")).includes("Lepas NIM"), "halaman panduan tersedia");
+  ok(await A.evaluate(() => getComputedStyle(document.querySelector("#pSend")).position === "sticky"), "tombol Kirim menempel di bawah layar HP");
   await ctx.close();
 }
 

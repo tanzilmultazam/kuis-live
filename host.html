@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kuis Live - Layar Dosen</title>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 </head>
 <body>
@@ -16,13 +16,19 @@
     <div class="row spread">
       <h1>Kuis Live: Layar Dosen</h1>
       <div class="row" id="authBox">
+        <a class="btn ghost small" href="panduan.html" target="_blank" rel="noopener">Panduan</a>
         <span class="muted" id="authInfo"></span>
         <button class="btn" id="btnLogin">Masuk dengan Google</button>
         <button class="btn ghost hidden" id="btnLogout">Keluar</button>
       </div>
     </div>
 
-    <div class="panel" style="margin-top:14px">
+    <nav class="hometabs hidden" id="homeTabs">
+      <button data-tab="bank">Bank soal &amp; kuis live</button>
+      <button data-tab="tugas">Tugas mandiri</button>
+      <button data-tab="rekap">Rekap nilai, peserta &amp; SIAKAD</button>
+    </nav>
+    <div class="panel" style="margin-top:14px" data-tabp="bank">
       <div class="row spread">
         <h2>Bank soal saya</h2>
         <div class="row">
@@ -33,15 +39,15 @@
         </div>
       </div>
       <div class="row settings" id="sessionSettings">
-        <label>Waktu per soal
+        <label title="Waktu bawaan tiap soal. Soal yang punya kolom waktu di CSV memakai waktunya sendiri.">Waktu per soal
           <select id="limit"><option>5</option><option>10</option><option selected>15</option><option>20</option><option>30</option></select> detik
         </label>
         <label>Jumlah soal
           <input type="number" id="nPick" min="1" max="500" placeholder="semua" style="width:80px" title="Kosong = semua soal. Diisi, mis. 10 = ambil 10 soal acak dari kuis.">
         </label>
         <label class="row" style="gap:8px" title="Berlaku bila jumlah soal diisi: soal yang sudah keluar di sesi sebelumnya baru dipakai lagi setelah semua soal kebagian"><input type="checkbox" id="rotate" checked> Utamakan soal yang belum pernah keluar</label>
-        <label class="row" style="gap:8px"><input type="checkbox" id="showOnPhone"> Tampilkan soal di HP mahasiswa <span class="muted">(kuis live saja; tugas mandiri selalu menampilkan soal)</span></label>
-        <label>Mode
+        <label class="row" style="gap:8px" title="Bawaan mati: soal hanya di proyektor agar tidak mudah disalin ke AI. Nyalakan untuk kelas daring atau layar proyektor kecil."><input type="checkbox" id="showOnPhone"> Tampilkan soal di HP mahasiswa <span class="muted">(kuis live saja; tugas mandiri selalu menampilkan soal)</span></label>
+        <label title="Individu, atau kelompok: mahasiswa memilih nomor kelompok saat masuk (kelompok ditentukan di kelas).">Mode
           <select id="teams"><option value="0">Individu</option>
             <option value="2">Kelompok: 2</option><option value="3">Kelompok: 3</option><option value="4">Kelompok: 4</option><option value="5">Kelompok: 5</option>
             <option value="6">Kelompok: 6</option><option value="7">Kelompok: 7</option><option value="8">Kelompok: 8</option><option value="9">Kelompok: 9</option>
@@ -56,9 +62,9 @@
         <label title="Setelah Mulai kuis, layar kunci jawaban dan pacuan berganti sendiri. Laptop dosen tetap harus terbuka.">Lanjut otomatis
           <select id="auto"><option value="0">mati (klik manual)</option><option value="5">5 detik per layar</option><option value="8">8 detik per layar</option><option value="12">12 detik per layar</option><option value="20">20 detik per layar</option></select>
         </label>
-        <label class="row" style="gap:8px"><input type="checkbox" id="shuffleQ"> Acak urutan soal</label>
-        <label class="row" style="gap:8px"><input type="checkbox" id="shuffleOpt"> Acak urutan opsi (pilihan ganda)</label>
-        <label class="row" style="gap:8px"><input type="checkbox" id="requireNim" checked> Wajib isi NIM</label>
+        <label class="row" style="gap:8px" title="Urutan soal diacak sekali per sesi (sama untuk semua peserta)."><input type="checkbox" id="shuffleQ"> Acak urutan soal</label>
+        <label class="row" style="gap:8px" title="Urutan opsi A-D diacak sekali per sesi; kunci ikut dipindah. Benar/Salah tidak diacak."><input type="checkbox" id="shuffleOpt"> Acak urutan opsi (pilihan ganda)</label>
+        <label class="row" style="gap:8px" title="Matikan untuk kegiatan non-kelas (seminar, pelatihan): peserta cukup menulis nama."><input type="checkbox" id="requireNim" checked> Wajib isi NIM</label>
       </div>
       <div class="banner hidden" id="resumeBox" style="background:#1f5f3a">
         <span id="resumeInfo"></span>
@@ -76,7 +82,7 @@
       </div>
     </div>
 
-    <div class="panel hidden" id="editor" style="margin-top:14px">
+    <div class="panel hidden" id="editor" style="margin-top:14px" data-tabp="bank">
       <h2 id="editorTitle">Kuis baru</h2>
       <div class="row">
         <input id="title" placeholder="Judul kuis, mis. Post-test Bab 7" style="flex:1">
@@ -93,7 +99,7 @@
       </div>
     </div>
 
-    <div class="panel hidden" id="tkForm" style="margin-top:14px">
+    <div class="panel hidden" id="tkForm" style="margin-top:14px" data-tabp="bank">
       <h2 id="tkFormTitle"></h2>
       <div class="row settings">
         <label>Judul <input id="tkTitle" style="min-width:260px"></label>
@@ -118,14 +124,14 @@
       <div class="row"><button class="btn ghost" id="tkCancel">Batal</button><button class="btn" id="tkCreate">Buat tugas &amp; salin link</button></div>
     </div>
 
-    <details class="panel hidden" id="tkPanel" style="margin-top:14px"><summary><h2 style="display:inline">Tugas mandiri (link)</h2></summary>
+    <details class="panel hidden" id="tkPanel" style="margin-top:14px" data-tabp="tugas" open><summary><h2 style="display:inline">Tugas mandiri (link)</h2></summary>
       <p class="muted" id="tkEmpty">Belum ada tugas. Klik <b>Jadikan tugas</b> pada kuis di bank soal.</p>
       <div class="scrollx"><table id="tkList"></table></div>
       <p class="muted" id="tkMsg" style="white-space:pre-wrap;word-break:break-all"></p>
       <div class="scrollx" id="tkRes"></div>
     </details>
 
-    <div class="panel hidden" id="rekapPanel" style="margin-top:14px">
+    <div class="panel hidden" id="rekapPanel" style="margin-top:14px" data-tabp="rekap">
       <div class="row spread">
         <h2>Rekap nilai per mata kuliah</h2>
         <div class="row">
@@ -146,6 +152,15 @@
         <h3 style="margin-top:16px">Kuis yang tersimpan</h3>
         <table id="rkSessions"></table>
       </div>
+      <details style="margin-top:14px" id="roPanel"><summary>Daftar peserta mata kuliah <span class="muted" id="roSummary"></span></summary>
+        <p class="muted">Daftar resmi (NIM + nama) dipakai untuk menandai NIM yang tidak terdaftar (⚠) di lobi, rekap, dan hasil tugas, serta menampilkan mahasiswa yang belum pernah ikut. Ambil dari file nilai SIAKAD (.xlsx) atau CSV berisi NIM;Nama per baris. Data hanya tersimpan di akun dosen.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <input id="roCourse" list="bankCourseList" placeholder="Mata kuliah" style="min-width:240px">
+          <label class="btn ghost small" style="cursor:pointer">Impor daftar (.xlsx SIAKAD / .csv)<input type="file" id="roFile" accept=".xlsx,.csv,.txt" hidden></label>
+          <button class="btn ghost small" id="roDel">Hapus daftar mata kuliah ini</button>
+        </div>
+        <p class="muted" id="roMsg"></p>
+      </details>
       <details style="margin-top:14px"><summary>Impor CSV hasil lama ke rekap</summary>
         <div class="row" style="margin-top:10px">
           <input id="rkImpCourse" list="bankCourseList" placeholder="Mata kuliah, mis. Cyber Law and Blockchain (HKM23533)" style="flex:1;min-width:280px">
@@ -194,6 +209,7 @@
     <div class="qtext" id="qText"></div>
     <div class="multinote hidden" id="qMulti">Jawaban bisa lebih dari satu: pilih semua yang benar, lalu tekan Kirim.</div>
     <div class="opts" id="qOpts"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost small" id="btnCloseQ" title="Tutup soal sebelum waktu habis; jawaban yang sudah masuk tetap dinilai">Tutup soal sekarang</button></div>
   </section>
 
   <!-- 4. Jawaban -->
@@ -203,14 +219,14 @@
     <div class="opts" id="rOpts"></div>
     <div class="bar" id="rBar"></div>
     <div class="expl" id="rExpl"></div>
-    <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn ghost autoPause hidden">Jeda otomatis</button><button class="btn" id="btnToRace">Lihat pacuan</button></div>
+    <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn ghost endEarly" title="Hentikan kuis; nilai dihitung dari soal yang sudah dimainkan">Akhiri kuis di sini</button><button class="btn ghost autoPause hidden">Jeda otomatis</button><button class="btn" id="btnToRace">Lihat pacuan</button></div>
   </section>
 
   <!-- 5. Pacuan / peringkat sementara -->
   <section id="s-race" data-screen class="hidden">
     <div class="row spread"><h2>Pacuan sementara</h2><div class="muted" id="raceInfo"></div></div>
     <div class="track" id="track"></div>
-    <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn ghost autoPause hidden">Jeda otomatis</button><button class="btn" id="btnNext">Soal berikutnya</button></div>
+    <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn ghost endEarly" title="Hentikan kuis; nilai dihitung dari soal yang sudah dimainkan">Akhiri kuis di sini</button><button class="btn ghost autoPause hidden">Jeda otomatis</button><button class="btn" id="btnNext">Soal berikutnya</button></div>
   </section>
 
   <!-- 6. Akhir -->
@@ -239,6 +255,6 @@
       <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=25"></script>
+<script type="module" src="host.js?v=26"></script>
 </body>
 </html>

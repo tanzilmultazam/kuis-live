@@ -23,19 +23,22 @@ Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
 | `siakad.js` | Isi file nilai SIAKAD (xlsx) dari rekap: baca/tulis zip+XML sendiri (tanpa pustaka), centang kuis per kolom, hitung ulang rumus |
 | `config.js` | Konfigurasi Firebase (apiKey memang publik; keamanan ada di rules) |
 | `database.rules.json` | Rules Realtime Database. Email dosen ditulis `EMAIL_DOSEN_1/2` (placeholder) |
+| `panduan.html` | Panduan dosen + mahasiswa + FAQ (statis). Perbarui bila alur atau pengaturan berubah |
 | `style.css` | Semua gaya |
 
 ### Model data (Realtime Database)
 
 ```
-bank/{quizId}            {title, limit, csv, n, updated, [course], [used]}   hanya akun dosen yang diizinkan; course = mata kuliah (tab kategori di bank soal)
+roster/{kunci matkul}    {course, rows: {nim: nama}, updated}   daftar peserta; hanya dosen (courseKey() di rekap.js)
+bank/{quizId}            {title, limit, csv, n, updated, [course], [used], [stats: {kunci: {p, D, n, at, flag}}]}   hanya akun dosen yang diizinkan; course = mata kuliah (tab kategori di bank soal)
 rekap/{id}               {course, title, date, nQ, saved, rows: [{name, nim, score, correct, nilai, [team], [key]}], [siakad: {"Quiz|CPMK0146": true, ...}]}  hanya akun dosen
 games/{pin}/host         uid dosen pembuat sesi             hanya email dosen yang diizinkan
 games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [multi], [tfr], [text, options], [correct], [teams, kinds] (lobi)}
 games/{pin}/players/{uid}  {name: "Nama / NIM", at, [team]}   ditulis mahasiswa sendiri; ubah/hapus (keluar) hanya saat fase lobby
 games/{pin}/nims/{nim}     uid pemilik NIM (satu NIM satu perangkat per sesi); hanya pemilik yang bisa menghapus, dosen lewat cascade
 games/{pin}/answers/{qKey}/{uid}  {c, at}                    sekali, hanya saat soal aktif, at = waktu server; c = indeks, bitmask 1-15 bila state.multi, atau kode 0-7 bila state.tfr
-games/{pin}/scores/{uid} {name, score, correct, rank, of, last, [team: {k, score, rank, of, allOk}]}  ditulis dosen
+games/{pin}/scores/{uid} {name, score, correct, rank, of, last, [team: {k, score, rank, of, allOk}]}  ditulis dosen; terbaca hanya oleh pemilik uid dan dosen sesi
+games (seluruhnya)       terbaca dosen; sesi dengan created < now - 7 hari boleh dihapus dosen (cleanOldSessions di host.js, .indexOn created)
 tasks/{tid}/meta         {title, course, mode: latihan|ujian, openAt, deadline, n, total, limit, nim, reveal, toRekap, created, [kinds], [graded], [rekapId]}  terbaca semua yang login
 tasks/{tid}/qs/{i}       {text, options, tf, lim, [multi], [tfr]}   tanpa kunci; terbaca mahasiswa hanya setelah opens/{uid}/{i} ditulis (dan sampai deadline+10 menit, atau setelah deadline bila reveal)
 tasks/{tid}/keys/{i}     {c, expl}                  dosen; Latihan: mahasiswa setelah menjawab soal itu; Ujian+reveal: setelah deadline bila sudah fin
@@ -125,6 +128,17 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 ## Keterangan untuk mahasiswa
 
 - `rulesHtml(kinds, opt)` di `common.js` menyusun panel *Jenis soal & cara penilaian*. Kuis live: `state.kinds` = {tf, mc, multi} (jumlah soal per jenis) ditulis saat lobi, tampil di layar tunggu HP. Tugas: `meta.kinds` = {jenis: true} (jenis yang bisa muncul), tampil di layar masuk dan layar *Buka soal*. Perbarui teksnya bila rumus nilai berubah.
+
+## Fitur dari audit 19 Des 2026
+
+- Beranda dosen bertab (`#homeTabs`, `setTab()`, `window.kuisSetTab` dipakai uji): Bank soal & kuis live · Tugas mandiri · Rekap nilai, peserta & SIAKAD. Panel memakai `data-tabp`.
+- Rekap tersimpan otomatis di layar Hasil akhir (sekali per sesi, `rekapId` di salinan sesi); *Simpan perubahan* menimpa entri yang sama.
+- *Tutup soal sekarang* (`#btnCloseQ`) dan *Akhiri kuis di sini* (`.endEarly`, memotong `Q` ke soal yang sudah dimainkan).
+- Daftar peserta: impor .xlsx SIAKAD (`loadSiakad`) atau CSV NIM;Nama. ⚠ NIM tidak terdaftar di lobi, rekap, hasil tugas; rekap menampilkan yang belum pernah ikut.
+- Tugas > Hasil: ubah deadline (membuka penilaian ulang bila diperpanjang; rekap entri yang sama diperbarui, gabungan baris dipertahankan), *Lepas NIM / ulang pengerjaan*, daftar belum mengerjakan.
+- Statistik butir per soal disimpan ke `bank/{id}/stats` saat Hasil akhir; label "⚠ n soal perlu ditinjau" (n ≥ 10 peserta).
+- Data sesi > 7 hari dihapus otomatis saat dosen login (sesuai teks privasi).
+- Belum: Firebase App Check (perlu verifikasi syarat paket), gambar pada soal, berbagi ke dosen lain.
 
 ## Privasi
 

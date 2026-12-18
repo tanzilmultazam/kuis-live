@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tugas Kuis Live</title>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <div class="player">
@@ -21,6 +21,7 @@
     <input id="nimIn" inputmode="numeric" pattern="[0-9]*" maxlength="15" placeholder="NIM lengkap (angka)" style="font-size:1.2rem;text-align:center;width:280px">
     <div class="muted" style="max-width:300px;font-size:.9rem">Tulis <b>nama lengkap</b> dan <b>NIM lengkap</b> sesuai KRS. Satu NIM hanya bisa mengerjakan satu kali.</div>
     <button class="btn" id="btnJoin" style="width:280px">Mulai mengerjakan</button>
+    <a class="muted" href="panduan.html#tugas-mhs" target="_blank" rel="noopener" style="font-size:.9rem">Panduan untuk mahasiswa</a>
     <details class="rules" open><summary>Jenis soal &amp; cara penilaian</summary><div class="rulesBody"></div></details>
     <details class="privacy">
       <summary>Data apa yang dicatat? (baca sebelum mulai)</summary>
@@ -46,7 +47,7 @@
     <div class="ptext" id="qText"></div>
     <div class="multinote hidden" id="qMulti">Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.</div>
     <div class="pbtns" id="qBtns"></div>
-    <button class="big hidden" id="qSend" disabled>Kirim jawaban</button>
+    <button class="btn sendbtn hidden" id="qSend" disabled>Kirim jawaban</button>
   </section>
 
   <section id="t-fb" data-screen class="center hidden">
@@ -69,6 +70,6 @@
     <div class="muted" id="checkMsg"></div>
   </section>
 </div>
-<script type="module" src="tugas.js?v=4"></script>
+<script type="module" src="tugas.js?v=5"></script>
 </body>
 </html>

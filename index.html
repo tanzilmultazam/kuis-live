@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Kuis Live</title>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <div class="player">
@@ -30,10 +30,11 @@
       <p><b>Yang dicatat:</b> nama dan NIM yang Anda tulis, kelompok (bila ada), jawaban, dan waktu menjawab tiap soal.</p>
       <p><b>Tujuan:</b> penilaian dan evaluasi pembelajaran oleh dosen yang menjalankan kuis ini. Tidak dipakai untuk tujuan lain dan tidak dibagikan kepada pihak lain.</p>
       <p><b>Siapa yang bisa melihat:</b> hanya dosen. Peserta lain hanya melihat nama dan skor di papan peringkat selama kuis.</p>
-      <p><b>Lama penyimpanan:</b> data sesi dihapus saat dosen menutup sesi. Bila dosen menyimpannya ke rekap nilai, data disimpan sampai dosen menghapusnya, paling lambat setelah nilai akhir mata kuliah ditetapkan.</p>
+      <p><b>Lama penyimpanan:</b> data sesi dihapus saat dosen menutup sesi, dan otomatis paling lambat 7 hari setelah sesi dibuat. Bila dosen menyimpannya ke rekap nilai, data disimpan sampai dosen menghapusnya, paling lambat setelah nilai akhir mata kuliah ditetapkan.</p>
       <p>Pertanyaan, perbaikan, atau permintaan penghapusan data dapat disampaikan langsung kepada dosen pengampu. Dengan menekan <b>Masuk</b>, Anda memahami pemrosesan ini.</p>
     </details>
     <div class="muted" id="joinMsg"></div>
+    <a class="muted" href="panduan.html#mahasiswa" target="_blank" rel="noopener" style="font-size:.9rem">Panduan untuk mahasiswa</a>
   </section>
 
   <section id="p-wait" data-screen class="center hidden">
@@ -52,7 +53,7 @@
     <div class="ptext hidden" id="pText"></div>
     <div class="multinote hidden" id="pMulti">Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.</div>
     <div class="pbtns" id="pBtns"></div>
-    <button class="big hidden" id="pSend" disabled>Kirim jawaban</button>
+    <button class="btn sendbtn hidden" id="pSend" disabled>Kirim jawaban</button>
   </section>
 
   <section id="p-sent" data-screen class="center hidden">
@@ -73,6 +74,6 @@
     <div id="endTeam" style="font-size:1.2rem"></div>
   </section>
 </div>
-<script type="module" src="player.js?v=16"></script>
+<script type="module" src="player.js?v=17"></script>
 </body>
 </html>

@@ -1,8 +1,10 @@
 {
   "rules": {
     "games": {
+      ".read": "auth != null && auth.token.email_verified === true && (auth.token.email === 'EMAIL_DOSEN_1' || auth.token.email === 'EMAIL_DOSEN_2')",
+      ".indexOn": ["created"],
       "$pin": {
-        ".write": "auth != null && data.child('host').val() === auth.uid",
+        ".write": "auth != null && (data.child('host').val() === auth.uid || (auth != null && auth.token.email_verified === true && (auth.token.email === 'EMAIL_DOSEN_1' || auth.token.email === 'EMAIL_DOSEN_2') && !newData.exists() && data.child('created').val() < now - 604800000))",
         "host": {
           ".read": "auth != null",
           ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'EMAIL_DOSEN_1' || auth.token.email === 'EMAIL_DOSEN_2') && (!data.exists() || data.val() === auth.uid)"
@@ -17,7 +19,9 @@
           ".read": "auth != null"
         },
         "scores": {
-          ".read": "auth != null"
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || root.child('games/' + $pin + '/host').val() === auth.uid)"
+          }
         },
         "players": {
           ".read": "auth != null && root.child('games/' + $pin + '/host').val() === auth.uid",
@@ -28,8 +32,8 @@
           }
         },
         "nims": {
-          ".read": "auth != null",
           "$nim": {
+            ".read": "auth != null",
             ".write": "auth != null && root.child('games/' + $pin + '/host').exists() && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && (!newData.exists() || newData.val() === auth.uid)))"
           }
         },
@@ -49,6 +53,13 @@
       ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'EMAIL_DOSEN_1' || auth.token.email === 'EMAIL_DOSEN_2')",
       "$id": {
         ".validate": "newData.hasChildren(['course','title','date','nQ','rows']) && newData.child('course').isString() && newData.child('course').val().length <= 120 && newData.child('date').isString() && newData.child('date').val().length === 10"
+      }
+    },
+    "roster": {
+      ".read": "auth != null && auth.token.email_verified === true && (auth.token.email === 'EMAIL_DOSEN_1' || auth.token.email === 'EMAIL_DOSEN_2')",
+      ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'EMAIL_DOSEN_1' || auth.token.email === 'EMAIL_DOSEN_2')",
+      "$course": {
+        ".validate": "newData.hasChildren(['course','rows']) && newData.child('course').isString() && newData.child('course').val().length <= 120"
       }
     },
     "bank": {

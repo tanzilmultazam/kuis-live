@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panduan Kuis Live</title>
+<link rel="stylesheet" href="style.css?v=12">
+<style>
+  .guide{max-width:860px;margin:0 auto;padding:20px 18px 60px;line-height:1.6}
+  .guide h1{margin-bottom:4px}.guide h2{margin-top:34px;border-bottom:1px solid #334;padding-bottom:4px}.guide h3{margin-top:20px}
+  .guide table{width:100%;border-collapse:collapse;margin:8px 0}.guide td,.guide th{border:1px solid #334;padding:6px 8px;vertical-align:top;text-align:left}
+  .guide code{background:#1d2333;padding:1px 5px;border-radius:4px}
+  .guide nav a{margin-right:14px}
+  .guide ol li,.guide ul li{margin:4px 0}
+  .tip{background:#1f3a2a;border-radius:8px;padding:8px 12px;margin:10px 0}
+</style>
+</head>
+<body>
+<main class="guide">
+  <h1>Panduan Kuis Live</h1>
+  <p class="muted">Kuis kelas langsung dengan peringkat dan pacuan, tugas mandiri lewat link, rekap nilai per mata kuliah, dan pengisian file nilai SIAKAD.</p>
+  <nav><a href="#dosen">Untuk dosen</a><a href="#mahasiswa">Untuk mahasiswa</a><a href="#faq">Bila bermasalah</a></nav>
+
+  <h2 id="dosen">Untuk dosen</h2>
+  <h3>1. Mulai cepat</h3>
+  <ol>
+    <li>Buka <b>Layar Dosen</b> di laptop yang tersambung ke proyektor, lalu <b>Masuk dengan Google</b> (akun dosen yang terdaftar).</li>
+    <li>Tab <b>Bank soal &amp; kuis live</b>: klik <b>Unduh template soal</b> (format + kaidah mutu) atau <b>Unduh prompt AI</b> (untuk membuat soal di chat AI dari materi kuliah).</li>
+    <li>Simpan soal sebagai CSV, lalu <b>Impor file CSV</b>, atau klik <b>+ Kuis baru</b> dan tempel soal. Isi nama mata kuliah agar soal dan rekap terkelompok.</li>
+    <li>Atur sesi (waktu, jumlah soal, mode, dsb.), lalu klik <b>Mainkan</b> pada baris kuis. Layar menampilkan QR dan PIN.</li>
+    <li>Mahasiswa memindai QR atau membuka halaman mahasiswa dan mengetik PIN, nama lengkap, dan NIM.</li>
+    <li>Klik <b>Mulai kuis</b>. Setiap soal: soal → kunci + pembahasan → pacuan → soal berikutnya.</li>
+    <li>Di layar <b>Hasil akhir</b>: nilai tersimpan otomatis ke rekap mata kuliah; unduh CSV hasil dan lihat <b>Analisis butir soal</b>. Klik <b>Tutup sesi</b> untuk menghapus data sesi dari database.</li>
+  </ol>
+
+  <h3>2. Jenis soal dan format CSV</h3>
+  <p>Satu soal per baris, pemisah titik koma (<code>;</code>). Teks yang mengandung titik koma diapit tanda kutip ganda. Baris diawali <code>#</code> diabaikan. Kolom terakhir <code>waktu</code> (detik, 5-300) opsional.</p>
+  <table>
+    <tr><th>Jenis</th><th>Format</th><th>Cara menilai</th></tr>
+    <tr><td>Benar/Salah</td><td><code>pernyataan;B atau S;penjelasan;waktu</code></td><td>Benar = 1</td></tr>
+    <tr><td>Pilihan ganda</td><td><code>soal;A;B;C;D;kunci;penjelasan;waktu</code> (2-4 opsi)</td><td>Benar = 1</td></tr>
+    <tr><td>Pilihan ganda lebih dari satu jawaban</td><td>sama, kolom kunci berisi beberapa huruf, mis. <code>AC</code></td><td>(kunci terpilih − pengecoh terpilih) ÷ jumlah kunci, minimal 0</td></tr>
+    <tr><td>Benar/Salah + alasan</td><td><code>pernyataan;B atau S;alasan A;alasan B;alasan C;alasan D;kunci alasan;penjelasan;waktu</code></td><td>1 hanya bila B/S dan alasan tepat; alasan salah = gugur (0)</td></tr>
+  </table>
+  <p>Kuis live: jawaban benar mendapat 500-1000 poin (makin cepat makin tinggi) untuk peringkat. Nilai 0-100 = jumlah benar ÷ jumlah soal × 100.</p>
+  <div class="tip">Tanda ⚠ di bank soal: <b>pola kunci</b> (kunci sering opsi terpanjang, atau pernyataan berkata mutlak selalu berkunci S) dan <b>soal perlu ditinjau</b> (dari sesi sebelumnya: daya beda negatif, terlalu sulit/mudah). Arahkan kursor ke tanda untuk rinciannya.</div>
+
+  <h3>3. Pengaturan sesi</h3>
+  <table>
+    <tr><th>Pengaturan</th><th>Fungsi</th></tr>
+    <tr><td>Waktu per soal</td><td>Waktu bawaan; soal dengan kolom waktu memakai waktunya sendiri.</td></tr>
+    <tr><td>Jumlah soal + Utamakan soal yang belum pernah keluar</td><td>Ambil N soal acak dari kuis; soal yang sudah keluar baru dipakai lagi setelah semua kebagian. Siapkan bank 3-4 kali N.</td></tr>
+    <tr><td>Tampilkan soal di HP</td><td>Bawaan mati (soal hanya di proyektor, mengurangi salin ke AI). Nyalakan untuk kelas daring.</td></tr>
+    <tr><td>Mode kelompok</td><td>Mahasiswa memilih nomor kelompok; nilai kelompok rata-rata poin anggota atau poin hanya bila semua benar.</td></tr>
+    <tr><td>Lanjut otomatis</td><td>Layar kunci dan pacuan berganti sendiri. Laptop dosen tetap harus terbuka dan tab tetap terlihat.</td></tr>
+    <tr><td>Acak urutan soal / opsi</td><td>Diacak sekali per sesi, sama untuk semua peserta.</td></tr>
+    <tr><td>Wajib isi NIM</td><td>Matikan untuk kegiatan non-kelas.</td></tr>
+  </table>
+  <p>Saat kuis berjalan: <b>Tutup soal sekarang</b> menutup soal sebelum waktu habis; <b>Akhiri kuis di sini</b> menghentikan kuis dan menilai dari soal yang sudah dimainkan. Di lobi, tombol ✕ pada nama mengeluarkan peserta (mis. salah tulis NIM). Bila laptop dosen tertutup atau browser dimuat ulang, buka lagi layar dosen dan klik <b>Lanjutkan sesi</b>.</p>
+
+  <h3>4. Tugas mandiri (tanpa sesi live)</h3>
+  <ol>
+    <li>Di bank soal klik <b>Jadikan tugas</b>. Pilih <b>Latihan</b> (kunci dan pembahasan tampil setelah tiap soal, nilai langsung) atau <b>Ujian</b> (nilai keluar setelah deadline, tanpa kunci saat mengerjakan).</li>
+    <li>Atur waktu dibuka, deadline, jumlah soal per mahasiswa (diambil acak dari kuis), waktu per soal, dan apakah nilai masuk rekap.</li>
+    <li>Klik <b>Buat tugas &amp; salin link</b>, lalu bagikan link ke kelas (WhatsApp/LMS).</li>
+    <li>Tab <b>Tugas mandiri</b>: pantau jumlah yang mengerjakan. Setelah deadline, nilai dihitung otomatis saat layar dosen dibuka, lalu masuk rekap.</li>
+    <li><b>Hasil</b> pada baris tugas: ubah deadline (perpanjangan untuk semua), dan <b>Lepas NIM</b> bila NIM mahasiswa dipakai orang lain atau mahasiswa perlu mengulang dari awal.</li>
+  </ol>
+
+  <h3>5. Rekap nilai, daftar peserta, dan SIAKAD</h3>
+  <ul>
+    <li><b>Rekap</b>: nilai per kuis per mata kuliah, dicocokkan lewat NIM. Klik judul kolom untuk mengurutkan. Centang baris yang sebenarnya orang sama (mis. NIM salah ketik) lalu <b>Gabungkan</b>.</li>
+    <li><b>Daftar peserta</b>: impor file nilai SIAKAD (.xlsx) atau CSV <code>NIM;Nama</code>. Setelah itu NIM yang tidak terdaftar ditandai ⚠ di lobi, rekap, dan hasil tugas, dan mahasiswa yang belum pernah ikut ikut tampil di rekap.</li>
+    <li><b>Isi file nilai SIAKAD</b>: unduh file isian dari SIAKAD, pilih di panel ini, centang kuis untuk tiap kolom (Quiz/Tugas/UTS/UAS), lalu unduh dan unggah balik ke SIAKAD. Nilai minimal 5 (SIAKAD menolak 0). File diproses di browser saja.</li>
+    <li><b>Cadangan</b>: unduh cadangan JSON (bank soal + rekap) secara berkala; simpan di tempat aman karena berisi kunci jawaban dan data mahasiswa.</li>
+  </ul>
+
+  <h3>6. Privasi dan keamanan</h3>
+  <ul>
+    <li>Kunci jawaban baru dikirim ke HP setelah soal ditutup. Waktu jawab dicatat server.</li>
+    <li>Mahasiswa hanya bisa melihat skornya sendiri. Bank soal, rekap, daftar peserta, dan tugas hanya bisa dibuka akun dosen.</li>
+    <li>Data sesi live dihapus saat <b>Tutup sesi</b>, dan otomatis paling lambat 7 hari setelah sesi dibuat. Rekap tersimpan sampai dosen menghapusnya.</li>
+  </ul>
+
+  <h2 id="mahasiswa">Untuk mahasiswa</h2>
+  <h3>Kuis live di kelas</h3>
+  <ol>
+    <li>Pindai QR di layar atau buka halaman kuis, ketik <b>PIN</b> 6 angka.</li>
+    <li>Tulis <b>nama lengkap</b> dan <b>NIM lengkap</b> sesuai KRS (nama tanpa angka). Satu NIM hanya untuk satu HP per sesi.</li>
+    <li>Di lobi, baca panel <b>Jenis soal &amp; cara penilaian</b>. Data masih bisa diubah sebelum kuis dimulai.</li>
+    <li>Soal tampil di proyektor; tekan tombol jawaban di HP. Untuk soal lebih dari satu jawaban dan B/S + alasan, pilih lalu tekan <b>Kirim</b>.</li>
+    <li>Jawaban hanya bisa dikirim sekali. Makin cepat dan benar, makin tinggi poin.</li>
+  </ol>
+  <h3 id="tugas-mhs">Tugas mandiri lewat link</h3>
+  <ol>
+    <li>Buka link dari dosen, tulis nama dan NIM, lalu <b>Mulai mengerjakan</b>. Satu NIM hanya sekali mengerjakan.</li>
+    <li>Soal dibuka satu per satu. Waktu berjalan sejak soal dibuka dan tidak berhenti walau halaman ditutup; soal yang sudah dibuka tidak bisa diulang.</li>
+    <li>Bila halaman tertutup, buka link yang sama di HP yang sama untuk melanjutkan.</li>
+    <li>Simpan <b>kode cek nilai</b> yang tampil di akhir. Ujian: nilai keluar setelah deadline lewat link yang sama; dari HP lain, masukkan kode itu.</li>
+  </ol>
+
+  <h2 id="faq">Bila bermasalah</h2>
+  <table>
+    <tr><th>Masalah</th><th>Penyelesaian</th></tr>
+    <tr><td>Login Google dosen tidak muncul</td><td>Izinkan pop-up untuk situs ini, lalu klik Masuk lagi.</td></tr>
+    <tr><td>Mahasiswa: "PIN tidak ditemukan"</td><td>Periksa 6 angka PIN; pastikan dosen sudah membuka lobi dan sesi belum ditutup.</td></tr>
+    <tr><td>Mahasiswa: "NIM sudah dipakai"</td><td>Kuis live: dosen mengeluarkan entri lama di lobi (✕). Tugas: dosen memakai <b>Lepas NIM</b> di Hasil tugas.</td></tr>
+    <tr><td>Mahasiswa: "Gagal kirim (waktu habis?)"</td><td>Jawaban tiba setelah waktu soal habis (sinyal lambat). Tidak bisa diulang untuk soal itu.</td></tr>
+    <tr><td>Laptop dosen mati / browser tertutup di tengah kuis</td><td>Buka layar dosen di laptop yang sama, klik <b>Lanjutkan sesi</b>. Di laptop lain, skor sesi berjalan tidak bisa dipulihkan.</td></tr>
+    <tr><td>Kelas lebih dari ±90 orang</td><td>Paket gratis Firebase dibatasi 100 koneksi serentak; bagi menjadi dua sesi.</td></tr>
+    <tr><td>Peserta tidak muncul di rekap</td><td>Periksa NIM (⚠ tidak terdaftar); gabungkan baris bila NIM salah ketik.</td></tr>
+  </table>
+  <p class="muted">Pertanyaan tentang data pribadi atau nilai disampaikan langsung kepada dosen pengampu.</p>
+</main>
+</body>
+</html>

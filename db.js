@@ -59,6 +59,7 @@ async function makeDemo(owner) {
     async update(p, obj) { write(Object.keys(obj).map((k) => [p + "/" + k, obj[k]])); await settle(); },
     async get(p) { return getAt(load(), p); },
     on(p, cb) { const l = { path: p, cb }; listeners.add(l); cb(getAt(load(), p)); return () => listeners.delete(l); },
+    async keysBefore(p, child, before) { const o = getAt(load(), p) || {}; return Object.keys(o).filter((k) => o[k] && typeof o[k][child] === "number" && o[k][child] < before); },
     serverOffset: () => 0,
   };
 }
@@ -96,6 +97,8 @@ async function makeFirebase() {
     update: (p, obj) => dbM.update(dbM.ref(db, p), conv(obj)),
     get: async (p) => (await dbM.get(dbM.ref(db, p))).val(),
     on: (p, cb) => dbM.onValue(dbM.ref(db, p), (s) => cb(s.val())),
+    // kunci anak yang nilai `child`-nya < before (butuh .indexOn di rules), dipakai untuk membersihkan sesi lama
+    keysBefore: async (p, child, before) => Object.keys((await dbM.get(dbM.query(dbM.ref(db, p), dbM.orderByChild(child), dbM.startAt(1), dbM.endAt(before)))).val() || {}),
     serverOffset: () => offset,
   };
 }

@@ -1,4 +1,4 @@
-import { connect, mode, TS } from "./db.js?v=7";
+import { connect, mode, TS } from "./db.js?v=8";
 import { $, esc, show, SHAPES, rulesHtml } from "./common.js?v=14";
 
 const db = await connect();

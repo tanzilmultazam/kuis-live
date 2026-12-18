@@ -46,6 +46,7 @@ export function initTasks(db, TS, api) {
           <button class="btn ghost small" data-tk="res" data-id="${tid}">Hasil</button>
           <button class="btn ghost small" data-tk="del" data-id="${tid}">Hapus</button></td></tr>`;
       }).join("") : "";
+    if (resTid && !document.activeElement?.closest("#tkRes")) renderRes();
     // penilaian otomatis: tugas yang sudah lewat deadline dan belum dinilai
     for (const [tid, t] of rows) if (!t.meta.graded && now() > t.meta.deadline && !grading.has(tid)) grade(tid);
   }
@@ -61,12 +62,15 @@ export function initTasks(db, TS, api) {
       }
       upd["meta/graded"] = TS;
       await db.update(`tasks/${tid}`, upd);
-      if (t.meta.toRekap && g.length && !t.meta.rekapId) {
-        const rid = newId();
-        await db.set(`rekap/${rid}`, { course: t.meta.course || "Tanpa mata kuliah", title: `${t.meta.mode === "ujian" ? "Ujian" : "Latihan"}: ${t.meta.title}`,
+      if (t.meta.toRekap && g.length) {
+        // nilai ulang (mis. setelah deadline diperpanjang) memperbarui rekap yang sama; pemetaan SIAKAD tetap
+        const rid = t.meta.rekapId || newId();
+        const oldRows = Object.values((t.meta.rekapId && (await db.get(`rekap/${rid}/rows`))) || {}), keyOf = {};
+        oldRows.forEach((r) => { if (r && r.key && r.nim) keyOf[r.nim] = r.key; }); // gabungan baris yang dibuat dosen tetap dipertahankan
+        await db.update(`rekap/${rid}`, { course: t.meta.course || "Tanpa mata kuliah", title: `${t.meta.mode === "ujian" ? "Ujian" : "Latihan"}: ${t.meta.title}`,
           date: ymd(t.meta.deadline), nQ: t.meta.n, saved: TS,
-          rows: g.map((r) => ({ name: r.name + (r.nim ? " / " + r.nim : ""), nim: r.nim || "", score: r.correct * 1000, correct: r.correct, nilai: r.nilai })) });
-        await db.set(`tasks/${tid}/meta/rekapId`, rid);
+          rows: g.map((r) => ({ name: r.name + (r.nim ? " / " + r.nim : ""), nim: r.nim || "", score: Math.round(r.correct * 1000), correct: r.correct, nilai: r.nilai, ...(keyOf[r.nim] ? { key: keyOf[r.nim] } : {}) })) });
+        if (!t.meta.rekapId) await db.set(`tasks/${tid}/meta/rekapId`, rid);
       }
     } catch (err) { $("#tkMsg").textContent = "Gagal menilai: " + (err.code || err.message); }
     finally { grading.delete(tid); }
@@ -81,13 +85,51 @@ export function initTasks(db, TS, api) {
     }
     if (b.dataset.tk === "grade") { await grade(tid); $("#tkMsg").textContent = `"${t.meta.title}" dinilai.`; }
     if (b.dataset.tk === "del" && confirm(`Hapus tugas "${t.meta.title}" beserta semua jawaban mahasiswa? Rekap nilai yang sudah tersimpan tidak ikut terhapus.`)) await db.set(`tasks/${tid}`, null);
-    if (b.dataset.tk === "res") {
-      const g = gradeTask(t), keysOk = !!t.keys;
-      $("#tkRes").innerHTML = `<h3>${esc(t.meta.title)}</h3>` + (g.length ? `<table><tr><th>Nama</th><th>NIM</th><th>Dijawab</th><th>Benar</th><th>Nilai</th><th>Selesai</th></tr>` +
-        g.map((r) => `<tr><td>${esc(r.name)}${r.extra ? ' <span class="warnchip" title="Membuka soal lebih dari jatah (mungkin mengakali aplikasi)">⚠</span>' : ""}</td><td>${esc(r.nim || "-")}</td><td>${r.answered}/${r.n}</td><td>${keysOk ? fmtNum(r.correct) : ""}</td><td><b>${keysOk ? r.nilai : ""}</b></td><td>${r.fin ? "✔" : ""}</td></tr>`).join("") + "</table>"
-        : `<p class="muted">Belum ada yang mengerjakan.</p>`);
-    }
+    if (b.dataset.tk === "res") { resTid = tid; renderRes(); $("#tkRes").scrollIntoView({ behavior: "smooth", block: "start" }); }
   };
+
+  // Hasil satu tugas + alat dosen: ubah deadline, lepas NIM (bila NIM diklaim orang lain atau mahasiswa perlu mengulang)
+  let resTid = null;
+  function renderRes() {
+    const t = data[resTid];
+    if (!t || !t.meta) { $("#tkRes").innerHTML = ""; resTid = null; return; }
+    const g = gradeTask(t), keysOk = !!t.keys;
+    const roster = api.roster ? api.roster(t.meta.course) : null;
+    const nimWarn = (nim) => roster && nim && !roster[nim] ? ' <span class="warnchip" title="NIM tidak ada di daftar peserta mata kuliah">⚠ tidak terdaftar</span>' : "";
+    $("#tkRes").innerHTML = `<h3>${esc(t.meta.title)}</h3>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <label>Deadline <input type="datetime-local" id="tkNewDl" value="${toLocal(t.meta.deadline)}"></label>
+        <button class="btn ghost small" id="tkSaveDl">Simpan deadline</button>
+        <span class="muted">|</span>
+        <label>NIM <input id="tkRelNim" inputmode="numeric" placeholder="NIM" style="width:150px"></label>
+        <button class="btn ghost small" id="tkRelease" title="Hapus klaim NIM dan pengerjaannya agar mahasiswa bisa mulai lagi">Lepas NIM / ulang pengerjaan</button>
+      </div>
+      <p class="muted" id="tkResMsg"></p>` +
+      (g.length ? `<table><tr><th>Nama</th><th>NIM</th><th>Dijawab</th><th>Benar</th><th>Nilai</th><th>Selesai</th></tr>` +
+        g.map((r) => `<tr><td>${esc(r.name)}${r.extra ? ' <span class="warnchip" title="Membuka soal lebih dari jatah (mungkin mengakali aplikasi)">⚠</span>' : ""}</td><td>${esc(r.nim || "-")}${nimWarn(r.nim)}</td><td>${r.answered}/${r.n}</td><td>${keysOk ? fmtNum(r.correct) : ""}</td><td><b>${keysOk ? r.nilai : ""}</b></td><td>${r.fin ? "✔" : ""}</td></tr>`).join("") + "</table>"
+        : `<p class="muted">Belum ada yang mengerjakan.</p>`) +
+      (roster ? (() => { const done = new Set(g.map((r) => r.nim)), miss = Object.entries(roster).filter(([n]) => !done.has(n));
+        return miss.length ? `<details style="margin-top:8px"><summary>Belum mengerjakan: ${miss.length} dari ${Object.keys(roster).length} peserta terdaftar</summary><p>${miss.map(([n, nm]) => `${esc(nm)} (${esc(n)})`).join(", ")}</p></details>` : ""; })() : "");
+    const msg = (x) => ($("#tkResMsg").textContent = x);
+    $("#tkSaveDl").onclick = async () => {
+      const dl = new Date($("#tkNewDl").value).getTime();
+      if (!dl || dl <= t.meta.openAt) return msg("Deadline harus setelah waktu dibuka.");
+      const upd = { "meta/deadline": dl };
+      if (dl > now() && t.meta.graded) upd["meta/graded"] = null; // dibuka lagi: nilai dihitung ulang setelah deadline baru
+      try { await db.update(`tasks/${resTid}`, upd); msg(`Deadline diubah ke ${fmt(dl)}.` + (upd["meta/graded"] === null ? " Nilai akan dihitung ulang setelah deadline baru." : "")); }
+      catch (e) { msg("Gagal: " + (e.code || e.message)); }
+    };
+    $("#tkRelease").onclick = async () => {
+      const nim = $("#tkRelNim").value.trim(); if (!/^\d{8,15}$/.test(nim)) return msg("Tulis NIM 8-15 angka.");
+      const owner = (t.nims || {})[nim]; if (!owner) return msg(`NIM ${nim} belum dipakai di tugas ini.`);
+      const s = (t.subs || {})[owner], nAns = Object.keys(((t.answers || {})[owner]) || {}).length;
+      const what = s ? `pengerjaan atas nama "${s.name}" (${nAns} soal dijawab) akan dihapus` : "NIM ini diklaim tanpa pengerjaan";
+      if (!confirm(`Lepas NIM ${nim}? ${what}. Mahasiswa pemilik NIM bisa mulai lagi dari awal.`)) return;
+      const upd = { [`nims/${nim}`]: null, [`subs/${owner}`]: null, [`opens/${owner}`]: null, [`answers/${owner}`]: null, [`fin/${owner}`]: null, [`results/${owner}`]: null };
+      if (s && s.code) upd[`byCode/${s.code}`] = null;
+      try { await db.update(`tasks/${resTid}`, upd); msg(`NIM ${nim} dilepas.`); } catch (e) { msg("Gagal: " + (e.code || e.message)); }
+    };
+  }
 
   // Formulir "Jadikan tugas" dari baris bank soal
   function openForm(id) {
@@ -135,7 +177,7 @@ export function initTasks(db, TS, api) {
       $("#tkForm").classList.add("hidden"); formFor = null;
       try { await navigator.clipboard.writeText(link(tid)); } catch {}
       $("#tkMsg").textContent = `Tugas dibuat. Link (sudah disalin bila diizinkan browser): ${link(tid)}`;
-      $("#tkPanel").open = true;
+      $("#tkPanel").open = true; if (window.kuisSetTab) window.kuisSetTab("tugas");
     } catch (e2) { $("#tkErr").textContent = "Gagal membuat tugas: " + (e2.code || e2.message); }
   };
 
