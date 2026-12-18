@@ -2,7 +2,7 @@
 // Data: rekap/{id} = {course, title, date: "YYYY-MM-DD", nQ, saved, rows: [{name, nim, score, correct, nilai, team}]}
 // Hanya akun dosen yang diizinkan (lihat database.rules.json). Nama disimpan persis seperti yang ditulis mahasiswa saat kuis.
 import { $, esc } from "./common.js?v=10";
-import { initSiakad } from "./siakad.js?v=1";
+import { initSiakad } from "./siakad.js?v=2";
 
 /* ---------- Pencocokan mahasiswa ---------- */
 export function nimOf(name) {

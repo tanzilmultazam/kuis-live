@@ -2,10 +2,15 @@
 // Prinsip: file diunggah balik ke SIAKAD, jadi struktur harus utuh. Kita hanya mengganti nilai <v> pada sel input
 // yang dipilih (tidak terkunci, tanpa rumus), lalu menghitung ulang nilai tersimpan sel rumus (nilai terbobot,
 // nilai akhir, huruf). Semua proses di browser; file tidak dikirim ke mana pun.
-// Pemetaan kuis -> kolom disimpan di rekap/{id}/siakad/{kunciKolom} = true, mis. "Quiz|CPMK0146".
+// Pemetaan kuis -> kolom disimpan di rekap/{id}/siakad/{kunciKolom} = true (nilai dari jumlah benar) atau "poin"
+// (nilai dari poin, termasuk kecepatan), mis. "Quiz|CPMK0146". Cara nilai berlaku per kolom.
 import { $, esc } from "./common.js?v=10";
 
-export const MIN_NILAI = 5; // SIAKAD tidak menerima 0; absen atau nilai < 5 diisi 5
+export const MIN_NILAI = 5;
+// cara nilai satu kolom: "poin" bila salah satu kuis yang dicentang ditandai poin
+export const colMode = (sessions, key) => sessions.some((s) => s.siakad && s.siakad[key] === "poin") ? "poin" : "benar";
+// nilai 0-100 satu kuis untuk satu mahasiswa. Poin maksimum 1000 per soal (lihat points() di common.js).
+const nilaiOf = (cell, s, mode) => mode === "poin" ? Math.min(100, (cell.score || 0) / ((s.nQ || 1) * 1000) * 100) : (cell.nilai || 0); // SIAKAD tidak menerima 0; absen atau nilai < 5 diisi 5
 
 /* ---------- ZIP minimal (baca/tulis), tanpa pustaka luar ---------- */
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -163,9 +168,9 @@ export function computeFill(S, sessions, students) {
   for (const st of S.students) {
     const x = byNim.get(st.nim), vals = {};
     for (const c of active) {
-      const ss = sessions.filter((s) => s.siakad && s.siakad[c.key]);
+      const ss = sessions.filter((s) => s.siakad && s.siakad[c.key]), mode = colMode(sessions, c.key);
       const got = x ? ss.filter((s) => x.cells[s.id]) : [];
-      const raw = /partisipasi/i.test(c.label) ? got.length / ss.length * 100 : got.reduce((a, s) => a + (x.cells[s.id].nilai || 0), 0) / ss.length;
+      const raw = /partisipasi/i.test(c.label) ? got.length / ss.length * 100 : got.reduce((a, s) => a + nilaiOf(x.cells[s.id], s, mode), 0) / ss.length;
       vals[c.col] = Math.max(MIN_NILAI, Math.round(raw));
       over[c.col + st.row] = vals[c.col];
     }
@@ -218,7 +223,7 @@ export function initSiakad(db, api) {
     $("#skFileInfo").textContent = `${fileName}: ${S.students.length} mahasiswa. ${S.title}`;
     if (!ss.length) { $("#skGrid").innerHTML = ""; $("#skPreview").innerHTML = ""; $("#skMsg").textContent = `Belum ada rekap kuis untuk "${course}". Pilih mata kuliah di atas.`; $("#skDownload").disabled = true; return; }
     const cols = S.cols.filter((c) => !/kehadiran/i.test(c.label));
-    $("#skGrid").innerHTML = `<tr><th>Kuis (${esc(course)})</th>${cols.map((c) => `<th title="${esc(c.group)}">${esc(c.label)}${c.cpmk ? `<br><span class="muted">${esc(c.cpmk)}</span>` : ""}${c.locked ? `<br><span class="muted">terkunci</span>` : ""}</th>`).join("")}</tr>` +
+    $("#skGrid").innerHTML = `<tr><th>Kuis (${esc(course)})</th>${cols.map((c) => `<th title="${esc(c.group)}">${esc(c.label)}${c.cpmk ? `<br><span class="muted">${esc(c.cpmk)}</span>` : ""}${c.locked ? `<br><span class="muted">terkunci</span>` : /partisipasi/i.test(c.label) ? "" : `<br><select class="skmode" data-k="${esc(c.key)}" title="Dasar nilai kolom ini"><option value="benar">jumlah benar</option><option value="poin" ${colMode(ss, c.key) === "poin" ? "selected" : ""}>poin (kecepatan)</option></select>`}</th>`).join("")}</tr>` +
       ss.map((s, i) => `<tr><td>K${i + 1} · ${esc(s.title)} <span class="muted">${esc(s.date || "")}</span></td>${cols.map((c) =>
         `<td style="text-align:center"><input type="checkbox" class="skmap" data-id="${esc(s.id)}" data-k="${esc(c.key)}" ${s.siakad && s.siakad[c.key] ? "checked" : ""} ${c.locked ? "disabled" : ""}></td>`).join("")}</tr>`).join("");
     fill = computeFill(S, ss, api.students());
@@ -226,7 +231,7 @@ export function initSiakad(db, api) {
     $("#skDownload").disabled = !act.length;
     if (!act.length) { $("#skPreview").innerHTML = ""; $("#skMsg").textContent = "Centang kuis untuk tiap kolom yang mau diisi. Kolom tanpa centang dibiarkan seperti aslinya."; return; }
     const miss = fill.table.filter((t) => !t.found).length;
-    $("#skMsg").textContent = `Kolom yang diisi: ${act.map((c) => c.label + (c.cpmk ? " " + c.cpmk : "")).join(", ")}. Nilai = rata-rata kuis yang dicentang (tidak ikut = 0), dibulatkan, minimal ${MIN_NILAI}.` +
+    $("#skMsg").textContent = `Kolom yang diisi: ${act.map((c) => c.label + (c.cpmk ? " " + c.cpmk : "") + (colMode(ss, c.key) === "poin" ? " (dari poin)" : "")).join(", ")}. Nilai = rata-rata kuis yang dicentang (tidak ikut = 0), dibulatkan, minimal ${MIN_NILAI}. Dasar nilai: jumlah benar (benar ÷ soal × 100); "poin" = poin ÷ (soal × 1000) × 100, jadi kecepatan ikut menentukan.` +
       (miss ? ` ${miss} mahasiswa SIAKAD tidak ada di rekap (diisi ${MIN_NILAI}).` : "") +
       (fill.outside.length ? ` ${fill.outside.length} peserta kuis tidak ada di file SIAKAD (cek NIM): ${fill.outside.slice(0, 8).map((x) => x.name + (x.nim ? " / " + x.nim : "")).join("; ")}${fill.outside.length > 8 ? "; ..." : ""}.` : "");
     $("#skPreview").innerHTML = `<tr><th>NIM</th><th>Nama</th>${act.map((c) => `<th>${esc(c.label)}${c.cpmk ? "<br>" + esc(c.cpmk) : ""}</th>`).join("")}<th>Nilai akhir</th><th>Huruf</th></tr>` +
@@ -239,8 +244,17 @@ export function initSiakad(db, api) {
     $("#skErr").textContent = "";
   };
   $("#skGrid").onchange = async (e) => {
+    const m = e.target.closest(".skmode");
+    if (m) { // ganti dasar nilai untuk semua kuis yang dicentang di kolom ini
+      const upd = {}, v = m.value === "poin" ? "poin" : true;
+      for (const s of api.sessions()) if (s.siakad && s.siakad[m.dataset.k]) upd[`${s.id}/siakad/${m.dataset.k}`] = v;
+      if (Object.keys(upd).length) await db.update("rekap", upd);
+      else $("#skMsg").textContent = "Centang kuis untuk kolom ini dulu, lalu pilih dasar nilainya.";
+      return;
+    }
     const c = e.target.closest(".skmap"); if (!c) return;
-    await db.set(`rekap/${c.dataset.id}/siakad/${c.dataset.k}`, c.checked ? true : null);
+    const mode = colMode(api.sessions(), c.dataset.k);
+    await db.set(`rekap/${c.dataset.id}/siakad/${c.dataset.k}`, c.checked ? (mode === "poin" ? "poin" : true) : null);
   };
   $("#skDownload").onclick = async () => {
     if (!S || !fill || !fill.active.length) return;

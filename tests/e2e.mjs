@@ -280,6 +280,13 @@ console.log("6. Isi file nilai SIAKAD");
     ok(ani[1] === 90 && ani[5] === 70, "Kehadiran dan kolom terkunci tidak berubah");
     // J = (0.5*90 + 0.5*100 + 2*95 + 2*70)/5 = 85 -> A
     ok(ani[6] === 85 && ani[7] === "A" && r.prot === true && String(r.formula).startsWith("=ROUND"), "rumus, nilai akhir, huruf, proteksi utuh", JSON.stringify(r));
+    // dasar nilai "poin": skor 1000 dari 2 soal -> 1000 / 2000 x 100 = 50
+    await h.selectOption('.skmode[data-k="Quiz|CPMK0002"]', "poin"); await h.waitForTimeout(300);
+    const p2 = (await h.locator("#skPreview tr").allInnerTexts())[1];
+    ok(/100\s+90\s+50/.test(p2) && (await h.textContent("#skMsg")).includes("(dari poin)"), "pilihan dasar nilai poin per kolom", p2);
+    await h.locator('.skmap[data-k="Quiz|CPMK0002"]').nth(0).check(); await h.waitForTimeout(300);
+    const p3 = (await h.locator("#skPreview tr").allInnerTexts())[2]; // Budi: K1 skor 1000/2 soal -> 50, K2 tidak ikut -> 0, rata-rata 25 (dasar benar: 5)
+    ok(/50\s+5\s+25/.test(p3), "centang baru mengikuti dasar nilai kolom", p3);
     await ctx.close();
   }
 }
