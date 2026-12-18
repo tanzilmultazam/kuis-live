@@ -36,8 +36,6 @@ games/{pin}/players/{uid}  {name: "Nama / NIM", at, [team]}   ditulis mahasiswa 
 games/{pin}/nims/{nim}     uid pemilik NIM (satu NIM satu perangkat per sesi); hanya pemilik yang bisa menghapus, dosen lewat cascade
 games/{pin}/answers/{qKey}/{uid}  {c, at}                    sekali, hanya saat soal aktif, at = waktu server
 games/{pin}/scores/{uid} {name, score, correct, rank, of, last, [team: {k, score, rank, of, allOk}]}  ditulis dosen
-```
-
 tasks/{tid}/meta         {title, course, mode: latihan|ujian, openAt, deadline, n, total, limit, nim, reveal, toRekap, created, [graded], [rekapId]}  terbaca semua yang login
 tasks/{tid}/qs/{i}       {text, options, tf, lim}   tanpa kunci; terbaca mahasiswa hanya setelah opens/{uid}/{i} ditulis (dan sampai deadline+10 menit, atau setelah deadline bila reveal)
 tasks/{tid}/keys/{i}     {c, expl}                  dosen; Latihan: mahasiswa setelah menjawab soal itu; Ujian+reveal: setelah deadline bila sudah fin
@@ -47,7 +45,6 @@ tasks/{tid}/opens/{uid}/{i} = waktu server (sekali); answers/{uid}/{i} {c, at} s
 tasks/{tid}/results/{uid}, byCode/{code}  {name, nilai, correct, n}   ditulis dosen saat penilaian
 ```
 
-```
 Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal berikutnya) … → `end`.
 
 ### Prinsip yang harus dijaga
