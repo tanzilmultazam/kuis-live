@@ -53,6 +53,9 @@
         <label>Pacuan
           <select id="vehicle"><option value="horse">🏇 Kuda</option><option value="car">🏎️ Mobil balap</option></select>
         </label>
+        <label title="Setelah Mulai kuis, layar kunci jawaban dan pacuan berganti sendiri. Laptop dosen tetap harus terbuka.">Lanjut otomatis
+          <select id="auto"><option value="0">mati (klik manual)</option><option value="5">5 detik per layar</option><option value="8">8 detik per layar</option><option value="12">12 detik per layar</option><option value="20">20 detik per layar</option></select>
+        </label>
         <label class="row" style="gap:8px"><input type="checkbox" id="shuffleQ"> Acak urutan soal</label>
         <label class="row" style="gap:8px"><input type="checkbox" id="shuffleOpt"> Acak urutan opsi (pilihan ganda)</label>
         <label class="row" style="gap:8px"><input type="checkbox" id="requireNim" checked> Wajib isi NIM</label>
@@ -167,14 +170,14 @@
     <div class="opts" id="rOpts"></div>
     <div class="bar" id="rBar"></div>
     <div class="expl" id="rExpl"></div>
-    <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn" id="btnToRace">Lihat pacuan</button></div>
+    <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn ghost autoPause hidden">Jeda otomatis</button><button class="btn" id="btnToRace">Lihat pacuan</button></div>
   </section>
 
   <!-- 5. Pacuan / peringkat sementara -->
   <section id="s-race" data-screen class="hidden">
     <div class="row spread"><h2>Pacuan sementara</h2><div class="muted" id="raceInfo"></div></div>
     <div class="track" id="track"></div>
-    <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn" id="btnNext">Soal berikutnya</button></div>
+    <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn ghost autoPause hidden">Jeda otomatis</button><button class="btn" id="btnNext">Soal berikutnya</button></div>
   </section>
 
   <!-- 6. Akhir -->
@@ -203,6 +206,6 @@
       <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=20"></script>
+<script type="module" src="host.js?v=21"></script>
 </body>
 </html>

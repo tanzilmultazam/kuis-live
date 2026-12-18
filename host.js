@@ -198,7 +198,7 @@ async function startSession(qs, t, course, bankId) {
   pendingUsed = rotate && Q.length < qs.length ? { id: bankId, used: pk.used } : null;
   limitMs = Number($("#limit").value) * 1000; showText = $("#showOnPhone").checked;
   nTeams = Number($("#teams").value); teamScoreMode = $("#teamScore").value; vehicle = $("#vehicle").value;
-  requireNim = $("#requireNim").checked;
+  requireNim = $("#requireNim").checked; autoSec = Number($("#auto").value) || 0; autoPaused = false;
   Q = shuffleQuiz(Q, $("#shuffleQ").checked, $("#shuffleOpt").checked);
   msg("Membuat sesi...");
   try {
@@ -222,6 +222,7 @@ try {
   if (ps.vehicle) $("#vehicle").value = ps.vehicle;
   for (const k of ["shuffleQ", "shuffleOpt", "requireNim", "rotate"]) if (typeof ps[k] === "boolean") $("#" + k).checked = ps[k];
   if (ps.nPick) $("#nPick").value = String(ps.nPick);
+  if (ps.auto != null) $("#auto").value = String(ps.auto);
 } catch {}
 const syncTeamBox = () => $("#teamScoreBox").classList.toggle("hidden", $("#teams").value === "0");
 syncTeamBox();
@@ -230,9 +231,9 @@ const saveSettings = () => {
   localStorage.setItem("kuislive_settings", JSON.stringify({ limit: Number($("#limit").value), show: $("#showOnPhone").checked,
     teams: Number($("#teams").value), teamScore: $("#teamScore").value, vehicle: $("#vehicle").value,
     shuffleQ: $("#shuffleQ").checked, shuffleOpt: $("#shuffleOpt").checked, requireNim: $("#requireNim").checked,
-    nPick: Number($("#nPick").value) || 0, rotate: $("#rotate").checked }));
+    nPick: Number($("#nPick").value) || 0, rotate: $("#rotate").checked, auto: Number($("#auto").value) || 0 }));
 };
-["#limit", "#showOnPhone", "#teams", "#teamScore", "#vehicle", "#shuffleQ", "#shuffleOpt", "#requireNim", "#nPick", "#rotate"].forEach((id) => ($(id).onchange = saveSettings));
+["#limit", "#showOnPhone", "#teams", "#teamScore", "#vehicle", "#shuffleQ", "#shuffleOpt", "#requireNim", "#nPick", "#rotate", "#auto"].forEach((id) => ($(id).onchange = saveSettings));
 
 renderAuth().then(checkResume);
 
@@ -245,7 +246,7 @@ let sessDesc = "";
 function openLobby() {
   if (!sessDesc) sessDesc = `${title} (${pickInfo || Q.length + " soal"}, ${Q.some((q) => q.time) ? `${limitMs / 1000} detik/soal (sebagian soal memakai waktu dari CSV)` : `${limitMs / 1000} detik/soal`}, soal ${showText ? "tampil" : "tidak tampil"} di HP` +
     (nTeams ? `, ${nTeams} kelompok, nilai ${teamScoreMode === "all" ? "hanya bila semua benar" : "rata-rata anggota"}` : ", individu") +
-    ($("#shuffleQ").checked ? ", soal diacak" : "") + ($("#shuffleOpt").checked ? ", opsi diacak" : "") + (requireNim ? "" : ", tanpa NIM") + ")";
+    ($("#shuffleQ").checked ? ", soal diacak" : "") + ($("#shuffleOpt").checked ? ", opsi diacak" : "") + (requireNim ? "" : ", tanpa NIM") + (autoSec ? `, lanjut otomatis ${autoSec} detik` : "") + ")";
   $("#lobbyTitle").textContent = sessDesc;
   $("#pin").textContent = pin;
   const url = joinUrl();
@@ -284,11 +285,38 @@ function subscribePlayers() {
 }
 
 /* ---------- Soal ---------- */
+/* ---------- Lanjut otomatis ----------
+ Bila diaktifkan, layar kunci jawaban dan pacuan berganti sendiri setelah N detik (soal sudah otomatis tertutup
+ saat waktu habis atau semua menjawab). Klik manual tetap bisa kapan saja; tombol Jeda menahan hitung mundur. */
+let autoSec = 0, autoT = null, autoLeft = 0, autoBtn = null, autoLabel = "", autoPaused = false;
+function autoStop() {
+  clearInterval(autoT); autoT = null;
+  if (autoBtn) autoBtn.textContent = autoLabel;
+  autoBtn = null;
+  document.querySelectorAll(".autoPause").forEach((b) => b.classList.add("hidden"));
+}
+function autoSchedule(btn) {
+  autoStop(); if (!autoSec) return;
+  autoBtn = btn; autoLabel = btn.textContent; autoLeft = autoSec;
+  document.querySelectorAll(".autoPause").forEach((b) => { b.classList.remove("hidden"); b.textContent = autoPaused ? "Lanjutkan otomatis" : "Jeda otomatis"; });
+  const paint = () => { btn.textContent = autoPaused ? `${autoLabel} (dijeda)` : `${autoLabel} (${autoLeft})`; };
+  paint();
+  autoT = setInterval(() => {
+    if (autoPaused) return paint();
+    autoLeft--; paint();
+    if (autoLeft <= 0) { const b = btn; autoStop(); b.click(); }
+  }, 1000);
+}
+document.querySelectorAll(".autoPause").forEach((b) => (b.onclick = () => {
+  autoPaused = !autoPaused;
+  document.querySelectorAll(".autoPause").forEach((x) => (x.textContent = autoPaused ? "Lanjutkan otomatis" : "Jeda otomatis"));
+}));
+
 $("#btnStart").onclick = () => {
   if (pendingUsed) { const p = pendingUsed; pendingUsed = null; db.set(`${B()}/${p.id}/used`, p.used).catch(() => {}); }
   nextQuestion();
 };
-$("#btnNext").onclick = () => nextQuestion();
+$("#btnNext").onclick = () => { autoStop(); nextQuestion(); };
 
 function showQuestion() {
   const q = Q[idx];
@@ -376,6 +404,7 @@ async function endQuestion() {
   $("#rBar").innerHTML = dist.map((n, i) => `<div class="c${i}" style="height:${28 + n / mx * 140}px">${n}</div>`).join("");
   $("#rExpl").textContent = q.expl || "";
   show("s-reveal");
+  autoSchedule($("#btnToRace"));
 }
 
 /* ---------- Kelompok ----------
@@ -406,6 +435,7 @@ function ranking() {
 
 /* ---------- Pacuan ---------- */
 $("#btnToRace").onclick = () => {
+  autoStop();
   const maxPossible = Math.max(1, (idx + 1) * 1000);
   const pos = (score) => Math.min(78, 3 + (score / maxPossible) * 75);
   const ic = VEH[vehicle] || VEH.horse, laneCls = vehicle === "car" ? "lane car" : "lane";
@@ -432,10 +462,12 @@ $("#btnToRace").onclick = () => {
   $("#btnNext").textContent = idx + 1 >= Q.length ? "Lihat hasil akhir" : "Soal berikutnya";
   db.update(`${G()}/state`, { phase: "race" });
   show("s-race");
+  autoSchedule($("#btnNext"));
 };
 
 /* ---------- Akhir ---------- */
 async function finish() {
+  autoStop();
   const ranked = ranking();
   await db.set(`${G()}/state`, { phase: "end", total: Q.length });
   idx = Q.length; saveSnap();
@@ -490,7 +522,7 @@ async function goHome(askCsv) {
   if (unsubAns) { unsubAns(); unsubAns = null; }
   if (unsubPlayers) { unsubPlayers(); unsubPlayers = null; }
   if (pin && !closed) { try { await db.set(G(), null); } catch {} } // data sesi online dibersihkan
-  Q = []; pickInfo = ""; pendingUsed = null; idx = -1; pin = ""; players = {}; csvDone = false; closed = false; ending = false; scored = -1; sessDesc = "";
+  autoStop(); Q = []; pickInfo = ""; pendingUsed = null; idx = -1; pin = ""; players = {}; csvDone = false; closed = false; ending = false; scored = -1; sessDesc = "";
   clearSnap(); $("#analysis").classList.add("hidden");
   for (const k of Object.keys(res)) delete res[k];
   for (const k of Object.keys(T)) delete T[k];
@@ -511,7 +543,7 @@ function saveSnap() {
   if (!pin) return;
   try {
     localStorage.setItem(SNAP, JSON.stringify({ pin, title, Q, idx, scored, res, T, limitMs, showText, nTeams, teamScoreMode, vehicle,
-      requireNim, curCourse, sessDesc, csvDone, savedAt: Date.now() }));
+      requireNim, curCourse, sessDesc, csvDone, autoSec, savedAt: Date.now() }));
   } catch {}
 }
 function clearSnap() { localStorage.removeItem(SNAP); }
@@ -534,6 +566,7 @@ async function checkResume() {
 
 async function resume(s, st) {
   ({ pin, title, Q, idx, scored, limitMs, showText, nTeams, teamScoreMode, vehicle, requireNim, curCourse, sessDesc, csvDone } = s);
+  autoSec = s.autoSec || 0; autoPaused = false;
   for (const k of Object.keys(res)) delete res[k];
   for (const k of Object.keys(T)) delete T[k];
   Object.assign(res, s.res || {}); Object.assign(T, s.T || {});

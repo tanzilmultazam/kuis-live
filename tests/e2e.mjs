@@ -336,6 +336,30 @@ console.log("7. Jumlah soal tampil dan rotasi");
   await ctx.close();
 }
 
+/* ---------- 8. Lanjut otomatis ---------- */
+console.log("8. Lanjut otomatis (kuis live)");
+{
+  const ctx = await browser.newContext(); const h = await hostPage(ctx);
+  await h.click("#btnNew"); await h.fill("#title", "Otomatis"); await h.fill("#paste", "Pernyataan satu.;B\nPernyataan dua.;S"); await h.click("#btnSave"); await h.waitForTimeout(200); await h.click("#btnCancel");
+  await h.selectOption("#auto", "5");
+  const pin = await play(h, "Otomatis", { limit: 5 });
+  ok((await h.textContent("#lobbyTitle")).includes("lanjut otomatis 5 detik"), "lobi menyebut lanjut otomatis");
+  const P = await join(ctx, pin, "Peserta Otomatis", "242040100060"); await h.waitForTimeout(300);
+  await h.click("#btnStart"); await P.waitForSelector("#p-q:not(.hidden)");
+  await P.click('.pbtn[data-i="0"]'); await h.waitForSelector("#s-reveal:not(.hidden)", { timeout: 10000 });
+  ok(/\(\d\)/.test(await h.textContent("#btnToRace")), "hitung mundur tampil di tombol", await h.textContent("#btnToRace"));
+  await h.locator("#s-reveal .autoPause").click(); await h.waitForTimeout(6500);
+  ok(await h.isVisible("#s-reveal"), "jeda menahan layar kunci");
+  await h.locator("#s-reveal .autoPause").click();
+  await h.waitForSelector("#s-race:not(.hidden)", { timeout: 8000 });
+  await P.waitForSelector("#p-q:not(.hidden)", { timeout: 9000 });
+  ok(await h.isVisible("#s-question"), "soal berikutnya muncul tanpa klik");
+  await P.click('.pbtn[data-i="1"]');
+  await h.waitForSelector("#s-end:not(.hidden)", { timeout: 20000 });
+  ok((await h.locator("#final").innerText()).includes("Peserta Otomatis"), "sampai hasil akhir tanpa klik");
+  await ctx.close();
+}
+
 await browser.close(); server.close();
 if (errors.length) { fail += errors.length; console.log("Galat JavaScript di halaman:\n  " + errors.join("\n  ")); }
 console.log(`\n${pass} lulus, ${fail} gagal`);
