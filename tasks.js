@@ -4,7 +4,7 @@
 //       tasks/{tid}/keys/{i} {c, expl}                  (Latihan: terbaca setelah menjawab; Ujian: hanya dosen, atau setelah deadline bila reveal)
 //       subs/{uid} {name, nim, pick: {i: posisi}, code, start}, opens/{uid}/{i} = waktu server, answers/{uid}/{i} {c, at}, fin/{uid}
 //       results/{uid} dan byCode/{code} = {name, nilai, correct, n} ditulis dosen saat penilaian (otomatis setelah deadline).
-import { $, esc, parseQuestions } from "./common.js?v=11";
+import { $, esc, parseQuestions } from "./common.js?v=12";
 
 const pad = (n) => String(n).padStart(2, "0");
 const toLocal = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };

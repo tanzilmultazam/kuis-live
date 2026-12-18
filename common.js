@@ -136,6 +136,10 @@ export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
 #   4. Hindari kata mutlak (selalu, tidak pernah, mustahil) hanya pada pengecoh.
 #   5. Benar/Salah: jumlah B dan S seimbang; hindari kata mutlak sebagai petunjuk jawaban S.
 #   6. Penjelasan singkat menyebut dasar (bab/subbab/pasal), tampil setelah soal ditutup.
+#   7. Setiap soal berdiri sendiri: jangan merujuk "soal sebelumnya" atau "kasus di atas",
+#      karena soal bisa diambil acak (Jumlah soal, rotasi, tugas mandiri) dan urutannya diacak.
+#   8. Untuk rotasi atau tugas mandiri, siapkan bank 3-4 kali jumlah soal per sesi
+#      (mis. 40 soal untuk 10 soal per sesi) dengan tingkat kesulitan merata.
 #
 # CONTOH (hapus tanda # di depan untuk memakainya):
 # Fungsi hash mengenkripsi isi transaksi.;S;Salah. Hash menjaga integritas, bukan kerahasiaan.;10
@@ -166,6 +170,8 @@ Kaidah mutu (wajib, periksa ulang sebelum menjawab):
 5. Benar/Salah: jumlah B dan S seimbang.
 6. Penjelasan 1–2 kalimat, menyebut bab/subbab/pasal sumber. Jangan mengarang nomor pasal; tulis "perlu verifikasi" bila ragu.
 7. Soal kasus diawali skenario singkat (maksimal 2 kalimat) agar terbaca dalam 15–20 detik.
+8. Setiap soal berdiri sendiri: tidak merujuk soal lain ("soal sebelumnya", "kasus di atas"), karena aplikasi dapat mengambil soal secara acak dan mengacak urutannya.
+9. Bila jumlah soal besar (bank untuk rotasi atau tugas mandiri), sebar tingkat kesulitan merata dan hindari dua soal yang menguji fakta yang sama persis.
 
 Setelah blok CSV, tampilkan tabel ringkas: nomor soal, kunci, panjang karakter opsi A/B/C/D.
 

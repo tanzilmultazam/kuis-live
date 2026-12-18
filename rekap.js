@@ -1,8 +1,8 @@
 // Rekap nilai lintas kuis per mata kuliah.
 // Data: rekap/{id} = {course, title, date: "YYYY-MM-DD", nQ, saved, rows: [{name, nim, score, correct, nilai, team}]}
 // Hanya akun dosen yang diizinkan (lihat database.rules.json). Nama disimpan persis seperti yang ditulis mahasiswa saat kuis.
-import { $, esc } from "./common.js?v=11";
-import { initSiakad } from "./siakad.js?v=4";
+import { $, esc } from "./common.js?v=12";
+import { initSiakad } from "./siakad.js?v=5";
 
 /* ---------- Pencocokan mahasiswa ---------- */
 export function nimOf(name) {

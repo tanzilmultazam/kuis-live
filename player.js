@@ -1,5 +1,5 @@
 import { connect, mode, TS } from "./db.js?v=7";
-import { $, esc, show, SHAPES } from "./common.js?v=11";
+import { $, esc, show, SHAPES } from "./common.js?v=12";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
