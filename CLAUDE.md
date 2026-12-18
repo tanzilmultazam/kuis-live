@@ -31,13 +31,13 @@ Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
 bank/{quizId}            {title, limit, csv, n, updated, [course], [used]}   hanya akun dosen yang diizinkan; course = mata kuliah (tab kategori di bank soal)
 rekap/{id}               {course, title, date, nQ, saved, rows: [{name, nim, score, correct, nilai, [team], [key]}], [siakad: {"Quiz|CPMK0146": true, ...}]}  hanya akun dosen
 games/{pin}/host         uid dosen pembuat sesi             hanya email dosen yang diizinkan
-games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [multi], [text, options], [correct], [teams, kinds] (lobi)}
+games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [multi], [tfr], [text, options], [correct], [teams, kinds] (lobi)}
 games/{pin}/players/{uid}  {name: "Nama / NIM", at, [team]}   ditulis mahasiswa sendiri; ubah/hapus (keluar) hanya saat fase lobby
 games/{pin}/nims/{nim}     uid pemilik NIM (satu NIM satu perangkat per sesi); hanya pemilik yang bisa menghapus, dosen lewat cascade
-games/{pin}/answers/{qKey}/{uid}  {c, at}                    sekali, hanya saat soal aktif, at = waktu server; c = indeks, atau bitmask 1-15 bila state.multi
+games/{pin}/answers/{qKey}/{uid}  {c, at}                    sekali, hanya saat soal aktif, at = waktu server; c = indeks, bitmask 1-15 bila state.multi, atau kode 0-7 bila state.tfr
 games/{pin}/scores/{uid} {name, score, correct, rank, of, last, [team: {k, score, rank, of, allOk}]}  ditulis dosen
 tasks/{tid}/meta         {title, course, mode: latihan|ujian, openAt, deadline, n, total, limit, nim, reveal, toRekap, created, [kinds], [graded], [rekapId]}  terbaca semua yang login
-tasks/{tid}/qs/{i}       {text, options, tf, lim, [multi]}   tanpa kunci; terbaca mahasiswa hanya setelah opens/{uid}/{i} ditulis (dan sampai deadline+10 menit, atau setelah deadline bila reveal)
+tasks/{tid}/qs/{i}       {text, options, tf, lim, [multi], [tfr]}   tanpa kunci; terbaca mahasiswa hanya setelah opens/{uid}/{i} ditulis (dan sampai deadline+10 menit, atau setelah deadline bila reveal)
 tasks/{tid}/keys/{i}     {c, expl}                  dosen; Latihan: mahasiswa setelah menjawab soal itu; Ujian+reveal: setelah deadline bila sudah fin
 tasks/{tid}/nims/{nim}   uid (sekali, satu NIM satu pengerjaan)
 tasks/{tid}/subs/{uid}   {name, nim, pick: {i: posisi}, code, start}   sekali, hanya dalam jendela openAt..deadline
@@ -69,6 +69,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - Benar/Salah: `pernyataan ; B/S ; penjelasan`
 - Pilihan ganda (2–4 opsi): `soal ; A ; B ; C ; D ; kunci A-D ; penjelasan`
 - Pilihan ganda lebih dari satu jawaban: kolom kunci berisi beberapa huruf (`AC`, `A,C`, `A dan C`). Minimal 3 opsi dan minimal satu pengecoh. Di memori `q.correct` berupa larik (`[0,2]`), lihat `isMulti/keysOf/answerFrac/keyFrac` di `common.js`. Jawaban dikirim sebagai bitmask (A=1, B=2, C=4, D=8) lewat tombol *Kirim*; `state.multi = true` (live) atau `qs/{i}/multi` + `keys/{i} = {c: bitmask, multi: true}` (tugas). Nilai soal = max(0, kunci terpilih − pengecoh terpilih) / jumlah kunci; poin live = poin kecepatan × nilai itu; `correct` dan `perQ` bisa pecahan (CSV memakai koma desimal). Jumlah kunci tidak diberitahukan ke mahasiswa.
+- Benar/Salah + alasan: `pernyataan ; B/S ; alasan A ; alasan B ; alasan C ; alasan D ; kunci alasan A-D ; penjelasan ; waktu` (dikenali bila kolom 2 = B/S dan kolom 7 = satu huruf A-D). Di memori `{tfr: true, tfKey: 0|1, options: alasan, correct: indeks alasan}`. HP memilih BENAR/SALAH lalu alasan, lalu *Kirim*; kode jawaban = B/S × 4 + alasan (0-7), `state.tfr` / `qs/{i}/tfr`, kunci tugas `keys/{i} = {c: kode, tfr: true}`. Nilai 1 hanya bila keduanya tepat; alasan salah menggugurkan B/S (0). `lengthBias` (alasan) dan `tfCue` (pernyataan) ikut memeriksa. Analisis butir menghitung "tepat B/S tetapi alasan salah"; CSV hasil menulis jawaban sebagai `S-C`.
 - Kolom terakhir opsional `waktu` (detik, 5-300) untuk waktu per soal: B/S kolom ke-4, PG kolom ke-8. Kosong = waktu sesi. `qLimit(q)` di `host.js` memakai nilai ini untuk hitung mundur, `state.limitMs`, batas terlambat, dan poin.
 - Teks yang mengandung `;` diapit tanda kutip ganda. Baris diawali `#` diabaikan. Baris judul `soal;...` dilewati.
 - Template (format + kaidah mutu soal) dan prompt AI pembuat soal dibuat di browser dari `TEMPLATE` dan `PROMPT` di `common.js`, tombol *Unduh template soal* dan *Unduh prompt AI*.

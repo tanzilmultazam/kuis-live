@@ -1,5 +1,5 @@
 import { connect, mode, TS } from "./db.js?v=7";
-import { $, esc, show, SHAPES, rulesHtml } from "./common.js?v=13";
+import { $, esc, show, SHAPES, rulesHtml } from "./common.js?v=14";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -135,14 +135,23 @@ function render() {
       $("#pText").textContent = s.text || "";
       $("#pText").classList.toggle("hidden", !s.text);
       box.className = "pbtns n" + s.nOpt + (opts ? " withtext" : "");
-      box.innerHTML = Object.values(s.labels || {}).map((l, i) => `<button class="pbtn c${i}" data-i="${i}"><span>${SHAPES[i]} ${esc(l)}</span>${opts ? `<span class="otext">${esc(opts[i])}</span>` : ""}</button>`).join("");
+      box.innerHTML = (s.tfr ? `<button class="pbtn tfb tb0" data-t="0"><span>BENAR</span></button><button class="pbtn tfb tb1" data-t="1"><span>SALAH</span></button><div class="tfrlab">Alasan:</div>` : "") +
+        Object.values(s.labels || {}).map((l, i) => `<button class="pbtn c${i}" data-i="${i}"><span>${SHAPES[i]} ${esc(l)}</span>${opts ? `<span class="otext">${esc(opts[i])}</span>` : ""}</button>`).join("");
+      if (s.tfr) box.classList.add("tfr");
       // lebih dari satu jawaban: tombol menjadi pilihan (toggle), dikirim sebagai bitmask lewat tombol Kirim
-      $("#pMulti").classList.toggle("hidden", !s.multi);
-      $("#pSend").classList.toggle("hidden", !s.multi); $("#pSend").disabled = true;
-      box.querySelectorAll("button").forEach((b) => (b.onclick = s.multi
+      $("#pMulti").classList.toggle("hidden", !s.multi && !s.tfr);
+      $("#pMulti").textContent = s.tfr ? "Pilih BENAR atau SALAH, lalu pilih alasannya, kemudian tekan Kirim. Bila alasan salah, jawaban gugur."
+        : "Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.";
+      $("#pSend").classList.toggle("hidden", !s.multi && !s.tfr); $("#pSend").disabled = true;
+      // B/S + alasan: satu pilihan di tiap kelompok (B/S, alasan); kode = B/S × 4 + alasan
+      const pickOne = (b, sel) => { box.querySelectorAll(sel).forEach((x) => x.classList.toggle("picked", x === b)); };
+      const tfrCode = () => { const t = box.querySelector(".tfb.picked"), r = box.querySelector("[data-i].picked"); return t && r ? Number(t.dataset.t) * 4 + Number(r.dataset.i) : -1; };
+      box.querySelectorAll("button").forEach((b) => (b.onclick = s.tfr
+        ? () => { pickOne(b, b.dataset.t != null ? ".tfb" : "[data-i]"); $("#pSend").disabled = tfrCode() < 0; }
+        : s.multi
         ? () => { b.classList.toggle("picked"); const m = pickedMask(); $("#pSend").disabled = !m; }
         : () => answer(s.qKey, Number(b.dataset.i))));
-      $("#pSend").onclick = () => { const m = pickedMask(); if (m) answer(s.qKey, m); };
+      $("#pSend").onclick = () => { if (s.tfr) { const c = tfrCode(); if (c >= 0) answer(s.qKey, c); } else { const m = pickedMask(); if (m) answer(s.qKey, m); } };
     }
     const upd = () => {
       const left = Math.max(0, s.startAt + s.limitMs - (Date.now() + db.serverOffset()));
@@ -159,7 +168,7 @@ function render() {
     if (!l || !l.answered) { $("#resHead").innerHTML = `<span class="badc">Tidak menjawab</span>`; $("#resPts").textContent = "+0"; }
     else if (l.ok) { $("#resHead").innerHTML = `<span class="okc">Benar!</span>`; $("#resPts").textContent = `+${l.pts}`; }
     else if (l.part) { $("#resHead").innerHTML = `<span class="okc">Sebagian benar</span>`; $("#resPts").textContent = `+${l.pts}`; }
-    else { $("#resHead").innerHTML = `<span class="badc">Salah</span>`; $("#resPts").textContent = "+0"; }
+    else { $("#resHead").innerHTML = `<span class="badc">${l.why === "alasan" ? "B/S tepat, alasan salah: gugur" : "Salah"}</span>`; $("#resPts").textContent = "+0"; }
     $("#resRank").textContent = myScore ? `Skor ${myScore.score} · peringkat ${myScore.rank} dari ${myScore.of}` : "";
     $("#resTeam").textContent = t ? `${teamLine}${t.allOk === false ? " · ada anggota yang salah" : ""}` : "";
     return show("p-res");
@@ -172,7 +181,7 @@ function render() {
   }
 }
 
-const pickedMask = () => [...document.querySelectorAll("#pBtns .picked")].reduce((m, b) => m | (1 << Number(b.dataset.i)), 0);
+const pickedMask = () => [...document.querySelectorAll("#pBtns .picked[data-i]")].reduce((m, b) => m | (1 << Number(b.dataset.i)), 0);
 async function answer(qKey, i) {
   if (answeredKey === qKey) return;
   answeredKey = qKey; show("p-sent");

@@ -1,6 +1,6 @@
 // Layar mahasiswa untuk tugas mandiri (tugas.html?t={tid}). Lihat tasks.js untuk model data dan database.rules.json untuk penjaga.
 import { connect, mode, TS } from "./db.js?v=7";
-import { $, esc, show, SHAPES, keyFrac, fmtNum, rulesHtml } from "./common.js?v=13";
+import { $, esc, show, SHAPES, keyFrac, fmtNum, rulesHtml } from "./common.js?v=14";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -100,9 +100,12 @@ function openQuestion(k, i, q, at) {
   const perm = q.tf ? [0, 1] : permOf(opts.length, (sub.code || uid) + ":" + i);
   const box = $("#qBtns");
   box.className = "pbtns n" + opts.length + (q.tf ? "" : " withtext");
-  $("#qMulti").classList.toggle("hidden", !q.multi);
-  $("#qSend").classList.toggle("hidden", !q.multi); $("#qSend").disabled = true;
-  box.innerHTML = perm.map((orig, pos) => `<button class="pbtn c${pos}" data-c="${orig}"><span>${SHAPES[pos]} ${q.tf ? opts[orig] : LET[pos]}</span>${q.tf ? "" : `<span class="otext">${esc(opts[orig])}</span>`}</button>`).join("");
+  $("#qMulti").classList.toggle("hidden", !q.multi && !q.tfr);
+  $("#qMulti").textContent = q.tfr ? "Pilih BENAR atau SALAH, lalu pilih alasannya, kemudian tekan Kirim. Bila alasan salah, jawaban gugur."
+    : "Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.";
+  $("#qSend").classList.toggle("hidden", !q.multi && !q.tfr); $("#qSend").disabled = true;
+  if (q.tfr) box.classList.add("tfr");
+  box.innerHTML = (q.tfr ? `<button class="pbtn tfb tb0" data-t="0"><span>BENAR</span></button><button class="pbtn tfb tb1" data-t="1"><span>SALAH</span></button><div class="tfrlab">Alasan:</div>` : "") + perm.map((orig, pos) => `<button class="pbtn c${pos}" data-c="${orig}"><span>${SHAPES[pos]} ${q.tf ? opts[orig] : LET[pos]}</span>${q.tf ? "" : `<span class="otext">${esc(opts[orig])}</span>`}</button>`).join("");
   show("t-q");
   const end = at + q.lim * 1000;
   const paint = () => {
@@ -114,10 +117,13 @@ function openQuestion(k, i, q, at) {
 }
 
 // lebih dari satu jawaban: tombol menjadi pilihan; dikirim sebagai bitmask indeks asli opsi
-const pickedMask = () => [...document.querySelectorAll("#qBtns .picked")].reduce((m, b) => m | (1 << Number(b.dataset.c)), 0);
-$("#qSend").onclick = () => { const m = pickedMask(); if (m && cur && !cur.done) submit(m); };
+const pickedMask = () => [...document.querySelectorAll("#qBtns .picked[data-c]")].reduce((m, b) => m | (1 << Number(b.dataset.c)), 0);
+// B/S + alasan: satu pilihan per kelompok; kode = B/S × 4 + indeks asli alasan
+const tfrCode = () => { const t = document.querySelector("#qBtns .tfb.picked"), r = document.querySelector("#qBtns [data-c].picked"); return t && r ? Number(t.dataset.t) * 4 + Number(r.dataset.c) : -1; };
+$("#qSend").onclick = () => { if (!cur || cur.done) return; if (cur.q.tfr) { const c = tfrCode(); if (c >= 0) submit(c); } else { const m = pickedMask(); if (m) submit(m); } };
 $("#qBtns").onclick = async (e) => {
-  const b = e.target.closest("[data-c]"); if (!b || !cur || cur.done) return;
+  const b = e.target.closest("[data-c],[data-t]"); if (!b || !cur || cur.done) return;
+  if (cur.q.tfr) { document.querySelectorAll(b.dataset.t != null ? "#qBtns .tfb" : "#qBtns [data-c]").forEach((x) => x.classList.toggle("picked", x === b)); $("#qSend").disabled = tfrCode() < 0; return; }
   if (cur.q.multi) { b.classList.toggle("picked"); $("#qSend").disabled = !pickedMask(); return; }
   submit(Number(b.dataset.c));
 };
@@ -131,10 +137,11 @@ async function submit(c) {
   const key = await safeGet(P(`keys/${i}`));
   if (!key) return resume();
   const f = keyFrac(c, key, q.tf ? 2 : Object.keys(q.options || {}).length);
-  feedback(f === 1 ? "✔" : f > 0 ? "½" : "✖", f === 1 ? "Benar." : `${f > 0 ? `Sebagian benar (nilai ${fmtNum(f)}).` : "Kurang tepat."} Jawaban yang benar: <b>${esc(labelOf(q, key))}</b>`, key.expl || "");
+  const gugur = q.tfr && f < 1 && (c >> 2) === (key.c >> 2);
+  feedback(f === 1 ? "✔" : f > 0 ? "½" : "✖", f === 1 ? "Benar." : `${f > 0 ? `Sebagian benar (nilai ${fmtNum(f)}).` : gugur ? "BENAR/SALAH sudah tepat, tetapi alasannya salah, sehingga jawaban gugur." : "Kurang tepat."} Jawaban yang benar: <b>${esc(labelOf(q, key))}</b>`, key.expl || "");
 }
 const optText = (q, x) => (q.tf ? ["BENAR", "SALAH"][x] : Object.values(q.options || {})[x]);
-const labelOf = (q, k) => k == null ? "-" : k.multi ? Object.values(q.options || {}).filter((_, j) => k.c & (1 << j)).join(" + ") : optText(q, k.c);
+const labelOf = (q, k) => k == null ? "-" : q.tfr ? `${["BENAR", "SALAH"][k.c >> 2]}, alasan: ${Object.values(q.options || {})[k.c & 3]}` : k.multi ? Object.values(q.options || {}).filter((_, j) => k.c & (1 << j)).join(" + ") : optText(q, k.c);
 const box = (on) => { document.querySelectorAll("#qBtns button").forEach((x) => (x.disabled = !on)); $("#qSend").disabled = true; };
 function timeUp() { box(false); feedback("⌛", "Waktu habis untuk soal ini.", ""); }
 function feedback(head, text, expl) {

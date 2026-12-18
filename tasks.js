@@ -4,7 +4,7 @@
 //       tasks/{tid}/keys/{i} {c, expl}                  (Latihan: terbaca setelah menjawab; Ujian: hanya dosen, atau setelah deadline bila reveal)
 //       subs/{uid} {name, nim, pick: {i: posisi}, code, start}, opens/{uid}/{i} = waktu server, answers/{uid}/{i} {c, at}, fin/{uid}
 //       results/{uid} dan byCode/{code} = {name, nilai, correct, n} ditulis dosen saat penilaian (otomatis setelah deadline).
-import { $, esc, parseQuestions, kindsOf, isMulti, keyMask, keyFrac, fmtNum } from "./common.js?v=13";
+import { $, esc, parseQuestions, kindsOf, isMulti, keyMask, tfrCode, keyFrac, fmtNum } from "./common.js?v=14";
 
 const pad = (n) => String(n).padStart(2, "0");
 const toLocal = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -127,7 +127,8 @@ export function initTasks(db, TS, api) {
     qs.forEach((x, i) => {
       const m = isMulti(x);
       QS[i] = { text: x.text, options: x.options, tf: !!x.tf, lim: x.time || limit, ...(m ? { multi: true } : {}) };
-      KEYS[i] = { c: m ? keyMask(x) : x.correct, expl: x.expl || "", ...(m ? { multi: true } : {}) };
+      if (x.tfr) QS[i].tfr = true;
+      KEYS[i] = { c: m ? keyMask(x) : x.tfr ? tfrCode(x) : x.correct, expl: x.expl || "", ...(m ? { multi: true } : {}), ...(x.tfr ? { tfr: true } : {}) };
     });
     try {
       await db.set(`tasks/${tid}`, { meta, qs: QS, keys: KEYS });

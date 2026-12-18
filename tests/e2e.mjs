@@ -503,6 +503,80 @@ console.log("10. PG lebih dari satu jawaban");
   await ctx.close();
 }
 
+/* ---------- 11. Benar/Salah + alasan ---------- */
+console.log("11. B/S + alasan");
+{
+  const p0 = await browser.newPage(); await p0.goto(B + "index.html?demo=1");
+  const u = await p0.evaluate(async () => {
+    const c = await import("./common.js?test");
+    const qs = c.parseQuestions("P1.;S;alasan satu;alasan dua;alasan tiga;alasan empat;C;x;20\nQ;Benar;Salah;c;d;A;y\nR.;B;ra;rb;;;B;z");
+    let bad = ""; try { c.parseQuestions("P.;S;ra;rb;;;D;x"); } catch (e) { bad = e.message; }
+    const q = qs[0];
+    return { kinds: qs.map((x) => (x.tfr ? "tfr" : x.tf ? "tf" : "mc")), key: c.keyLabel(q), time: q.time,
+      f: [6, 2, 5, 0].map((m) => c.answerFrac(q, m)), lab: c.answerLabel(q, 2), bad,
+      rules: c.rulesHtml(c.kindsOf(qs), { live: true }) };
+  });
+  ok(u.kinds.join() === "tfr,mc,tfr" && u.time === 20, "format B/S + alasan dikenali (PG berisi opsi 'Benar' tetap PG)", JSON.stringify(u.kinds));
+  ok(u.key === "S-C" && JSON.stringify(u.f) === "[1,0,0,0]" && u.lab === "B-C", "nilai penuh hanya bila B/S dan alasan tepat", JSON.stringify(u));
+  ok(/kunci alasan/.test(u.bad), "kunci alasan tanpa teks alasan ditolak", u.bad);
+  ok(/Benar\/Salah \+ alasan<\/b> \(2 soal\)/.test(u.rules) && /gugur/.test(u.rules), "panel aturan menjelaskan B/S + alasan");
+  await p0.close();
+
+  const ctx = await browser.newContext({ acceptDownloads: true }); const h = await hostPage(ctx);
+  await h.click("#btnNew"); await h.fill("#title", "Alasan Uji"); await h.fill("#qCourse", "Uji Alasan");
+  await h.fill("#paste", "Kontrak pintar dapat diubah kapan saja.;S;Kode immutable;Admin pegang kunci;Validator menolak;Disimpan di server;A;x");
+  await h.click("#btnSave"); await h.waitForTimeout(200); await h.click("#btnCancel");
+  const pin = await play(h, "Alasan Uji");
+  const A = await join(ctx, pin, "Ani Alasan", "242040100091"), Bq = await join(ctx, pin, "Budi Alasan", "242040100092"), C = await join(ctx, pin, "Cici Alasan", "242040100093");
+  await h.click("#btnStart"); await h.waitForSelector("#s-question:not(.hidden)");
+  ok(/alasan/.test(await h.textContent("#qMulti")) && await h.isVisible("#qMulti"), "proyektor: petunjuk B/S + alasan");
+  const ans = async (p, t, i) => { await p.waitForSelector("#p-q:not(.hidden)"); await p.click(`.tfb[data-t="${t}"]`);
+    if (i != null) await p.click(`.pbtn[data-i="${i}"]`); };
+  await ans(A, 1, 0);
+  ok(!(await A.isDisabled("#pSend")), "Kirim aktif setelah B/S dan alasan dipilih");
+  await A.click("#pSend");
+  await ans(Bq, 1, null);
+  ok(await Bq.isDisabled("#pSend"), "Kirim nonaktif bila alasan belum dipilih");
+  await Bq.click('.pbtn[data-i="2"]'); await Bq.click('.pbtn[data-i="1"]'); await Bq.click("#pSend"); // ganti pilihan: alasan B
+  await ans(C, 0, 0); await C.click("#pSend");
+  await h.waitForSelector("#s-reveal:not(.hidden)", { timeout: 15000 });
+  ok(/SALAH, alasan/.test(await h.textContent("#rText")) && await h.locator("#rOpts .opt:not(.dim)").count() === 1, "layar kunci: SALAH + alasan A");
+  await A.waitForSelector("#p-res:not(.hidden)"); await Bq.waitForSelector("#p-res:not(.hidden)");
+  ok((await A.textContent("#resHead")).includes("Benar"), "HP: B/S dan alasan tepat = benar");
+  ok((await Bq.textContent("#resHead")).includes("alasan salah") && (await Bq.textContent("#resPts")).trim() === "+0", "HP: B/S tepat tetapi alasan salah = gugur", await Bq.textContent("#resHead"));
+  await next(h); await h.waitForSelector("#s-end:not(.hidden)");
+  const [dl] = await Promise.all([h.waitForEvent("download"), h.click("#btnCsv")]);
+  const csv = await readDl(dl);
+  ok(/"Budi Alasan[^\n]*"S-B"/.test(csv) && /"KUNCI".*"S-A"/.test(csv), "CSV: jawaban S-B dan kunci S-A");
+  await h.click("#btnAnalysis");
+  const an = await h.locator("#anTable tr").nth(1).innerText();
+  ok(/1 peserta tepat B\/S tetapi alasan salah/.test(an) && /Salah:2/.test(an) && /Benar:1/.test(an), "analisis: hitung B/S tepat tetapi alasan salah", an);
+
+  // tugas mandiri (Latihan)
+  await h.goto(B + "host.html?demo=1"); await h.waitForTimeout(400);
+  if (await h.isVisible("#btnDiscard")) await h.click("#btnDiscard");
+  if (await h.isVisible("#btnLogin")) { await h.click("#btnLogin"); await h.waitForTimeout(300); }
+  await h.locator("#bankBody tr", { hasText: "Alasan Uji" }).locator("[data-act=task]").click();
+  await h.selectOption("#tkMode", "latihan"); await h.fill("#tkN", "1");
+  await h.click("#tkCreate"); await h.waitForTimeout(300);
+  const url = ((await h.textContent("#tkMsg")).match(/https?:\S+/) || [""])[0];
+  const p = await ctx.newPage(); p.on("pageerror", (e) => errors.push("tugas alasan: " + e.message));
+  await p.goto(url); await p.waitForTimeout(400);
+  ok(/Benar\/Salah \+ alasan/.test(await p.locator("#t-join details.rules").textContent()), "tugas: panel aturan menyebut B/S + alasan");
+  await p.fill("#nameIn", "Dina Alasan"); await p.fill("#nimIn", "242040100094"); await p.click("#btnJoin");
+  await p.waitForSelector("#t-ready:not(.hidden)"); await p.click("#btnOpen"); await p.waitForSelector("#t-q:not(.hidden)");
+  ok(await p.isVisible("#qSend") && await p.locator("#qBtns .tfb").count() === 2, "tugas: tombol BENAR/SALAH + alasan + Kirim");
+  await p.click('#qBtns .tfb[data-t="1"]');
+  const wrong = await p.locator("#qBtns [data-c]").evaluateAll((bs) => bs.find((b) => !b.textContent.includes("immutable")).dataset.c);
+  await p.click(`#qBtns [data-c="${wrong}"]`); await p.click("#qSend");
+  await p.waitForSelector("#t-fb:not(.hidden)");
+  const fb = await p.textContent("#fbText");
+  ok(/alasannya salah/.test(fb) && /SALAH, alasan: Kode immutable/.test(fb), "tugas: umpan balik gugur + kunci", fb);
+  await p.click("#btnNextQ"); await p.waitForSelector("#t-done:not(.hidden)");
+  ok((await p.textContent("#doneHead")).trim() === "0", "tugas: nilai 0 bila alasan salah");
+  await ctx.close();
+}
+
 await browser.close(); server.close();
 if (errors.length) { fail += errors.length; console.log("Galat JavaScript di halaman:\n  " + errors.join("\n  ")); }
 console.log(`\n${pass} lulus, ${fail} gagal`);

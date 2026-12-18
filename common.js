@@ -36,6 +36,7 @@ const bits = (m) => { let n = 0; for (; m; m &= m - 1) n++; return n; };
 export const maskLetters = (m, n = 4) => LETTERS.slice(0, n).filter((_, i) => m & (1 << i)).join("");
 export function answerFrac(q, c) {
   if (!Number.isInteger(c)) return 0;
+  if (q.tfr) return c === tfrCode(q) ? 1 : 0;
   if (!isMulti(q)) return c === q.correct ? 1 : 0;
   const all = (1 << q.options.length) - 1, k = keyMask(q);
   if (c <= 0 || c > all) return 0;
@@ -49,17 +50,22 @@ export function keyFrac(c, key, n = 4) {
   if (c <= 0 || c > all) return 0;
   return Math.max(0, bits(c & key.c) - bits(c & ~key.c & all)) / bits(key.c);
 }
-export const answerLabel = (q, c) => q.tf ? ["B", "S"][c] ?? "-" : isMulti(q) ? maskLetters(c, q.options.length) || "-" : LETTERS[c] ?? "-";
-export const keyLabel = (q) => q.tf ? ["B", "S"][q.correct] : keysOf(q).map((i) => LETTERS[i]).join("");
+/* B/S + alasan (q.tfr): jawaban = pilihan B/S × 4 + indeks alasan (0-7); kunci = tfKey × 4 + correct.
+ Nilai penuh hanya bila B/S dan alasan sama-sama benar; alasan salah menggugurkan jawaban B/S. */
+export const tfrCode = (q) => q.tfKey * 4 + q.correct;
+export const tfrLabel = (c) => (Number.isInteger(c) && c >= 0 && c < 8 ? `${["B", "S"][c >> 2]}-${LETTERS[c & 3]}` : "-");
+export const answerLabel = (q, c) => q.tfr ? tfrLabel(c) : q.tf ? ["B", "S"][c] ?? "-" : isMulti(q) ? maskLetters(c, q.options.length) || "-" : LETTERS[c] ?? "-";
+export const keyLabel = (q) => q.tfr ? tfrLabel(tfrCode(q)) : q.tf ? ["B", "S"][q.correct] : keysOf(q).map((i) => LETTERS[i]).join("");
 export const fmtNum = (x) => String(Math.round(x * 100) / 100).replace(".", ",");
 
 /* ---------- Keterangan jenis soal + cara penilaian untuk mahasiswa ----------
  kinds = {tf, mc, multi}: jumlah soal per jenis (kuis live) atau true (tugas: jenis yang mungkin muncul). */
-export const kindsOf = (qs) => qs.reduce((k, q) => { const t = q.tf ? "tf" : isMulti(q) ? "multi" : "mc"; k[t] = (k[t] || 0) + 1; return k; }, {});
+export const kindsOf = (qs) => qs.reduce((k, q) => { const t = q.tfr ? "tfr" : q.tf ? "tf" : isMulti(q) ? "multi" : "mc"; k[t] = (k[t] || 0) + 1; return k; }, {});
 export function rulesHtml(kinds = {}, opt = {}) {
   const n = (x) => (typeof x === "number" ? ` (${x} soal)` : "");
   const types = [
     kinds.tf && `<li><b>Benar/Salah</b>${n(kinds.tf)}: pilih BENAR atau SALAH.</li>`,
+    kinds.tfr && `<li><b>Benar/Salah + alasan</b>${n(kinds.tfr)}: pilih BENAR atau SALAH, lalu pilih alasannya, kemudian tekan <b>Kirim</b>.</li>`,
     kinds.mc && `<li><b>Pilihan ganda satu jawaban</b>${n(kinds.mc)}: pilih satu opsi.</li>`,
     kinds.multi && `<li><b>Pilihan ganda lebih dari satu jawaban</b>${n(kinds.multi)}: pilih semua opsi yang benar, lalu tekan <b>Kirim</b>. Jumlah jawaban benar tidak diberitahukan.</li>`,
   ].filter(Boolean);
@@ -71,6 +77,7 @@ export function rulesHtml(kinds = {}, opt = {}) {
     "Waktu tiap soal berjalan sejak soal dibuka. Soal yang tidak dijawab sampai waktu habis bernilai 0.",
     opt.mode === "ujian" ? "Ujian: nilai keluar setelah deadline, tanpa kunci saat mengerjakan." : opt.mode === "latihan" ? "Latihan: kunci dan pembahasan tampil setelah tiap soal dijawab; nilai langsung keluar." : "",
   ].filter(Boolean);
+  if (kinds.tfr) score.push("Soal Benar/Salah + alasan: nilai penuh hanya bila BENAR/SALAH dan alasannya sama-sama tepat. Bila alasan salah, jawaban BENAR/SALAH ikut gugur (nilai 0)." + (opt.live ? " Poin kecepatan hanya diberikan bila keduanya tepat." : ""));
   if (kinds.multi) score.push("Soal lebih dari satu jawaban: nilai soal = (jawaban benar yang dipilih − pilihan salah yang dipilih) ÷ jumlah jawaban benar, minimal 0. Contoh kunci A dan C: pilih A+C = 1; A saja = 0,5; A+C+B = 0,5; A+B = 0. Memilih semua opsi tidak menguntungkan." + (opt.live ? " Poin kecepatan dikalikan nilai soal itu." : ""));
   return (types.length ? `<p><b>Jenis soal${opt.live ? "" : " yang bisa muncul"}:</b></p><ul>${types.join("")}</ul>` : "") +
     `<p><b>Cara penilaian:</b></p><ul>${score.map((x) => `<li>${x}</li>`).join("")}</ul>`;
@@ -115,6 +122,15 @@ export function parseQuestions(text) {
     const c = splitLine(line, d);
     if (i === 0 && /^(soal|pernyataan|question)$/i.test(c[0])) return;
     const k2 = (c[1] || "").toUpperCase();
+    // Benar/Salah + alasan: pernyataan ; B/S ; alasan A ; alasan B ; alasan C ; alasan D ; kunci alasan ; penjelasan ; waktu
+    if (k2 in TF && /^[A-D]$/i.test(c[6] || "") && !/^[A-D]+$/i.test(c[5] || "")) {
+      const rs = c.slice(2, 6).filter((x) => x !== ""), ri = LETTERS.indexOf(c[6].toUpperCase());
+      if (!c[0] || rs.length < 2 || ri >= rs.length) { errs.push(`Baris ${i + 1}: B/S + alasan butuh minimal 2 alasan dan kunci alasan yang ada`); return; }
+      const t = parseTime(c[8]);
+      if (t === false) { errs.push(`Baris ${i + 1}: waktu harus angka 5-300 (detik)`); return; }
+      qs.push({ text: c[0], options: rs, correct: ri, tfKey: TF[k2], tfr: true, expl: c[7] || "", tf: false, ...(t ? { time: t } : {}) });
+      return;
+    }
     if (c.length <= 4 && k2 in TF) {
       const t = parseTime(c[3]);
       if (t === false) { errs.push(`Baris ${i + 1}: waktu harus angka 5-300 (detik)`); return; }
@@ -159,9 +175,9 @@ export const biasText = (b) => b.warn
  Pernyataan berkata mutlak (selalu, mustahil, penuh, ...) yang hampir selalu berkunci S menjadi petunjuk tebakan. */
 const ABS = /\b(selalu|tidak pernah|tak pernah|mustahil|pasti|semua|seluruh(nya)?|sepenuhnya|penuh|otomatis|satu-satunya|hanya|sama sekali|mutlak|setiap)\b/i;
 export function tfCue(qs) {
-  const tf = qs.map((q, i) => ({ q, i })).filter(({ q }) => q.tf);
+  const tf = qs.map((q, i) => ({ q, i })).filter(({ q }) => q.tf || q.tfr);
   const abs = tf.filter(({ q }) => ABS.test(q.text));
-  const asS = abs.filter(({ q }) => q.correct === 1);
+  const asS = abs.filter(({ q }) => (q.tfr ? q.tfKey : q.correct) === 1);
   const share = abs.length ? asS.length / abs.length : 0;
   const warn = abs.length >= 3 && share >= 0.8;
   return { n: tf.length, abs: abs.map(({ i }) => i + 1), asS: asS.length, warn };
@@ -177,6 +193,15 @@ export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
 # Baris yang diawali # diabaikan. Hapus atau biarkan baris panduan ini.
 #
 # FORMAT 1, Benar/Salah:   pernyataan ; B atau S ; penjelasan ; waktu
+# FORMAT 3, Benar/Salah + alasan:
+#   pernyataan ; B atau S ; alasan A ; alasan B ; alasan C ; alasan D ; kunci alasan (A-D) ; penjelasan ; waktu
+#   - Mahasiswa memilih BENAR/SALAH, lalu memilih alasan, kemudian Kirim.
+#   - Nilai penuh hanya bila B/S dan alasannya sama-sama tepat. Alasan salah = jawaban B/S gugur (0).
+#   - Boleh 2-4 alasan; kolom kunci alasan tetap di posisi ke-7.
+#   - Alasan yang benar harus menjelaskan MENGAPA pernyataan itu B atau S. Pengecoh boleh berupa
+#     alasan yang mendukung jawaban B/S yang keliru, atau alasan keliru untuk jawaban yang benar.
+#   - Kaidah panjang opsi berlaku juga untuk alasan: kunci alasan jangan selalu yang terpanjang.
+#
 # FORMAT 2, Pilihan ganda: soal ; opsi A ; opsi B ; opsi C ; opsi D ; kunci (A-D) ; penjelasan ; waktu
 #   - Lebih dari satu jawaban benar: tulis semua huruf kunci tanpa spasi, mis. AC atau ABD.
 #     Mahasiswa memilih beberapa opsi lalu menekan Kirim (jumlah kunci tidak diberitahukan).
@@ -194,6 +219,7 @@ export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
 #   2. Sebar posisi kunci: A, B, C, D masing-masing ±25%, tanpa pola berurutan.
 #      Soal lebih dari satu jawaban: variasikan jumlah kunci (2 atau 3) dan jangan selalu
 #      opsi-opsi terpanjang yang menjadi kunci.
+#      B/S + alasan: seimbangkan B dan S, sebar posisi kunci alasan A-D.
 #   3. Pengecoh masuk akal: miskonsepsi yang nyata, bukan pernyataan absurd.
 #   4. Hindari kata mutlak (selalu, tidak pernah, mustahil) hanya pada pengecoh.
 #   5. Benar/Salah: jumlah B dan S seimbang; hindari kata mutlak sebagai petunjuk jawaban S.
@@ -206,6 +232,7 @@ export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
 # CONTOH (hapus tanda # di depan untuk memakainya):
 # Fungsi hash mengenkripsi isi transaksi.;S;Salah. Hash menjaga integritas, bukan kerahasiaan.;10
 # Finalitas pada Proof of Work bersifat;Langsung final setelah satu blok ditambang;Probabilistik dan makin kuat seiring blok baru;Ditentukan oleh suara mayoritas validator;Final setelah disahkan oleh pengembang inti;B;Peluang pembatalan menurun seiring bertambahnya blok.;20
+# Smart contract yang sudah di-deploy di Ethereum dapat diubah pengembangnya kapan saja.;S;Kode di blockchain bersifat immutable, perubahan butuh pola proxy yang dirancang sejak awal;Pengembang memegang kunci admin bawaan pada setiap kontrak;Node validator dapat menolak versi kontrak lama;Kode kontrak tersimpan di server pengembang;A;Bytecode kontrak tidak bisa diubah setelah deploy.;30
 # Sifat yang dijaga fungsi hash kriptografis adalah;Tahan tabrakan;Dapat dibalik dengan kunci privat;Keluaran berubah besar bila masukan berubah sedikit;Panjang keluaran mengikuti panjang masukan;AC;Hash tahan tabrakan dan berefek longsoran, tetapi tidak dapat dibalik dan panjangnya tetap.;25
 soal;A;B;C;D;kunci;penjelasan;waktu
 `;
@@ -217,11 +244,12 @@ Salin teks di bawah ke chat baru, lalu lampirkan bab/materi sumbernya.
 
 ---
 
-Buatkan soal post-test untuk aplikasi Kuis Live dari materi terlampir: [JUMLAH] soal [Benar/Salah | pilihan ganda 4 opsi | pilihan ganda lebih dari satu jawaban | campuran], tingkat [pemahaman/penerapan kasus], untuk mahasiswa S1 Ilmu Hukum.
+Buatkan soal post-test untuk aplikasi Kuis Live dari materi terlampir: [JUMLAH] soal [Benar/Salah | Benar/Salah + alasan | pilihan ganda 4 opsi | pilihan ganda lebih dari satu jawaban | campuran], tingkat [pemahaman/penerapan kasus], untuk mahasiswa S1 Ilmu Hukum.
 
 Format keluaran: satu blok kode CSV, pemisah titik koma, tanpa teks lain di dalam blok. Baris pertama adalah judul kolom.
 - Benar/Salah: \`pernyataan;B atau S;penjelasan;waktu\`
 - Pilihan ganda: \`soal;opsi A;opsi B;opsi C;opsi D;kunci A-D;penjelasan;waktu\`
+- Benar/Salah + alasan: \`pernyataan;B atau S;alasan A;alasan B;alasan C;alasan D;kunci alasan A-D;penjelasan;waktu\`. Alasan yang benar menjelaskan mengapa pernyataan itu B atau S; pengecoh berupa alasan yang keliru atau mendukung jawaban B/S yang salah. Sertakan alasan pengecoh yang "terdengar benar" agar mahasiswa yang hanya menebak B/S gugur.
 - Pilihan ganda lebih dari satu jawaban: format sama, kolom kunci berisi semua huruf kunci tanpa spasi (mis. \`AC\` atau \`ABD\`). Wajib minimal satu pengecoh. Kalimat soal memberi tahu bahwa jawaban bisa lebih dari satu, tanpa menyebut jumlahnya.
 - Kolom waktu dalam detik (5–300): sekitar 10 untuk Benar/Salah pendek, 20 untuk pilihan ganda biasa, 30 untuk soal kasus. Boleh dikosongkan.
 - Teks yang mengandung titik koma diapit tanda kutip ganda.
@@ -231,7 +259,7 @@ Kaidah mutu (wajib, periksa ulang sebelum menjawab):
 2. Posisi kunci tersebar merata (A, B, C, D masing-masing ±25%), tanpa pola. Pada soal lebih dari satu jawaban, variasikan jumlah kunci (2 atau 3) dan kombinasinya; kunci tidak boleh secara sistematis menjadi opsi-opsi terpanjang.
 3. Pengecoh berupa miskonsepsi yang masuk akal, setara gaya bahasanya dengan kunci, tidak absurd.
 4. Kata mutlak (selalu, mustahil, sepenuhnya, otomatis) tidak hanya muncul pada pengecoh atau pada pernyataan bernilai S.
-5. Benar/Salah: jumlah B dan S seimbang.
+5. Benar/Salah (termasuk B/S + alasan): jumlah B dan S seimbang. Pada B/S + alasan, panjang keempat alasan setara dan posisi kunci alasan tersebar merata.
 6. Penjelasan 1–2 kalimat, menyebut bab/subbab/pasal sumber. Jangan mengarang nomor pasal; tulis "perlu verifikasi" bila ragu.
 7. Soal kasus diawali skenario singkat (maksimal 2 kalimat) agar terbaca dalam 15–20 detik.
 8. Setiap soal berdiri sendiri: tidak merujuk soal lain ("soal sebelumnya", "kasus di atas"), karena aplikasi dapat mengambil soal secara acak dan mengacak urutannya.

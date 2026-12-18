@@ -1,7 +1,7 @@
 import { connect, mode, TS } from "./db.js?v=7";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT, pickQuestions, kindsOf, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=13";
-import { initRekap, nimOf } from "./rekap.js?v=12";
-import { initTasks } from "./tasks.js?v=3";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT, pickQuestions, kindsOf, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=14";
+import { initRekap, nimOf } from "./rekap.js?v=13";
+import { initTasks } from "./tasks.js?v=4";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -327,7 +327,9 @@ function showQuestion() {
   const q = Q[idx];
   $("#qNum").textContent = `Soal ${idx + 1} dari ${Q.length}`;
   $("#qText").textContent = q.text;
-  $("#qMulti").classList.toggle("hidden", !isMulti(q));
+  $("#qMulti").classList.toggle("hidden", !isMulti(q) && !q.tfr);
+  $("#qMulti").textContent = q.tfr ? "Benar/Salah + alasan: pilih BENAR atau SALAH di HP, lalu pilih alasannya (A-D), kemudian Kirim. Alasan salah = jawaban gugur."
+    : "Jawaban bisa lebih dari satu: pilih semua yang benar, lalu tekan Kirim.";
   $("#qOpts").innerHTML = q.options.map((o, i) => `<div class="opt c${i}"><span class="shape">${SHAPES[i]}</span>${esc(o)}</div>`).join("");
   $("#nAns").textContent = "0"; $("#countdown").textContent = qLimit(q) / 1000;
   $("#timerBar").style.width = "100%";
@@ -341,7 +343,7 @@ async function nextQuestion() {
   showQuestion();
   await db.set(`${G()}/state`, {
     phase: "question", idx, qKey, total: Q.length, limitMs: qLimit(q), nOpt: q.options.length,
-    labels: q.tf ? ["BENAR", "SALAH"] : LETTERS.slice(0, q.options.length), startAt: TS, ...(isMulti(q) ? { multi: true } : {}),
+    labels: q.tf ? ["BENAR", "SALAH"] : LETTERS.slice(0, q.options.length), startAt: TS, ...(isMulti(q) ? { multi: true } : {}), ...(q.tfr ? { tfr: true } : {}),
     ...(showText ? { text: q.text, options: q.tf ? null : q.options } : {}),
   });
   curStart = await db.get(`${G()}/state/startAt`);
@@ -385,7 +387,7 @@ async function endQuestion() {
       const el = a.at - curStart;
       if (el <= qLimit(q) + 500) {
         answered = true;
-        q.options.forEach((_, i) => { if (isMulti(q) ? a.c & (1 << i) : a.c === i) dist[i]++; });
+        q.options.forEach((_, i) => { if (isMulti(q) ? a.c & (1 << i) : q.tfr ? (a.c & 3) === i : a.c === i) dist[i]++; });
         r.ans[idx] = answerLabel(q, a.c);
         r.sec[idx] = (Math.max(0, el) / 1000).toFixed(1).replace(".", ",");
         frac = answerFrac(q, a.c); ok = frac === 1;
@@ -394,7 +396,8 @@ async function endQuestion() {
       }
     }
     r.score += pts; r.perQ[idx] = Math.round(frac * 1000) / 1000;
-    r._last = { ok, pts, answered, ...(frac > 0 && frac < 1 ? { part: true } : {}) };
+    const why = q.tfr && answered && !ok && Number.isInteger(a.c) && (a.c >> 2) === q.tfKey ? { why: "alasan" } : {}; // B/S tepat, alasan salah
+    r._last = { ok, pts, answered, ...(frac > 0 && frac < 1 ? { part: true } : {}), ...why };
   }
   if (nTeams) scoreTeams();
   const ranked = ranking(), tr = teamRanking();
@@ -407,7 +410,7 @@ async function endQuestion() {
   scored = idx; saveSnap();
 
   $("#rNum").textContent = `Soal ${idx + 1} dari ${Q.length}`;
-  $("#rText").textContent = q.text;
+  $("#rText").textContent = q.text + (q.tfr ? `  →  ${q.tfKey ? "SALAH" : "BENAR"}, alasan:` : "");
   const ks = keysOf(q);
   $("#rOpts").innerHTML = q.options.map((o, i) => `<div class="opt c${i} ${ks.includes(i) ? "" : "dim"}"><span class="shape">${ks.includes(i) ? "✔" : SHAPES[i]}</span>${esc(o)}</div>`).join("");
   const mx = Math.max(1, ...dist);
@@ -603,21 +606,26 @@ function itemStats() {
   const up = sorted.slice(0, k), lo = sorted.slice(-k);
   const pOf = (g, j) => g.length ? g.reduce((s, r) => s + (r.perQ[j] || 0), 0) / g.length : 0;
   return Q.map((q, j) => {
-    const labels = q.tf ? ["B", "S"] : LETTERS.slice(0, q.options.length);
+    const labels = q.tf ? ["B", "S"] : q.tfr ? ["Benar", "Salah", ...LETTERS.slice(0, q.options.length)] : LETTERS.slice(0, q.options.length);
     const cnt = Object.fromEntries([...labels, "-"].map((l) => [l, 0]));
     // lebih dari satu jawaban: hitung per huruf yang dipilih (satu peserta bisa menyumbang ke beberapa huruf)
-    rs.forEach((r) => { const a = (r.ans && r.ans[j]) || "-"; (a === "-" || q.tf ? [a] : a.split("")).forEach((l) => (cnt[l] = (cnt[l] || 0) + 1)); });
-    const p = pOf(rs, j), D = pOf(up, j) - pOf(lo, j), key = keyLabel(q);
+    // B/S + alasan: "S-C" dihitung sebagai Salah dan C
+    const toks = (a) => a === "-" || q.tf ? [a] : q.tfr ? [a[0] === "B" ? "Benar" : "Salah", a.slice(2)] : a.split("");
+    let tfOnly = 0;
+    rs.forEach((r) => { const a = (r.ans && r.ans[j]) || "-"; toks(a).forEach((l) => (cnt[l] = (cnt[l] || 0) + 1));
+      if (q.tfr && a !== "-" && a[0] === "BS"[q.tfKey] && a !== keyLabel(q)) tfOnly++; });
+    const p = pOf(rs, j), D = pOf(up, j) - pOf(lo, j), key = keyLabel(q), keyToks = toks(key);
     const flags = [];
     if (n) {
       if (D < 0) flags.push("D negatif: cek kunci");
       else if (D < 0.2) flags.push("daya beda rendah");
       if (p > 0.9) flags.push("terlalu mudah");
       if (p < 0.25) flags.push("terlalu sulit / cek kunci");
-      const dead = labels.filter((l) => !(q.tf ? l === key : key.includes(l)) && cnt[l] / n < 0.05);
+      if (q.tfr && tfOnly) flags.push(`${tfOnly} peserta tepat B/S tetapi alasan salah`);
+      const dead = labels.filter((l) => !keyToks.includes(l) && !(q.tfr && (l === "Benar" || l === "Salah")) && cnt[l] / n < 0.05);
       if (!q.tf && dead.length) flags.push(`pengecoh ${dead.join(", ")} hampir tak dipilih`);
     }
-    return { j, q, labels, cnt, p, D, key, flags, n };
+    return { j, q, labels, cnt, p, D, key, keyToks, flags, n };
   });
 }
 function renderAnalysis() {
@@ -627,7 +635,7 @@ function renderAnalysis() {
   const f2 = (x) => x.toFixed(2).replace(".", ",");
   $("#anTable").innerHTML = `<tr><th>#</th><th>Soal</th><th>Kunci</th><th>p</th><th>D</th><th>Sebaran jawaban</th><th>Catatan</th></tr>` +
     st.map((x) => `<tr><td>${x.j + 1}</td><td class="antext" title="${esc(x.q.text)}">${esc(x.q.text)}</td><td>${x.key}</td><td>${f2(x.p)}</td><td>${f2(x.D)}</td>
-      <td style="white-space:nowrap">${[...x.labels, "-"].map((l) => `<span class="${l !== "-" && (x.q.tf ? l === x.key : x.key.includes(l)) ? "okc" : ""}">${l === "-" ? "kosong" : l}:${x.cnt[l] || 0}</span>`).join(" ")}</td>
+      <td style="white-space:nowrap">${[...x.labels, "-"].map((l) => `<span class="${l !== "-" && x.keyToks.includes(l) ? "okc" : ""}">${l === "-" ? "kosong" : l}:${x.cnt[l] || 0}</span>`).join(" ")}</td>
       <td>${x.flags.map((f) => `<span class="warnchip">${esc(f)}</span>`).join(" ")}</td></tr>`).join("");
 }
 $("#btnAnalysis").onclick = () => $("#analysis").classList.toggle("hidden");
@@ -635,7 +643,7 @@ $("#btnAnCsv").onclick = () => {
   const st = itemStats();
   const head = ["No", "Soal", "Kunci", "p (kesukaran)", "D (daya beda)", "A", "B", "C", "D", "Benar (B/S)", "Salah (B/S)", "Kosong", "Catatan"];
   const rows = st.map((x) => [x.j + 1, x.q.text, x.key, x.p.toFixed(2).replace(".", ","), x.D.toFixed(2).replace(".", ","),
-    ...(x.q.tf ? ["", "", "", "", x.cnt.B, x.cnt.S] : ["A", "B", "C", "D"].map((l) => x.cnt[l] ?? "").concat(["", ""])), x.cnt["-"], x.flags.join("; ")]);
+    ...(x.q.tf ? ["", "", "", "", x.cnt.B, x.cnt.S] : ["A", "B", "C", "D"].map((l) => x.cnt[l] ?? "").concat(x.q.tfr ? [x.cnt.Benar, x.cnt.Salah] : ["", ""])), x.cnt["-"], x.flags.join("; ")]);
   const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
