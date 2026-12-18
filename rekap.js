@@ -2,6 +2,7 @@
 // Data: rekap/{id} = {course, title, date: "YYYY-MM-DD", nQ, saved, rows: [{name, nim, score, correct, nilai, team}]}
 // Hanya akun dosen yang diizinkan (lihat database.rules.json). Nama disimpan persis seperti yang ditulis mahasiswa saat kuis.
 import { $, esc } from "./common.js?v=10";
+import { initSiakad } from "./siakad.js?v=1";
 
 /* ---------- Pencocokan mahasiswa ---------- */
 export function nimOf(name) {
@@ -92,6 +93,7 @@ export function initRekap(db, TS, onChange) {
   const courses = () => [...new Set(Object.values(data).map((r) => r.course))].sort((a, b) => a.localeCompare(b, "id"));
   const sessionsOf = (c) => Object.entries(data).filter(([, r]) => r.course === c).map(([id, r]) => ({ id, ...r }))
     .sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.saved || 0) - (b.saved || 0));
+  const sk = initSiakad(db, { course: () => $("#rkCourse").value, sessions: () => sessionsOf($("#rkCourse").value), students: () => matchStudents(sessionsOf($("#rkCourse").value)) });
   const lastCourse = () => localStorage.getItem("kuislive_course") || "";
 
   function render() {
@@ -100,6 +102,7 @@ export function initRekap(db, TS, onChange) {
     const cSel = $("#rkCourse"), cur = cSel.value || lastCourse();
     cSel.innerHTML = cs.length ? cs.map((c) => `<option ${c === cur ? "selected" : ""}>${esc(c)}</option>`).join("") : `<option value="">(belum ada rekap)</option>`;
     const c = cSel.value, ss = c ? sessionsOf(c) : [];
+    sk.render();
     $("#rkEmpty").classList.toggle("hidden", !!ss.length);
     $("#rkBody").classList.toggle("hidden", !ss.length);
     if (!ss.length) return;

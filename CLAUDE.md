@@ -18,6 +18,7 @@ Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
 | `db.js` | Adapter basis data. Dua mode: Firebase (normal) dan demo lokal (`?demo=1`, BroadcastChannel; tab dosen = "server") |
 | `common.js` | Parser soal CSV, rumus poin, helper DOM |
 | `rekap.js` | Rekap nilai lintas kuis per mata kuliah: simpan, impor CSV hasil lama, pencocokan mahasiswa (NIM, cadangan nama), unduh CSV |
+| `siakad.js` | Isi file nilai SIAKAD (xlsx) dari rekap: baca/tulis zip+XML sendiri (tanpa pustaka), centang kuis per kolom, hitung ulang rumus |
 | `config.js` | Konfigurasi Firebase (apiKey memang publik; keamanan ada di rules) |
 | `database.rules.json` | Rules Realtime Database. Email dosen ditulis `EMAIL_DOSEN_1/2` (placeholder) |
 | `style.css` | Semua gaya |
@@ -26,7 +27,7 @@ Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
 
 ```
 bank/{quizId}            {title, limit, csv, n, updated, [course]}   hanya akun dosen yang diizinkan; course = mata kuliah (tab kategori di bank soal)
-rekap/{id}               {course, title, date, nQ, saved, rows: [{name, nim, score, correct, nilai, [team]}]}  hanya akun dosen
+rekap/{id}               {course, title, date, nQ, saved, rows: [{name, nim, score, correct, nilai, [team], [key]}], [siakad: {"Quiz|CPMK0146": true, ...}]}  hanya akun dosen
 games/{pin}/host         uid dosen pembuat sesi             hanya email dosen yang diizinkan
 games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [text, options], [correct], [teams] (lobi, mode kelompok)}
 games/{pin}/players/{uid}  {name: "Nama / NIM", at, [team]}   ditulis mahasiswa sendiri; ubah/hapus (keluar) hanya saat fase lobby
@@ -89,6 +90,14 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - Disimpan manual dari layar Hasil akhir (mata kuliah + tanggal), atau diimpor dari CSV hasil lama. Dosen bisa menghapus per kuis.
 - Tabel rekap bawaan urut NIM; klik judul kolom (Nama, NIM, K1.., Ikut, Rata-rata) untuk mengurutkan, klik lagi untuk membalik. Nilai kosong selalu di bawah. Unduhan CSV mengikuti urutan tampilan.
 - Pencocokan: kunci NIM (deret angka 8-15 digit terpanjang dalam nama); tanpa NIM, dicocokkan lewat nama yang dinormalisasi, dan ikut NIM bila nama itu hanya punya satu NIM. Masuk dua kali di satu kuis: diambil nilai tertinggi. Baris dengan nama sama tetapi NIM beda diberi ⚠.
+
+## Ekspor ke SIAKAD
+
+- Dosen mengunduh file isian nilai dari SIAKAD UMSIDA, memilihnya di panel *Isi file nilai SIAKAD* (di rekap), mencentang kuis per kolom, lalu mengunduh file yang sama untuk diunggah balik ke SIAKAD.
+- Kolom dibaca dari file: label kelompok di baris judul (baris yang A-nya "NIM") + kode CPMK di baris bawahnya. Kunci kolom `Label|CPMK` disimpan di `rekap/{id}/siakad`.
+- Nilai kolom = rata-rata nilai kuis yang dicentang (tidak ikut = 0), dibulatkan, **minimal 5** (SIAKAD menolak 0). Partisipasi = % kuis tercentang yang diikuti. Mahasiswa dicocokkan lewat NIM.
+- Hanya `<v>` sel input yang dicentang yang diganti; Kehadiran, sel terkunci (mis. UTS yang sudah dikunci SIAKAD), sel rumus, proteksi, dan file lain dalam zip tidak diubah. Nilai tersimpan sel rumus dihitung ulang (`compileFormula`, hanya ROUND/IF/aritmetika) dan `fullCalcOnLoad=1` dipasang.
+- File SIAKAD berisi data mahasiswa: diproses di browser saja, tidak disimpan ke Firebase atau repo. Uji memakai file tiruan buatan openpyxl.
 
 ## Privasi
 

@@ -115,6 +115,18 @@
         </div>
         <p class="muted" id="rkMsg" style="white-space:pre-wrap"></p>
       </details>
+      <details style="margin-top:14px" id="skPanel"><summary>Isi file nilai SIAKAD</summary>
+        <p class="muted" style="margin-top:8px">Unduh file isian nilai dari SIAKAD, pilih di sini, centang kuis untuk tiap kolom, lalu unduh dan unggah balik ke SIAKAD. Mata kuliah mengikuti pilihan di atas. Hanya kolom yang dicentang yang diisi; Kehadiran, kolom terkunci, dan rumus SIAKAD tidak diubah. File diproses di browser ini saja dan tidak disimpan.</p>
+        <label class="btn ghost" style="cursor:pointer">Pilih file nilai SIAKAD (.xlsx)<input type="file" id="skFile" accept=".xlsx" hidden></label>
+        <p class="muted" id="skErr"></p>
+        <div id="skBody" class="hidden">
+          <p class="muted" id="skFileInfo"></p>
+          <div class="scrollx"><table id="skGrid"></table></div>
+          <p class="muted" id="skMsg" style="white-space:pre-wrap"></p>
+          <div class="scrollx"><table id="skPreview"></table></div>
+          <button class="btn" id="skDownload" style="margin-top:10px" disabled>Unduh file untuk SIAKAD</button>
+        </div>
+      </details>
       <datalist id="bankCourseList"></datalist>
     </div>
   </section>
@@ -187,6 +199,6 @@
       <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=16"></script>
+<script type="module" src="host.js?v=17"></script>
 </body>
 </html>

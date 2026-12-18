@@ -221,6 +221,69 @@ console.log("5. Mata kuliah, rekap nilai, cadangan");
   await ctx.close();
 }
 
+/* ---------- 6. Isi file nilai SIAKAD ---------- */
+// File SIAKAD tiruan (struktur sama dengan unduhan SIAKAD UMSIDA, data fiktif) dibuat dengan openpyxl.
+const PY = `import openpyxl, sys
+from openpyxl.styles import Protection
+wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Nilai UAS"
+ws["A1"] = "NILAI AKHIR MAHASISWA"; ws["A2"] = "Mata Kuliah: HKM00000 - UJI - 1A"
+for c, t in zip("ABCDEGHI", ["NIM", "Nama", "Kehadiran", "Partisipasi", "Quiz (Total Bobot: 100%)", "Nilai Quiz Terbobot", "UTS (Total Bobot: 100%)", "Nilai UTS Terbobot"]): ws[c + "5"] = t
+ws.merge_cells("E5:F5"); ws["E6"] = "CPMK0001(50)"; ws["F6"] = "CPMK0002(50)"; ws["H6"] = "CPMK0001(100)"
+ws["J5"] = "Nilai Akhir"; ws["K5"] = "Nilai Huruf"
+for i, (nim, nm) in enumerate([("242040100001", "ANI LESTARI"), ("242040100002", "BUDI SANTOSO"), ("242040100099", "TIDAK IKUT")]):
+    r = 8 + i
+    ws[f"A{r}"] = nim; ws[f"B{r}"] = nm; ws[f"C{r}"] = 90.0; ws[f"D{r}"] = 0; ws[f"E{r}"] = 0; ws[f"F{r}"] = 0; ws[f"H{r}"] = 70
+    ws[f"G{r}"] = f"=ROUND((((0.5000*E{r})+(0.5000*F{r}))/100)*100, 3)"; ws[f"I{r}"] = f"=ROUND(H{r}, 3)"
+    ws[f"J{r}"] = f"=ROUND((0.5*C{r}+0.5*D{r}+2*G{r}+2*I{r})/5, 3)"
+    ws[f"K{r}"] = f'=IF(J{r}>=85,"A",IF(J{r}>=80,"A-",IF(J{r}>=75,"B+",IF(J{r}>=70,"B",IF(J{r}>=65,"B-",IF(J{r}>=60,"C+",IF(J{r}>=55,"C",IF(J{r}>=40,"D","E"))))))))'
+    for c in "ABCDEF": ws[f"{c}{r}"].protection = Protection(locked=False)
+ws.protection.sheet = True
+wb.save(sys.argv[1])
+`;
+const CHECK = `import openpyxl, sys, json
+ws = openpyxl.load_workbook(sys.argv[1], data_only=True).active
+f = openpyxl.load_workbook(sys.argv[1]).active
+print(json.dumps({"prot": ws.protection.sheet, "rows": [[ws[f"{c}{r}"].value for c in "ACDEFHJK"] for r in (8, 9, 10)], "formula": f["J8"].value}))
+`;
+console.log("6. Isi file nilai SIAKAD");
+{
+  const { spawnSync } = await import("node:child_process");
+  const xin = pjoin(T, "Nilai_UAS_UJI.xlsx"), py = await fx("mk.py", PY), chk = await fx("chk.py", CHECK);
+  const mk = spawnSync("python3", [py, xin], { encoding: "utf8" });
+  if (mk.status !== 0) console.log("  (dilewati: butuh python3 + openpyxl)", mk.stderr.split("\n").slice(-2).join(" "));
+  else {
+    const ctx = await browser.newContext({ acceptDownloads: true }); const h = await hostPage(ctx);
+    const S1 = await fx("s1.csv", HASIL([["Ani Lestari / 242040100001", 80], ["Budi Santoso / 242040100002", 0], ["Orang Luar / 242040100777", 50]]));
+    const S2 = await fx("s2.csv", HASIL([["Ani Lestari / 242040100001", 100]]));
+    await h.click("#rekapPanel summary").catch(() => {});
+    await h.fill("#rkImpCourse", "Uji SIAKAD"); await h.fill("#rkImpDate", "2026-02-01"); await h.setInputFiles("#rkImport", [S1]); await h.waitForTimeout(300);
+    await h.fill("#rkImpDate", "2026-02-08"); await h.setInputFiles("#rkImport", [S2]); await h.waitForTimeout(300);
+    await h.selectOption("#rkCourse", "Uji SIAKAD"); await h.waitForTimeout(200);
+    await h.click("#skPanel summary"); await h.setInputFiles("#skFile", xin); await h.waitForTimeout(400);
+    ok((await h.textContent("#skFileInfo")).includes("3 mahasiswa"), "file SIAKAD terbaca", await h.textContent("#skErr"));
+    ok(await h.locator('.skmap[data-k="UTS|CPMK0001"]').first().isDisabled(), "kolom terkunci tidak bisa dicentang");
+    ok(!(await h.locator("#skGrid").innerText()).includes("Kehadiran"), "kolom Kehadiran tidak ditawarkan");
+    for (const [k, i] of [["Quiz|CPMK0001", 0], ["Quiz|CPMK0001", 1], ["Quiz|CPMK0002", 1], ["Partisipasi", 0], ["Partisipasi", 1]]) {
+      await h.locator(`.skmap[data-k="${k}"]`).nth(i).check(); await h.waitForTimeout(150);
+    }
+    const msg = await h.textContent("#skMsg");
+    ok(/1 peserta kuis tidak ada di file SIAKAD/.test(msg) && msg.includes("242040100777"), "peserta di luar file SIAKAD dilaporkan", msg);
+    const prev = await h.locator("#skPreview tr").allInnerTexts();
+    ok(prev[1].includes("90") && prev[1].includes("100") && /B\+|A/.test(prev[1]), "pratinjau nilai akhir dan huruf", prev[1]);
+    const [dl] = await Promise.all([h.waitForEvent("download"), h.click("#skDownload")]);
+    const out = pjoin(T, "out.xlsx"); await dl.saveAs(out);
+    const r = JSON.parse(spawnSync("python3", [chk, out], { encoding: "utf8" }).stdout || "{}");
+    const [ani, budi, absen] = r.rows || [[], [], []];
+    // Ani: Quiz1 = (80+100)/2 = 90, Quiz2 = 100 (K2 saja), Partisipasi 100; Budi: 0 -> 5, ikut 1 dari 2 -> 50
+    ok(ani[2] === 100 && ani[3] === 90 && ani[4] === 100, "nilai Ani terisi per CPMK", JSON.stringify(ani));
+    ok(budi[2] === 50 && budi[3] === 5 && budi[4] === 5 && absen[3] === 5 && absen[2] === 5, "nilai 0/absen diisi 5", JSON.stringify([budi, absen]));
+    ok(ani[1] === 90 && ani[5] === 70, "Kehadiran dan kolom terkunci tidak berubah");
+    // J = (0.5*90 + 0.5*100 + 2*95 + 2*70)/5 = 85 -> A
+    ok(ani[6] === 85 && ani[7] === "A" && r.prot === true && String(r.formula).startsWith("=ROUND"), "rumus, nilai akhir, huruf, proteksi utuh", JSON.stringify(r));
+    await ctx.close();
+  }
+}
+
 await browser.close(); server.close();
 if (errors.length) { fail += errors.length; console.log("Galat JavaScript di halaman:\n  " + errors.join("\n  ")); }
 console.log(`\n${pass} lulus, ${fail} gagal`);
