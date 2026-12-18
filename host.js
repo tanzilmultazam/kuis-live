@@ -1,5 +1,5 @@
 import { connect, mode, TS } from "./db.js?v=7";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT, pickQuestions, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=13";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT, pickQuestions, kindsOf, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=13";
 import { initRekap, nimOf } from "./rekap.js?v=12";
 import { initTasks } from "./tasks.js?v=3";
 
@@ -212,7 +212,7 @@ async function startSession(qs, t, course, bankId) {
       if (!(await db.get(`${G()}/host`))) break;
     }
     await db.set(`${G()}/host`, db.uid());
-    await db.update(G(), { title, created: TS, state: { phase: "lobby", total: Q.length, ...(nTeams ? { teams: nTeams } : {}), ...(requireNim ? {} : { nim: false }) } });
+    await db.update(G(), { title, created: TS, state: { phase: "lobby", total: Q.length, kinds: kindsOf(Q), ...(nTeams ? { teams: nTeams } : {}), ...(requireNim ? {} : { nim: false }) } });
   } catch (err) { msg("Gagal membuat sesi: " + err.message); return; }
   openLobby();
 }

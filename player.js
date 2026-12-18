@@ -1,5 +1,5 @@
 import { connect, mode, TS } from "./db.js?v=7";
-import { $, esc, show, SHAPES } from "./common.js?v=13";
+import { $, esc, show, SHAPES, rulesHtml } from "./common.js?v=13";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -117,6 +117,8 @@ function render() {
   if (!pin) return;
   if (!s) { $("#waitMsg").textContent = "Sesi sudah ditutup."; $("#lobbyActs").classList.add("hidden"); return show("p-wait"); }
   $("#lobbyActs").classList.toggle("hidden", s.phase !== "lobby");
+  $("#rulesBox").classList.toggle("hidden", !(s.phase === "lobby" && s.kinds));
+  if (s.kinds) $("#rulesBody").innerHTML = rulesHtml(s.kinds, { live: true });
   if (s.phase === "lobby") {
     if (editing) return; // sedang mengubah data
     $("#waitMsg").textContent = "Anda sudah masuk. Tunggu dosen memulai. Periksa data Anda:"; return show("p-wait");

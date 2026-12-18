@@ -1,6 +1,6 @@
 // Layar mahasiswa untuk tugas mandiri (tugas.html?t={tid}). Lihat tasks.js untuk model data dan database.rules.json untuk penjaga.
 import { connect, mode, TS } from "./db.js?v=7";
-import { $, esc, show, SHAPES, keyFrac, fmtNum } from "./common.js?v=13";
+import { $, esc, show, SHAPES, keyFrac, fmtNum, rulesHtml } from "./common.js?v=13";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -27,6 +27,7 @@ async function main() {
   $("#tTitle").textContent = meta.title;
   $("#tInfo").textContent = meta.mode === "ujian" ? "Ujian" : "Latihan";
   document.title = meta.title;
+  document.querySelectorAll(".rulesBody").forEach((e) => (e.innerHTML = rulesHtml(meta.kinds || {}, { n: meta.n, mode: meta.mode })));
   sub = await safeGet(P(`subs/${uid}`));
   if (now() > meta.deadline) return showResult();
   if (now() < meta.openAt) {

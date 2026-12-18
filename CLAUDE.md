@@ -31,12 +31,12 @@ Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
 bank/{quizId}            {title, limit, csv, n, updated, [course], [used]}   hanya akun dosen yang diizinkan; course = mata kuliah (tab kategori di bank soal)
 rekap/{id}               {course, title, date, nQ, saved, rows: [{name, nim, score, correct, nilai, [team], [key]}], [siakad: {"Quiz|CPMK0146": true, ...}]}  hanya akun dosen
 games/{pin}/host         uid dosen pembuat sesi             hanya email dosen yang diizinkan
-games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [text, options], [correct], [teams] (lobi, mode kelompok)}
+games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [multi], [text, options], [correct], [teams, kinds] (lobi)}
 games/{pin}/players/{uid}  {name: "Nama / NIM", at, [team]}   ditulis mahasiswa sendiri; ubah/hapus (keluar) hanya saat fase lobby
 games/{pin}/nims/{nim}     uid pemilik NIM (satu NIM satu perangkat per sesi); hanya pemilik yang bisa menghapus, dosen lewat cascade
 games/{pin}/answers/{qKey}/{uid}  {c, at}                    sekali, hanya saat soal aktif, at = waktu server; c = indeks, atau bitmask 1-15 bila state.multi
 games/{pin}/scores/{uid} {name, score, correct, rank, of, last, [team: {k, score, rank, of, allOk}]}  ditulis dosen
-tasks/{tid}/meta         {title, course, mode: latihan|ujian, openAt, deadline, n, total, limit, nim, reveal, toRekap, created, [graded], [rekapId]}  terbaca semua yang login
+tasks/{tid}/meta         {title, course, mode: latihan|ujian, openAt, deadline, n, total, limit, nim, reveal, toRekap, created, [kinds], [graded], [rekapId]}  terbaca semua yang login
 tasks/{tid}/qs/{i}       {text, options, tf, lim, [multi]}   tanpa kunci; terbaca mahasiswa hanya setelah opens/{uid}/{i} ditulis (dan sampai deadline+10 menit, atau setelah deadline bila reveal)
 tasks/{tid}/keys/{i}     {c, expl}                  dosen; Latihan: mahasiswa setelah menjawab soal itu; Ujian+reveal: setelah deadline bila sudah fin
 tasks/{tid}/nims/{nim}   uid (sekali, satu NIM satu pengerjaan)
@@ -120,6 +120,10 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - Soal selalu tampil di perangkat mahasiswa (tidak ada proyektor); pengaturan *Tampilkan soal di HP* hanya untuk kuis live.
 - Batas yang diketahui: tanpa server, mahasiswa yang mengakali aplikasi bisa menulis `pick` lebih dari n untuk melihat soal lain (tidak menambah nilai, ditandai ⚠). Soal tampil di HP, jadi bisa disalin; waktu per soal yang pendek mengurangi ini.
 - `window.kuisDemoDb` hanya ada di mode demo (pengait uji untuk memajukan deadline).
+
+## Keterangan untuk mahasiswa
+
+- `rulesHtml(kinds, opt)` di `common.js` menyusun panel *Jenis soal & cara penilaian*. Kuis live: `state.kinds` = {tf, mc, multi} (jumlah soal per jenis) ditulis saat lobi, tampil di layar tunggu HP. Tugas: `meta.kinds` = {jenis: true} (jenis yang bisa muncul), tampil di layar masuk dan layar *Buka soal*. Perbarui teksnya bila rumus nilai berubah.
 
 ## Privasi
 

@@ -53,6 +53,29 @@ export const answerLabel = (q, c) => q.tf ? ["B", "S"][c] ?? "-" : isMulti(q) ? 
 export const keyLabel = (q) => q.tf ? ["B", "S"][q.correct] : keysOf(q).map((i) => LETTERS[i]).join("");
 export const fmtNum = (x) => String(Math.round(x * 100) / 100).replace(".", ",");
 
+/* ---------- Keterangan jenis soal + cara penilaian untuk mahasiswa ----------
+ kinds = {tf, mc, multi}: jumlah soal per jenis (kuis live) atau true (tugas: jenis yang mungkin muncul). */
+export const kindsOf = (qs) => qs.reduce((k, q) => { const t = q.tf ? "tf" : isMulti(q) ? "multi" : "mc"; k[t] = (k[t] || 0) + 1; return k; }, {});
+export function rulesHtml(kinds = {}, opt = {}) {
+  const n = (x) => (typeof x === "number" ? ` (${x} soal)` : "");
+  const types = [
+    kinds.tf && `<li><b>Benar/Salah</b>${n(kinds.tf)}: pilih BENAR atau SALAH.</li>`,
+    kinds.mc && `<li><b>Pilihan ganda satu jawaban</b>${n(kinds.mc)}: pilih satu opsi.</li>`,
+    kinds.multi && `<li><b>Pilihan ganda lebih dari satu jawaban</b>${n(kinds.multi)}: pilih semua opsi yang benar, lalu tekan <b>Kirim</b>. Jumlah jawaban benar tidak diberitahukan.</li>`,
+  ].filter(Boolean);
+  const score = opt.live ? [
+    "Jawaban benar mendapat 500-1000 poin: makin cepat makin tinggi. Salah atau tidak menjawab = 0 poin. Poin menentukan peringkat.",
+    "Nilai 0-100 dihitung dari jumlah jawaban benar dibagi jumlah soal.",
+  ] : [
+    `Setiap soal bernilai sama. Nilai = jumlah jawaban benar ÷ ${opt.n ? opt.n : "jumlah"} soal × 100.`,
+    "Waktu tiap soal berjalan sejak soal dibuka. Soal yang tidak dijawab sampai waktu habis bernilai 0.",
+    opt.mode === "ujian" ? "Ujian: nilai keluar setelah deadline, tanpa kunci saat mengerjakan." : opt.mode === "latihan" ? "Latihan: kunci dan pembahasan tampil setelah tiap soal dijawab; nilai langsung keluar." : "",
+  ].filter(Boolean);
+  if (kinds.multi) score.push("Soal lebih dari satu jawaban: nilai soal = (jawaban benar yang dipilih − pilihan salah yang dipilih) ÷ jumlah jawaban benar, minimal 0. Contoh kunci A dan C: pilih A+C = 1; A saja = 0,5; A+C+B = 0,5; A+B = 0. Memilih semua opsi tidak menguntungkan." + (opt.live ? " Poin kecepatan dikalikan nilai soal itu." : ""));
+  return (types.length ? `<p><b>Jenis soal${opt.live ? "" : " yang bisa muncul"}:</b></p><ul>${types.join("")}</ul>` : "") +
+    `<p><b>Cara penilaian:</b></p><ul>${score.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+}
+
 export function points(elapsedMs, limitMs) {
   const f = Math.min(Math.max(elapsedMs / limitMs, 0), 1);
   return Math.round(1000 * (1 - f / 2));

@@ -4,7 +4,7 @@
 //       tasks/{tid}/keys/{i} {c, expl}                  (Latihan: terbaca setelah menjawab; Ujian: hanya dosen, atau setelah deadline bila reveal)
 //       subs/{uid} {name, nim, pick: {i: posisi}, code, start}, opens/{uid}/{i} = waktu server, answers/{uid}/{i} {c, at}, fin/{uid}
 //       results/{uid} dan byCode/{code} = {name, nilai, correct, n} ditulis dosen saat penilaian (otomatis setelah deadline).
-import { $, esc, parseQuestions, isMulti, keyMask, keyFrac, fmtNum } from "./common.js?v=13";
+import { $, esc, parseQuestions, kindsOf, isMulti, keyMask, keyFrac, fmtNum } from "./common.js?v=13";
 
 const pad = (n) => String(n).padStart(2, "0");
 const toLocal = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -121,7 +121,8 @@ export function initTasks(db, TS, api) {
     if (err) return ($("#tkErr").textContent = err);
     const tid = newId();
     const meta = { title: $("#tkTitle").value.trim(), course: $("#tkCourse").value.trim(), mode: $("#tkMode").value, openAt, deadline, n, total: qs.length,
-      limit, nim: $("#tkNim").checked, reveal: $("#tkMode").value === "ujian" && $("#tkReveal").checked, toRekap: $("#tkToRekap").checked, created: TS };
+      limit, nim: $("#tkNim").checked, reveal: $("#tkMode").value === "ujian" && $("#tkReveal").checked, toRekap: $("#tkToRekap").checked, created: TS,
+      kinds: Object.fromEntries(Object.keys(kindsOf(qs)).map((k) => [k, true])) };
     const QS = {}, KEYS = {};
     qs.forEach((x, i) => {
       const m = isMulti(x);
