@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Kuis Live</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div class="player">
@@ -49,7 +49,9 @@
   <section id="p-q" data-screen class="hidden" style="flex:1;display:flex;flex-direction:column;gap:12px">
     <div class="row spread"><span class="muted" id="pNum"></span><span class="huge" id="pCount" style="font-size:2rem"></span></div>
     <div class="ptext hidden" id="pText"></div>
+    <div class="multinote hidden" id="pMulti">Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.</div>
     <div class="pbtns" id="pBtns"></div>
+    <button class="big hidden" id="pSend" disabled>Kirim jawaban</button>
   </section>
 
   <section id="p-sent" data-screen class="center hidden">
@@ -70,6 +72,6 @@
     <div id="endTeam" style="font-size:1.2rem"></div>
   </section>
 </div>
-<script type="module" src="player.js?v=14"></script>
+<script type="module" src="player.js?v=15"></script>
 </body>
 </html>

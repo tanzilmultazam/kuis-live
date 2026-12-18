@@ -25,6 +25,34 @@ export function pickQuestions(qs, n, used = {}, rotate = true) {
   return { picked: pick.sort((a, b) => a.i - b.i).map((x) => x.q), used: newUsed, fresh };
 }
 
+/* ---------- PG lebih dari satu jawaban ----------
+ q.correct berupa larik indeks (mis. [0, 2]) untuk soal lebih dari satu jawaban, angka untuk soal satu jawaban.
+ Jawaban dikirim sebagai bitmask (A=1, B=2, C=4, D=8). Nilai soal = max(0, kunci terpilih - pengecoh terpilih) / jumlah kunci,
+ sehingga kunci yang tidak dipilih maupun pengecoh yang dipilih sama-sama mengurangi nilai. */
+export const isMulti = (q) => Array.isArray(q.correct);
+export const keysOf = (q) => isMulti(q) ? q.correct : [q.correct];
+export const keyMask = (q) => keysOf(q).reduce((m, i) => m | (1 << i), 0);
+const bits = (m) => { let n = 0; for (; m; m &= m - 1) n++; return n; };
+export const maskLetters = (m, n = 4) => LETTERS.slice(0, n).filter((_, i) => m & (1 << i)).join("");
+export function answerFrac(q, c) {
+  if (!Number.isInteger(c)) return 0;
+  if (!isMulti(q)) return c === q.correct ? 1 : 0;
+  const all = (1 << q.options.length) - 1, k = keyMask(q);
+  if (c <= 0 || c > all) return 0;
+  return Math.max(0, bits(c & k) - bits(c & ~k & all)) / q.correct.length;
+}
+// Tugas mandiri: kunci tersimpan {c, multi}; c = indeks (satu jawaban) atau bitmask (lebih dari satu jawaban)
+export function keyFrac(c, key, n = 4) {
+  if (!key || !Number.isInteger(c)) return 0;
+  if (!key.multi) return c === key.c ? 1 : 0;
+  const all = (1 << n) - 1;
+  if (c <= 0 || c > all) return 0;
+  return Math.max(0, bits(c & key.c) - bits(c & ~key.c & all)) / bits(key.c);
+}
+export const answerLabel = (q, c) => q.tf ? ["B", "S"][c] ?? "-" : isMulti(q) ? maskLetters(c, q.options.length) || "-" : LETTERS[c] ?? "-";
+export const keyLabel = (q) => q.tf ? ["B", "S"][q.correct] : keysOf(q).map((i) => LETTERS[i]).join("");
+export const fmtNum = (x) => String(Math.round(x * 100) / 100).replace(".", ",");
+
 export function points(elapsedMs, limitMs) {
   const f = Math.min(Math.max(elapsedMs / limitMs, 0), 1);
   return Math.round(1000 * (1 - f / 2));
@@ -32,7 +60,7 @@ export function points(elapsedMs, limitMs) {
 
 /* ---------- Parser soal ----------
  Format 1 (Benar/Salah): pernyataan ; kunci (B/S/Benar/Salah) ; penjelasan(opsional)
- Format 2 (Pilihan ganda): soal ; opsi A ; opsi B ; opsi C ; opsi D ; kunci (A-D) ; penjelasan(opsional)
+ Format 2 (Pilihan ganda): soal ; opsi A ; opsi B ; opsi C ; opsi D ; kunci (A-D, atau mis. AC untuk lebih dari satu jawaban) ; penjelasan(opsional)
  Pemisah: tab (tempel dari Excel), titik koma, atau koma. Baris diawali # diabaikan. */
 function splitLine(line, d) {
   const out = []; let cur = "", q = false;
@@ -71,12 +99,14 @@ export function parseQuestions(text) {
       return;
     }
     const opts = c.slice(1, 5).filter((x) => x !== "");
-    const key = (c[5] || "").toUpperCase().trim();
-    const ci = LETTERS.indexOf(key);
-    if (!c[0] || opts.length < 2 || ci < 0 || ci >= opts.length) { errs.push(`Baris ${i + 1}: format tidak dikenali`); return; }
+    const key = (c[5] || "").toUpperCase().replace(/[\s,;&+/]|DAN/g, "");
+    const ks = [...new Set(key.split(""))].map((x) => LETTERS.indexOf(x)).sort();
+    if (!c[0] || opts.length < 2 || !ks.length || ks.some((x) => x < 0 || x >= opts.length)) { errs.push(`Baris ${i + 1}: format tidak dikenali`); return; }
+    if (ks.length > 1 && opts.length < 3) { errs.push(`Baris ${i + 1}: soal lebih dari satu jawaban butuh minimal 3 opsi`); return; }
+    if (ks.length > 1 && ks.length >= opts.length) { errs.push(`Baris ${i + 1}: kunci tidak boleh semua opsi (sisakan minimal satu pengecoh)`); return; }
     const t = parseTime(c[7]);
     if (t === false) { errs.push(`Baris ${i + 1}: waktu harus angka 5-300 (detik)`); return; }
-    qs.push({ text: c[0], options: opts, correct: ci, expl: c[6] || "", tf: false, ...(t ? { time: t } : {}) });
+    qs.push({ text: c[0], options: opts, correct: ks.length > 1 ? ks : ks[0], expl: c[6] || "", tf: false, ...(t ? { time: t } : {}) });
   });
   if (errs.length) throw new Error(errs.slice(0, 5).join("\n"));
   if (!qs.length) throw new Error("Tidak ada soal yang valid.");
@@ -88,11 +118,13 @@ export function parseQuestions(text) {
 export function lengthBias(qs) {
   const mc = qs.map((q, i) => ({ q, i })).filter(({ q }) => !q.tf && q.options.length >= 3);
   const hits = mc.filter(({ q }) => {
-    const L = q.options.map((o) => o.length), k = L[q.correct];
-    const other = Math.max(...L.filter((_, j) => j !== q.correct));
+    const L = q.options.map((o) => o.length), ks = keysOf(q);
+    const k = Math.min(...ks.map((j) => L[j])); // lebih dari satu jawaban: kunci terpendek pun lebih panjang dari semua pengecoh
+    const other = Math.max(...L.filter((_, j) => !ks.includes(j)));
     return k > other * 1.1; // kunci jelas lebih panjang (>10%) dari opsi lain
   }).map(({ i }) => i + 1);
-  const expected = mc.reduce((s, { q }) => s + 1 / q.options.length, 0);
+  const comb = (n, r) => { let x = 1; for (let i = 0; i < r; i++) x = x * (n - i) / (i + 1); return x; };
+  const expected = mc.reduce((s, { q }) => s + 1 / comb(q.options.length, keysOf(q).length), 0);
   const warn = mc.length >= 4 && hits.length >= 3 && hits.length > expected + 0.2 * mc.length;
   return { n: mc.length, hits, warn };
 }
@@ -123,6 +155,11 @@ export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
 #
 # FORMAT 1, Benar/Salah:   pernyataan ; B atau S ; penjelasan ; waktu
 # FORMAT 2, Pilihan ganda: soal ; opsi A ; opsi B ; opsi C ; opsi D ; kunci (A-D) ; penjelasan ; waktu
+#   - Lebih dari satu jawaban benar: tulis semua huruf kunci tanpa spasi, mis. AC atau ABD.
+#     Mahasiswa memilih beberapa opsi lalu menekan Kirim (jumlah kunci tidak diberitahukan).
+#     Nilai soal = (kunci terpilih - pengecoh terpilih) / jumlah kunci, minimal 0.
+#     Contoh kunci AC: pilih A+C = 1; pilih A saja = 0,5; pilih A+C+B = 0,5; pilih A+B = 0.
+#     Butuh minimal 3 opsi dan minimal satu pengecoh (kunci tidak boleh semua opsi).
 #   - Kolom waktu (detik, 5-300) boleh dikosongkan: soal itu memakai waktu dari pengaturan sesi.
 #     Contoh: soal kasus 30, soal Benar/Salah pendek 10.
 #   - Boleh 2-4 opsi; kosongkan kolom opsi yang tidak dipakai, kolom kunci tetap di posisi ke-6.
@@ -132,6 +169,8 @@ export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
 # KAIDAH MUTU SOAL (agar tidak bisa ditebak):
 #   1. Panjang keempat opsi setara (selisih maksimal ±20%). Kunci JANGAN selalu opsi terpanjang atau terlengkap.
 #   2. Sebar posisi kunci: A, B, C, D masing-masing ±25%, tanpa pola berurutan.
+#      Soal lebih dari satu jawaban: variasikan jumlah kunci (2 atau 3) dan jangan selalu
+#      opsi-opsi terpanjang yang menjadi kunci.
 #   3. Pengecoh masuk akal: miskonsepsi yang nyata, bukan pernyataan absurd.
 #   4. Hindari kata mutlak (selalu, tidak pernah, mustahil) hanya pada pengecoh.
 #   5. Benar/Salah: jumlah B dan S seimbang; hindari kata mutlak sebagai petunjuk jawaban S.
@@ -144,6 +183,7 @@ export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
 # CONTOH (hapus tanda # di depan untuk memakainya):
 # Fungsi hash mengenkripsi isi transaksi.;S;Salah. Hash menjaga integritas, bukan kerahasiaan.;10
 # Finalitas pada Proof of Work bersifat;Langsung final setelah satu blok ditambang;Probabilistik dan makin kuat seiring blok baru;Ditentukan oleh suara mayoritas validator;Final setelah disahkan oleh pengembang inti;B;Peluang pembatalan menurun seiring bertambahnya blok.;20
+# Sifat yang dijaga fungsi hash kriptografis adalah;Tahan tabrakan;Dapat dibalik dengan kunci privat;Keluaran berubah besar bila masukan berubah sedikit;Panjang keluaran mengikuti panjang masukan;AC;Hash tahan tabrakan dan berefek longsoran, tetapi tidak dapat dibalik dan panjangnya tetap.;25
 soal;A;B;C;D;kunci;penjelasan;waktu
 `;
 
@@ -154,17 +194,18 @@ Salin teks di bawah ke chat baru, lalu lampirkan bab/materi sumbernya.
 
 ---
 
-Buatkan soal post-test untuk aplikasi Kuis Live dari materi terlampir: [JUMLAH] soal [Benar/Salah | pilihan ganda 4 opsi | campuran], tingkat [pemahaman/penerapan kasus], untuk mahasiswa S1 Ilmu Hukum.
+Buatkan soal post-test untuk aplikasi Kuis Live dari materi terlampir: [JUMLAH] soal [Benar/Salah | pilihan ganda 4 opsi | pilihan ganda lebih dari satu jawaban | campuran], tingkat [pemahaman/penerapan kasus], untuk mahasiswa S1 Ilmu Hukum.
 
 Format keluaran: satu blok kode CSV, pemisah titik koma, tanpa teks lain di dalam blok. Baris pertama adalah judul kolom.
 - Benar/Salah: \`pernyataan;B atau S;penjelasan;waktu\`
 - Pilihan ganda: \`soal;opsi A;opsi B;opsi C;opsi D;kunci A-D;penjelasan;waktu\`
+- Pilihan ganda lebih dari satu jawaban: format sama, kolom kunci berisi semua huruf kunci tanpa spasi (mis. \`AC\` atau \`ABD\`). Wajib minimal satu pengecoh. Kalimat soal memberi tahu bahwa jawaban bisa lebih dari satu, tanpa menyebut jumlahnya.
 - Kolom waktu dalam detik (5–300): sekitar 10 untuk Benar/Salah pendek, 20 untuk pilihan ganda biasa, 30 untuk soal kasus. Boleh dikosongkan.
 - Teks yang mengandung titik koma diapit tanda kutip ganda.
 
 Kaidah mutu (wajib, periksa ulang sebelum menjawab):
 1. Keempat opsi memiliki panjang setara (selisih maksimal ±20% jumlah karakter). Kunci TIDAK boleh menjadi opsi terpanjang atau paling lengkap secara sistematis; pada kurang dari sepertiga soal kunci boleh menjadi opsi terpanjang.
-2. Posisi kunci tersebar merata (A, B, C, D masing-masing ±25%), tanpa pola.
+2. Posisi kunci tersebar merata (A, B, C, D masing-masing ±25%), tanpa pola. Pada soal lebih dari satu jawaban, variasikan jumlah kunci (2 atau 3) dan kombinasinya; kunci tidak boleh secara sistematis menjadi opsi-opsi terpanjang.
 3. Pengecoh berupa miskonsepsi yang masuk akal, setara gaya bahasanya dengan kunci, tidak absurd.
 4. Kata mutlak (selalu, mustahil, sepenuhnya, otomatis) tidak hanya muncul pada pengecoh atau pada pernyataan bernilai S.
 5. Benar/Salah: jumlah B dan S seimbang.

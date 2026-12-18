@@ -38,7 +38,7 @@
           "$q": {
             "$uid": {
               ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('games/' + $pin + '/players/' + $uid).exists() && root.child('games/' + $pin + '/state/phase').val() === 'question' && root.child('games/' + $pin + '/state/qKey').val() === $q",
-              ".validate": "newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() < root.child('games/' + $pin + '/state/nOpt').val() && newData.child('at').val() === now && now <= root.child('games/' + $pin + '/state/startAt').val() + root.child('games/' + $pin + '/state/limitMs').val() + 1000"
+              ".validate": "newData.child('c').isNumber() && ((newData.child('c').val() >= 0 && newData.child('c').val() < root.child('games/' + $pin + '/state/nOpt').val()) || (root.child('games/' + $pin + '/state/multi').val() === true && newData.child('c').val() >= 1 && newData.child('c').val() < 16)) && newData.child('at').val() === now && now <= root.child('games/' + $pin + '/state/startAt').val() + root.child('games/' + $pin + '/state/limitMs').val() + 1000"
             }
           }
         }
@@ -103,7 +103,7 @@
             ".read": "auth != null && auth.uid === $uid",
             "$i": {
               ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('tasks/' + $tid + '/opens/' + $uid + '/' + $i).exists()",
-              ".validate": "newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() < 4 && newData.child('at').val() === now && now <= root.child('tasks/' + $tid + '/opens/' + $uid + '/' + $i).val() + root.child('tasks/' + $tid + '/qs/' + $i + '/lim').val() * 1000 + 2000"
+              ".validate": "newData.child('c').isNumber() && ((newData.child('c').val() >= 0 && newData.child('c').val() < 4) || (root.child('tasks/' + $tid + '/qs/' + $i + '/multi').val() === true && newData.child('c').val() >= 1 && newData.child('c').val() < 16)) && newData.child('at').val() === now && now <= root.child('tasks/' + $tid + '/opens/' + $uid + '/' + $i).val() + root.child('tasks/' + $tid + '/qs/' + $i + '/lim').val() * 1000 + 2000"
             }
           }
         },

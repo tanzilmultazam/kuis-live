@@ -1,5 +1,5 @@
 import { connect, mode, TS } from "./db.js?v=7";
-import { $, esc, show, SHAPES } from "./common.js?v=12";
+import { $, esc, show, SHAPES } from "./common.js?v=13";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -134,12 +134,18 @@ function render() {
       $("#pText").classList.toggle("hidden", !s.text);
       box.className = "pbtns n" + s.nOpt + (opts ? " withtext" : "");
       box.innerHTML = Object.values(s.labels || {}).map((l, i) => `<button class="pbtn c${i}" data-i="${i}"><span>${SHAPES[i]} ${esc(l)}</span>${opts ? `<span class="otext">${esc(opts[i])}</span>` : ""}</button>`).join("");
-      box.querySelectorAll("button").forEach((b) => (b.onclick = () => answer(s.qKey, Number(b.dataset.i))));
+      // lebih dari satu jawaban: tombol menjadi pilihan (toggle), dikirim sebagai bitmask lewat tombol Kirim
+      $("#pMulti").classList.toggle("hidden", !s.multi);
+      $("#pSend").classList.toggle("hidden", !s.multi); $("#pSend").disabled = true;
+      box.querySelectorAll("button").forEach((b) => (b.onclick = s.multi
+        ? () => { b.classList.toggle("picked"); const m = pickedMask(); $("#pSend").disabled = !m; }
+        : () => answer(s.qKey, Number(b.dataset.i))));
+      $("#pSend").onclick = () => { const m = pickedMask(); if (m) answer(s.qKey, m); };
     }
     const upd = () => {
       const left = Math.max(0, s.startAt + s.limitMs - (Date.now() + db.serverOffset()));
       $("#pCount").textContent = Math.ceil(left / 1000);
-      if (left <= 0) { clearInterval(tick); box.querySelectorAll("button").forEach((b) => (b.disabled = true)); }
+      if (left <= 0) { clearInterval(tick); box.querySelectorAll("button").forEach((b) => (b.disabled = true)); $("#pSend").disabled = true; }
     };
     upd(); tick = setInterval(upd, 100);
     return show("p-q");
@@ -150,6 +156,7 @@ function render() {
     const l = myScore && myScore.last;
     if (!l || !l.answered) { $("#resHead").innerHTML = `<span class="badc">Tidak menjawab</span>`; $("#resPts").textContent = "+0"; }
     else if (l.ok) { $("#resHead").innerHTML = `<span class="okc">Benar!</span>`; $("#resPts").textContent = `+${l.pts}`; }
+    else if (l.part) { $("#resHead").innerHTML = `<span class="okc">Sebagian benar</span>`; $("#resPts").textContent = `+${l.pts}`; }
     else { $("#resHead").innerHTML = `<span class="badc">Salah</span>`; $("#resPts").textContent = "+0"; }
     $("#resRank").textContent = myScore ? `Skor ${myScore.score} · peringkat ${myScore.rank} dari ${myScore.of}` : "";
     $("#resTeam").textContent = t ? `${teamLine}${t.allOk === false ? " · ada anggota yang salah" : ""}` : "";
@@ -157,12 +164,13 @@ function render() {
   }
   if (s.phase === "end") {
     $("#endRank").textContent = t ? `Kelompok #${t.rank}` : myScore ? `#${myScore.rank}` : "-";
-    $("#endScore").textContent = myScore ? `${myScore.score} poin pribadi · ${myScore.correct}/${s.total} benar` : "";
+    $("#endScore").textContent = myScore ? `${myScore.score} poin pribadi · ${String(Math.round(myScore.correct * 100) / 100).replace(".", ",")}/${s.total} benar` : "";
     $("#endTeam").textContent = teamLine;
     return show("p-end");
   }
 }
 
+const pickedMask = () => [...document.querySelectorAll("#pBtns .picked")].reduce((m, b) => m | (1 << Number(b.dataset.i)), 0);
 async function answer(qKey, i) {
   if (answeredKey === qKey) return;
   answeredKey = qKey; show("p-sent");

@@ -34,10 +34,10 @@ games/{pin}/host         uid dosen pembuat sesi             hanya email dosen ya
 games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [text, options], [correct], [teams] (lobi, mode kelompok)}
 games/{pin}/players/{uid}  {name: "Nama / NIM", at, [team]}   ditulis mahasiswa sendiri; ubah/hapus (keluar) hanya saat fase lobby
 games/{pin}/nims/{nim}     uid pemilik NIM (satu NIM satu perangkat per sesi); hanya pemilik yang bisa menghapus, dosen lewat cascade
-games/{pin}/answers/{qKey}/{uid}  {c, at}                    sekali, hanya saat soal aktif, at = waktu server
+games/{pin}/answers/{qKey}/{uid}  {c, at}                    sekali, hanya saat soal aktif, at = waktu server; c = indeks, atau bitmask 1-15 bila state.multi
 games/{pin}/scores/{uid} {name, score, correct, rank, of, last, [team: {k, score, rank, of, allOk}]}  ditulis dosen
 tasks/{tid}/meta         {title, course, mode: latihan|ujian, openAt, deadline, n, total, limit, nim, reveal, toRekap, created, [graded], [rekapId]}  terbaca semua yang login
-tasks/{tid}/qs/{i}       {text, options, tf, lim}   tanpa kunci; terbaca mahasiswa hanya setelah opens/{uid}/{i} ditulis (dan sampai deadline+10 menit, atau setelah deadline bila reveal)
+tasks/{tid}/qs/{i}       {text, options, tf, lim, [multi]}   tanpa kunci; terbaca mahasiswa hanya setelah opens/{uid}/{i} ditulis (dan sampai deadline+10 menit, atau setelah deadline bila reveal)
 tasks/{tid}/keys/{i}     {c, expl}                  dosen; Latihan: mahasiswa setelah menjawab soal itu; Ujian+reveal: setelah deadline bila sudah fin
 tasks/{tid}/nims/{nim}   uid (sekali, satu NIM satu pengerjaan)
 tasks/{tid}/subs/{uid}   {name, nim, pick: {i: posisi}, code, start}   sekali, hanya dalam jendela openAt..deadline
@@ -68,6 +68,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 
 - Benar/Salah: `pernyataan ; B/S ; penjelasan`
 - Pilihan ganda (2–4 opsi): `soal ; A ; B ; C ; D ; kunci A-D ; penjelasan`
+- Pilihan ganda lebih dari satu jawaban: kolom kunci berisi beberapa huruf (`AC`, `A,C`, `A dan C`). Minimal 3 opsi dan minimal satu pengecoh. Di memori `q.correct` berupa larik (`[0,2]`), lihat `isMulti/keysOf/answerFrac/keyFrac` di `common.js`. Jawaban dikirim sebagai bitmask (A=1, B=2, C=4, D=8) lewat tombol *Kirim*; `state.multi = true` (live) atau `qs/{i}/multi` + `keys/{i} = {c: bitmask, multi: true}` (tugas). Nilai soal = max(0, kunci terpilih − pengecoh terpilih) / jumlah kunci; poin live = poin kecepatan × nilai itu; `correct` dan `perQ` bisa pecahan (CSV memakai koma desimal). Jumlah kunci tidak diberitahukan ke mahasiswa.
 - Kolom terakhir opsional `waktu` (detik, 5-300) untuk waktu per soal: B/S kolom ke-4, PG kolom ke-8. Kosong = waktu sesi. `qLimit(q)` di `host.js` memakai nilai ini untuk hitung mundur, `state.limitMs`, batas terlambat, dan poin.
 - Teks yang mengandung `;` diapit tanda kutip ganda. Baris diawali `#` diabaikan. Baris judul `soal;...` dilewati.
 - Template (format + kaidah mutu soal) dan prompt AI pembuat soal dibuat di browser dari `TEMPLATE` dan `PROMPT` di `common.js`, tombol *Unduh template soal* dan *Unduh prompt AI*.
@@ -84,6 +85,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 ## Analisis butir soal
 
 - Di layar Hasil akhir: p (proporsi benar), D (atas 27% - bawah 27%), sebaran jawaban, catatan otomatis (D negatif, daya beda rendah, terlalu mudah/sulit, pengecoh tak dipilih). Bisa diunduh CSV.
+- Soal lebih dari satu jawaban: p memakai nilai sebagian; sebaran menghitung tiap huruf yang dipilih (satu peserta bisa menyumbang ke beberapa huruf). `lengthBias()` menandai soal multi bila kunci terpendek pun lebih panjang dari semua pengecoh.
 - `tfCue()` di `common.js`: peringatan bila pernyataan B/S berkata mutlak hampir selalu berkunci S. Digabung dengan `lengthBias()` di `qualityWarnings()`.
 
 ## Mode kelompok
@@ -115,6 +117,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - Dari bank soal: *Jadikan tugas* → mode (Latihan/Ujian), dibuka, deadline, jumlah soal per mahasiswa, waktu per soal, wajib NIM, masuk rekap, (Ujian) tampilkan kunci setelah deadline. Soal dan kunci disalin ke `tasks/{tid}` (beku; edit bank tidak mengubah tugas).
 - HP memilih N soal acak (`pick`), mengacak opsi per mahasiswa (benih = kode + nomor soal, stabil saat dimuat ulang), membuka soal satu per satu. Penilaian tidak pernah di HP untuk Ujian.
 - Penilaian (`gradeTask`) berjalan otomatis di layar dosen untuk tugas yang lewat deadline dan belum `graded`; hanya posisi < n yang dihitung (⚠ bila mahasiswa membuka lebih dari jatah). Hasil ke `results`, `byCode`, dan rekap (`toRekap`).
+- Soal selalu tampil di perangkat mahasiswa (tidak ada proyektor); pengaturan *Tampilkan soal di HP* hanya untuk kuis live.
 - Batas yang diketahui: tanpa server, mahasiswa yang mengakali aplikasi bisa menulis `pick` lebih dari n untuk melihat soal lain (tidak menambah nilai, ditandai ⚠). Soal tampil di HP, jadi bisa disalin; waktu per soal yang pendek mengurangi ini.
 - `window.kuisDemoDb` hanya ada di mode demo (pengait uji untuk memajukan deadline).
 

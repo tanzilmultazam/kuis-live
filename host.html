@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kuis Live - Layar Dosen</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 </head>
 <body>
@@ -40,7 +40,7 @@
           <input type="number" id="nPick" min="1" max="500" placeholder="semua" style="width:80px" title="Kosong = semua soal. Diisi, mis. 10 = ambil 10 soal acak dari kuis.">
         </label>
         <label class="row" style="gap:8px" title="Berlaku bila jumlah soal diisi: soal yang sudah keluar di sesi sebelumnya baru dipakai lagi setelah semua soal kebagian"><input type="checkbox" id="rotate" checked> Utamakan soal yang belum pernah keluar</label>
-        <label class="row" style="gap:8px"><input type="checkbox" id="showOnPhone"> Tampilkan soal di HP mahasiswa</label>
+        <label class="row" style="gap:8px"><input type="checkbox" id="showOnPhone"> Tampilkan soal di HP mahasiswa <span class="muted">(kuis live saja; tugas mandiri selalu menampilkan soal)</span></label>
         <label>Mode
           <select id="teams"><option value="0">Individu</option>
             <option value="2">Kelompok: 2</option><option value="3">Kelompok: 3</option><option value="4">Kelompok: 4</option><option value="5">Kelompok: 5</option>
@@ -101,6 +101,7 @@
         <label>Mode <select id="tkMode"><option value="latihan">Latihan (kunci langsung tampil)</option><option value="ujian">Ujian (nilai setelah deadline, tanpa kunci)</option></select></label>
       </div>
       <p class="muted" id="tkModeInfo"></p>
+      <p class="muted">Soal dan opsi selalu tampil di perangkat mahasiswa (tidak ada proyektor), terlepas dari pengaturan <i>Tampilkan soal di HP</i>. Soal dibuka satu per satu dengan waktu per soal untuk membatasi salin ke AI.</p>
       <div class="row settings">
         <label>Dibuka <input type="datetime-local" id="tkOpen"></label>
         <label>Deadline <input type="datetime-local" id="tkDeadline"></label>
@@ -191,6 +192,7 @@
     <div class="row spread"><div class="muted" id="qNum"></div><div class="big-count" id="countdown"></div><div class="muted"><span id="nAns">0</span> menjawab</div></div>
     <div class="timer"><div id="timerBar"></div></div>
     <div class="qtext" id="qText"></div>
+    <div class="multinote hidden" id="qMulti">Jawaban bisa lebih dari satu: pilih semua yang benar, lalu tekan Kirim.</div>
     <div class="opts" id="qOpts"></div>
   </section>
 
@@ -237,6 +239,6 @@
       <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=23"></script>
+<script type="module" src="host.js?v=24"></script>
 </body>
 </html>

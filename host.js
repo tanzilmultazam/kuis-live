@@ -1,7 +1,7 @@
 import { connect, mode, TS } from "./db.js?v=7";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT, pickQuestions } from "./common.js?v=12";
-import { initRekap, nimOf } from "./rekap.js?v=11";
-import { initTasks } from "./tasks.js?v=2";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT, pickQuestions, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=13";
+import { initRekap, nimOf } from "./rekap.js?v=12";
+import { initTasks } from "./tasks.js?v=3";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -187,7 +187,7 @@ function shuffleQuiz(qs, byQ, byOpt) {
   if (byOpt) out = out.map((q) => {
     if (q.tf) return q;
     const order = shuffled(q.options.map((_, i) => i));
-    return { ...q, options: order.map((i) => q.options[i]), correct: order.indexOf(q.correct) };
+    return { ...q, options: order.map((i) => q.options[i]), correct: isMulti(q) ? q.correct.map((k) => order.indexOf(k)).sort() : order.indexOf(q.correct) };
   });
   return out;
 }
@@ -327,6 +327,7 @@ function showQuestion() {
   const q = Q[idx];
   $("#qNum").textContent = `Soal ${idx + 1} dari ${Q.length}`;
   $("#qText").textContent = q.text;
+  $("#qMulti").classList.toggle("hidden", !isMulti(q));
   $("#qOpts").innerHTML = q.options.map((o, i) => `<div class="opt c${i}"><span class="shape">${SHAPES[i]}</span>${esc(o)}</div>`).join("");
   $("#nAns").textContent = "0"; $("#countdown").textContent = qLimit(q) / 1000;
   $("#timerBar").style.width = "100%";
@@ -340,7 +341,7 @@ async function nextQuestion() {
   showQuestion();
   await db.set(`${G()}/state`, {
     phase: "question", idx, qKey, total: Q.length, limitMs: qLimit(q), nOpt: q.options.length,
-    labels: q.tf ? ["BENAR", "SALAH"] : LETTERS.slice(0, q.options.length), startAt: TS,
+    labels: q.tf ? ["BENAR", "SALAH"] : LETTERS.slice(0, q.options.length), startAt: TS, ...(isMulti(q) ? { multi: true } : {}),
     ...(showText ? { text: q.text, options: q.tf ? null : q.options } : {}),
   });
   curStart = await db.get(`${G()}/state/startAt`);
@@ -379,18 +380,21 @@ async function endQuestion() {
     let ok = false, pts = 0, answered = false;
     r.ans = r.ans || []; r.sec = r.sec || [];
     r.ans[idx] = "-"; r.sec[idx] = "";
-    if (a && typeof a.c === "number") {
+    let frac = 0;
+    if (a && Number.isInteger(a.c)) {
       const el = a.at - curStart;
       if (el <= qLimit(q) + 500) {
-        answered = true; dist[a.c] = (dist[a.c] || 0) + 1;
-        r.ans[idx] = q.tf ? ["B", "S"][a.c] : LETTERS[a.c];
+        answered = true;
+        q.options.forEach((_, i) => { if (isMulti(q) ? a.c & (1 << i) : a.c === i) dist[i]++; });
+        r.ans[idx] = answerLabel(q, a.c);
         r.sec[idx] = (Math.max(0, el) / 1000).toFixed(1).replace(".", ",");
-        ok = a.c === q.correct;
-        if (ok) { pts = points(el, qLimit(q)); r.correct++; r.timeMs += Math.max(0, el); }
+        frac = answerFrac(q, a.c); ok = frac === 1;
+        // lebih dari satu jawaban: poin dan jumlah benar sebanding dengan nilai sebagian
+        if (frac > 0) { pts = Math.round(points(el, qLimit(q)) * frac); r.correct = Math.round((r.correct + frac) * 1000) / 1000; r.timeMs += Math.max(0, el); }
       }
     }
-    r.score += pts; r.perQ[idx] = ok ? 1 : 0;
-    r._last = { ok, pts, answered };
+    r.score += pts; r.perQ[idx] = Math.round(frac * 1000) / 1000;
+    r._last = { ok, pts, answered, ...(frac > 0 && frac < 1 ? { part: true } : {}) };
   }
   if (nTeams) scoreTeams();
   const ranked = ranking(), tr = teamRanking();
@@ -404,7 +408,8 @@ async function endQuestion() {
 
   $("#rNum").textContent = `Soal ${idx + 1} dari ${Q.length}`;
   $("#rText").textContent = q.text;
-  $("#rOpts").innerHTML = q.options.map((o, i) => `<div class="opt c${i} ${i === q.correct ? "" : "dim"}"><span class="shape">${i === q.correct ? "✔" : SHAPES[i]}</span>${esc(o)}</div>`).join("");
+  const ks = keysOf(q);
+  $("#rOpts").innerHTML = q.options.map((o, i) => `<div class="opt c${i} ${ks.includes(i) ? "" : "dim"}"><span class="shape">${ks.includes(i) ? "✔" : SHAPES[i]}</span>${esc(o)}</div>`).join("");
   const mx = Math.max(1, ...dist);
   $("#rBar").innerHTML = dist.map((n, i) => `<div class="c${i}" style="height:${28 + n / mx * 140}px">${n}</div>`).join("");
   $("#rExpl").textContent = q.expl || "";
@@ -479,14 +484,14 @@ async function finish() {
   renderAnalysis();
   const tr = teamRanking();
   const podiumOf = nTeams ? tr.map((t) => ({ name: `Kelompok ${t.k}`, score: t.score, sub: `${t.correct}/${Q.length} soal semua benar · ${t.members} org` }))
-    : ranked.map((r) => ({ name: r.name, score: r.score, sub: `${r.correct}/${Q.length} benar` }));
+    : ranked.map((r) => ({ name: r.name, score: r.score, sub: `${fmtNum(r.correct)}/${Q.length} benar` }));
   const p = [podiumOf[1], podiumOf[0], podiumOf[2]];
   $("#podium").innerHTML = p.map((r, i) => r ? `<div class="p${[2, 1, 3][i]}"><div style="font-size:2rem">${["🥈", "🥇", "🥉"][i]}</div><b>${esc(r.name)}</b><div>${r.score} poin</div><div class="muted">${esc(r.sub)}</div></div>` : "").join("");
   ["#finalTeamHead", "#finalTeam", "#finalIndHead"].forEach((id) => $(id).classList.toggle("hidden", !nTeams));
   $("#finalTeam").innerHTML = `<tr><th>#</th><th>Kelompok</th><th>Skor</th><th>Soal semua benar</th><th>Anggota</th></tr>` +
     tr.map((t, i) => `<tr><td>${i + 1}</td><td>Kelompok ${t.k}</td><td>${t.score}</td><td>${t.correct}/${Q.length}</td><td>${esc(memberNames(t.k).join(", "))}</td></tr>`).join("");
   $("#final").innerHTML = `<tr><th>#</th><th>Nama / NIM</th>${nTeams ? "<th>Kelompok</th>" : ""}<th>Skor</th><th>Benar</th><th>Nilai (0-100)</th></tr>` +
-    ranked.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td>${nTeams ? `<td>${r.team || "-"}</td>` : ""}<td>${r.score}</td><td>${r.correct}/${Q.length}</td><td>${Math.round(r.correct / Q.length * 100)}</td></tr>`).join("");
+    ranked.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td>${nTeams ? `<td>${r.team || "-"}</td>` : ""}<td>${r.score}</td><td>${fmtNum(r.correct)}/${Q.length}</td><td>${Math.round(r.correct / Q.length * 100)}</td></tr>`).join("");
   $("#saveBox").classList.toggle("hidden", !allowed);
   rekap.prefillSave(curCourse);
   show("s-end");
@@ -497,9 +502,9 @@ $("#btnCsv").onclick = () => {
   const K = nTeams ? ["Kelompok"] : [], KE = nTeams ? [""] : [];
   const head = ["Peringkat", "Nama/NIM", ...K, "Skor", "Jumlah benar", "Nilai 0-100", ...Q.map((_, i) => "S" + (i + 1)),
     ...Q.map((_, i) => "J" + (i + 1)), ...Q.map((_, i) => "W" + (i + 1) + " (detik)")];
-  const rows = ranked.map((r, i) => [i + 1, r.name, ...(nTeams ? [r.team || ""] : []), r.score, r.correct, Math.round(r.correct / Q.length * 100), ...Q.map((_, j) => r.perQ[j] ?? 0),
+  const rows = ranked.map((r, i) => [i + 1, r.name, ...(nTeams ? [r.team || ""] : []), r.score, fmtNum(r.correct), Math.round(r.correct / Q.length * 100), ...Q.map((_, j) => fmtNum(r.perQ[j] ?? 0)),
     ...Q.map((_, j) => (r.ans && r.ans[j]) || "-"), ...Q.map((_, j) => (r.sec && r.sec[j]) || "")]);
-  const keyRow = ["", "KUNCI", ...KE, "", "", "", ...Q.map(() => ""), ...Q.map((q) => q.tf ? ["B", "S"][q.correct] : LETTERS[q.correct]), ...Q.map(() => "")];
+  const keyRow = ["", "KUNCI", ...KE, "", "", "", ...Q.map(() => ""), ...Q.map((q) => keyLabel(q)), ...Q.map(() => "")];
   const teamRows = nTeams ? [[], ["Peringkat kelompok", "Kelompok", "Skor kelompok", "Soal semua benar", "Jumlah anggota", "Anggota", ...Q.map((_, i) => "S" + (i + 1))],
     ...teamRanking().map((t, i) => [i + 1, t.k, t.score, t.correct, t.members, memberNames(t.k).join(", "), ...Q.map((_, j) => t.perQ[j] ?? 0)])] : [];
   const csv = [head, ...rows, keyRow, ...teamRows].map((row) => row.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n");
@@ -600,15 +605,16 @@ function itemStats() {
   return Q.map((q, j) => {
     const labels = q.tf ? ["B", "S"] : LETTERS.slice(0, q.options.length);
     const cnt = Object.fromEntries([...labels, "-"].map((l) => [l, 0]));
-    rs.forEach((r) => { const a = (r.ans && r.ans[j]) || "-"; cnt[a] = (cnt[a] || 0) + 1; });
-    const p = pOf(rs, j), D = pOf(up, j) - pOf(lo, j), key = labels[q.correct];
+    // lebih dari satu jawaban: hitung per huruf yang dipilih (satu peserta bisa menyumbang ke beberapa huruf)
+    rs.forEach((r) => { const a = (r.ans && r.ans[j]) || "-"; (a === "-" || q.tf ? [a] : a.split("")).forEach((l) => (cnt[l] = (cnt[l] || 0) + 1)); });
+    const p = pOf(rs, j), D = pOf(up, j) - pOf(lo, j), key = keyLabel(q);
     const flags = [];
     if (n) {
       if (D < 0) flags.push("D negatif: cek kunci");
       else if (D < 0.2) flags.push("daya beda rendah");
       if (p > 0.9) flags.push("terlalu mudah");
       if (p < 0.25) flags.push("terlalu sulit / cek kunci");
-      const dead = labels.filter((l) => l !== key && cnt[l] / n < 0.05);
+      const dead = labels.filter((l) => !(q.tf ? l === key : key.includes(l)) && cnt[l] / n < 0.05);
       if (!q.tf && dead.length) flags.push(`pengecoh ${dead.join(", ")} hampir tak dipilih`);
     }
     return { j, q, labels, cnt, p, D, key, flags, n };
@@ -616,12 +622,12 @@ function itemStats() {
 }
 function renderAnalysis() {
   const st = itemStats(), n = Object.keys(res).length;
-  $("#anNote").textContent = `${n} peserta. p = proporsi benar (0,3-0,7 ideal); D = daya beda (≥0,3 baik, 0,2-0,3 cukup, <0,2 perlu perbaikan, negatif = cek kunci).` +
+  $("#anNote").textContent = `${n} peserta. p = proporsi benar (0,3-0,7 ideal); D = daya beda (≥0,3 baik, 0,2-0,3 cukup, <0,2 perlu perbaikan, negatif = cek kunci). Soal lebih dari satu jawaban: p memakai nilai sebagian, sebaran menghitung tiap huruf yang dipilih.` +
     (n < 20 ? " Peserta kurang dari 20: angka D belum stabil, baca sebagai petunjuk awal." : "");
   const f2 = (x) => x.toFixed(2).replace(".", ",");
   $("#anTable").innerHTML = `<tr><th>#</th><th>Soal</th><th>Kunci</th><th>p</th><th>D</th><th>Sebaran jawaban</th><th>Catatan</th></tr>` +
     st.map((x) => `<tr><td>${x.j + 1}</td><td class="antext" title="${esc(x.q.text)}">${esc(x.q.text)}</td><td>${x.key}</td><td>${f2(x.p)}</td><td>${f2(x.D)}</td>
-      <td style="white-space:nowrap">${[...x.labels, "-"].map((l) => `<span class="${l === x.key ? "okc" : ""}">${l === "-" ? "kosong" : l}:${x.cnt[l] || 0}</span>`).join(" ")}</td>
+      <td style="white-space:nowrap">${[...x.labels, "-"].map((l) => `<span class="${l !== "-" && (x.q.tf ? l === x.key : x.key.includes(l)) ? "okc" : ""}">${l === "-" ? "kosong" : l}:${x.cnt[l] || 0}</span>`).join(" ")}</td>
       <td>${x.flags.map((f) => `<span class="warnchip">${esc(f)}</span>`).join(" ")}</td></tr>`).join("");
 }
 $("#btnAnalysis").onclick = () => $("#analysis").classList.toggle("hidden");

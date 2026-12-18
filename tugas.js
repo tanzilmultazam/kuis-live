@@ -1,6 +1,6 @@
 // Layar mahasiswa untuk tugas mandiri (tugas.html?t={tid}). Lihat tasks.js untuk model data dan database.rules.json untuk penjaga.
 import { connect, mode, TS } from "./db.js?v=7";
-import { $, esc, show, SHAPES } from "./common.js?v=12";
+import { $, esc, show, SHAPES, keyFrac, fmtNum } from "./common.js?v=13";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -99,6 +99,8 @@ function openQuestion(k, i, q, at) {
   const perm = q.tf ? [0, 1] : permOf(opts.length, (sub.code || uid) + ":" + i);
   const box = $("#qBtns");
   box.className = "pbtns n" + opts.length + (q.tf ? "" : " withtext");
+  $("#qMulti").classList.toggle("hidden", !q.multi);
+  $("#qSend").classList.toggle("hidden", !q.multi); $("#qSend").disabled = true;
   box.innerHTML = perm.map((orig, pos) => `<button class="pbtn c${pos}" data-c="${orig}"><span>${SHAPES[pos]} ${q.tf ? opts[orig] : LET[pos]}</span>${q.tf ? "" : `<span class="otext">${esc(opts[orig])}</span>`}</button>`).join("");
   show("t-q");
   const end = at + q.lim * 1000;
@@ -110,20 +112,29 @@ function openQuestion(k, i, q, at) {
   clearInterval(tick); tick = setInterval(paint, 250); paint();
 }
 
+// lebih dari satu jawaban: tombol menjadi pilihan; dikirim sebagai bitmask indeks asli opsi
+const pickedMask = () => [...document.querySelectorAll("#qBtns .picked")].reduce((m, b) => m | (1 << Number(b.dataset.c)), 0);
+$("#qSend").onclick = () => { const m = pickedMask(); if (m && cur && !cur.done) submit(m); };
 $("#qBtns").onclick = async (e) => {
   const b = e.target.closest("[data-c]"); if (!b || !cur || cur.done) return;
+  if (cur.q.multi) { b.classList.toggle("picked"); $("#qSend").disabled = !pickedMask(); return; }
+  submit(Number(b.dataset.c));
+};
+async function submit(c) {
   cur.done = true; clearInterval(tick);
   box(false);
-  const c = Number(b.dataset.c), { i, q } = cur;
+  const { i, q } = cur;
   try { await db.set(P(`answers/${uid}/${i}`), { c, at: TS }); }
   catch { return feedback("⌛", "Waktu habis, jawaban tidak tercatat.", ""); }
   if (meta.mode !== "latihan") return resume();
   const key = await safeGet(P(`keys/${i}`));
   if (!key) return resume();
-  const label = (x) => (q.tf ? ["BENAR", "SALAH"][x] : Object.values(q.options || {})[x]);
-  feedback(c === key.c ? "✔" : "✖", c === key.c ? "Benar." : `Kurang tepat. Jawaban yang benar: <b>${esc(label(key.c))}</b>`, key.expl || "");
-};
-const box = (on) => document.querySelectorAll("#qBtns button").forEach((x) => (x.disabled = !on));
+  const f = keyFrac(c, key, q.tf ? 2 : Object.keys(q.options || {}).length);
+  feedback(f === 1 ? "✔" : f > 0 ? "½" : "✖", f === 1 ? "Benar." : `${f > 0 ? `Sebagian benar (nilai ${fmtNum(f)}).` : "Kurang tepat."} Jawaban yang benar: <b>${esc(labelOf(q, key))}</b>`, key.expl || "");
+}
+const optText = (q, x) => (q.tf ? ["BENAR", "SALAH"][x] : Object.values(q.options || {})[x]);
+const labelOf = (q, k) => k == null ? "-" : k.multi ? Object.values(q.options || {}).filter((_, j) => k.c & (1 << j)).join(" + ") : optText(q, k.c);
+const box = (on) => { document.querySelectorAll("#qBtns button").forEach((x) => (x.disabled = !on)); $("#qSend").disabled = true; };
 function timeUp() { box(false); feedback("⌛", "Waktu habis untuk soal ini.", ""); }
 function feedback(head, text, expl) {
   $("#fbHead").textContent = head; $("#fbText").innerHTML = text; $("#fbExpl").textContent = expl;
@@ -139,9 +150,9 @@ async function finish() {
   if (meta.mode === "latihan") {
     const answers = (await safeGet(P(`answers/${uid}`))) || {};
     let ok = 0;
-    for (const x of order) if (answers[x.i]) { const k = await safeGet(P(`keys/${x.i}`)); if (k && k.c === answers[x.i].c) ok++; }
+    for (const x of order) if (answers[x.i]) { const k = await safeGet(P(`keys/${x.i}`)); const q = await safeGet(P(`qs/${x.i}`)); ok += keyFrac(answers[x.i].c, k, q && q.options ? Object.keys(q.options).length : 4); }
     $("#doneHead").textContent = Math.round(ok / order.length * 100);
-    $("#doneText").innerHTML = `Latihan selesai. Benar <b>${ok}</b> dari ${order.length} soal.`;
+    $("#doneText").innerHTML = `Latihan selesai. Benar <b>${fmtNum(ok)}</b> dari ${order.length} soal.`;
   } else {
     $("#doneHead").textContent = "✔";
     $("#doneText").innerHTML = `Jawaban tersimpan. Nilai keluar setelah deadline (<b>${esc(fmt(meta.deadline))}</b>). Buka link ini lagi setelah itu untuk melihat nilai.`;
@@ -159,7 +170,7 @@ async function showResult() {
 }
 async function renderResult(r) {
   $("#doneHead").textContent = r.nilai;
-  $("#doneText").innerHTML = `${esc(r.name)}<br>Benar <b>${r.correct}</b> dari ${r.n} soal.`;
+  $("#doneText").innerHTML = `${esc(r.name)}<br>Benar <b>${fmtNum(r.correct)}</b> dari ${r.n} soal.`;
   $("#doneCode").innerHTML = "";
   if (meta.reveal && sub) { // kunci + pembahasan setelah deadline
     const answers = (await safeGet(P(`answers/${uid}`))) || {};
@@ -167,9 +178,8 @@ async function renderResult(r) {
     const rows = [];
     for (const [k, x] of ord.entries()) {
       const q = await safeGet(P(`qs/${x.i}`)), key = await safeGet(P(`keys/${x.i}`)); if (!q || !key) continue;
-      const lab = (c) => (c == null ? "-" : q.tf ? ["BENAR", "SALAH"][c] : Object.values(q.options || {})[c]);
-      const a = answers[x.i];
-      rows.push(`<div style="text-align:left;margin:10px 0"><b>${k + 1}.</b> ${esc(q.text)}<br>Jawaban Anda: ${esc(lab(a ? a.c : null))} ${a && a.c === key.c ? "✔" : "✖"}<br>Kunci: <b>${esc(lab(key.c))}</b>${key.expl ? `<div class="muted">${esc(key.expl)}</div>` : ""}</div>`);
+      const a = answers[x.i], f = a ? keyFrac(a.c, key, q.tf ? 2 : Object.keys(q.options || {}).length) : 0;
+      rows.push(`<div style="text-align:left;margin:10px 0"><b>${k + 1}.</b> ${esc(q.text)}<br>Jawaban Anda: ${esc(a ? labelOf(q, { c: a.c, multi: key.multi }) : "-")} ${f === 1 ? "✔" : f > 0 ? "½" : "✖"}<br>Kunci: <b>${esc(labelOf(q, key))}</b>${key.expl ? `<div class="muted">${esc(key.expl)}</div>` : ""}</div>`);
     }
     $("#doneCode").innerHTML = rows.join("");
   }

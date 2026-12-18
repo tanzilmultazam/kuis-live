@@ -4,7 +4,7 @@
 //       tasks/{tid}/keys/{i} {c, expl}                  (Latihan: terbaca setelah menjawab; Ujian: hanya dosen, atau setelah deadline bila reveal)
 //       subs/{uid} {name, nim, pick: {i: posisi}, code, start}, opens/{uid}/{i} = waktu server, answers/{uid}/{i} {c, at}, fin/{uid}
 //       results/{uid} dan byCode/{code} = {name, nilai, correct, n} ditulis dosen saat penilaian (otomatis setelah deadline).
-import { $, esc, parseQuestions } from "./common.js?v=12";
+import { $, esc, parseQuestions, isMulti, keyMask, keyFrac, fmtNum } from "./common.js?v=13";
 
 const pad = (n) => String(n).padStart(2, "0");
 const toLocal = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -18,7 +18,9 @@ export function gradeTask(task) {
   for (const [uid, s] of Object.entries(task.subs || {})) {
     const pick = Object.entries(s.pick || {}).map(([i, pos]) => ({ i, pos: Number(pos) })).sort((a, b) => a.pos - b.pos);
     const mine = pick.filter((p) => p.pos < m.n), ans = (task.answers || {})[uid] || {};
-    const correct = mine.filter((p) => ans[p.i] && keys[p.i] && ans[p.i].c === keys[p.i].c).length;
+    // lebih dari satu jawaban: nilai sebagian (lihat keyFrac di common.js)
+    const nOpt = (i) => { const o = ((task.qs || {})[i] || {}).options; return o ? Object.keys(o).length : 4; };
+    const correct = Math.round(mine.reduce((s, p) => s + (ans[p.i] ? keyFrac(ans[p.i].c, keys[p.i], nOpt(p.i)) : 0), 0) * 1000) / 1000;
     out.push({ uid, code: s.code, name: s.name, nim: s.nim, correct, n: m.n, nilai: Math.round(correct / m.n * 100),
       answered: mine.filter((p) => ans[p.i]).length, extra: pick.length > m.n, fin: !!(task.fin || {})[uid] });
   }
@@ -82,7 +84,7 @@ export function initTasks(db, TS, api) {
     if (b.dataset.tk === "res") {
       const g = gradeTask(t), keysOk = !!t.keys;
       $("#tkRes").innerHTML = `<h3>${esc(t.meta.title)}</h3>` + (g.length ? `<table><tr><th>Nama</th><th>NIM</th><th>Dijawab</th><th>Benar</th><th>Nilai</th><th>Selesai</th></tr>` +
-        g.map((r) => `<tr><td>${esc(r.name)}${r.extra ? ' <span class="warnchip" title="Membuka soal lebih dari jatah (mungkin mengakali aplikasi)">⚠</span>' : ""}</td><td>${esc(r.nim || "-")}</td><td>${r.answered}/${r.n}</td><td>${keysOk ? r.correct : ""}</td><td><b>${keysOk ? r.nilai : ""}</b></td><td>${r.fin ? "✔" : ""}</td></tr>`).join("") + "</table>"
+        g.map((r) => `<tr><td>${esc(r.name)}${r.extra ? ' <span class="warnchip" title="Membuka soal lebih dari jatah (mungkin mengakali aplikasi)">⚠</span>' : ""}</td><td>${esc(r.nim || "-")}</td><td>${r.answered}/${r.n}</td><td>${keysOk ? fmtNum(r.correct) : ""}</td><td><b>${keysOk ? r.nilai : ""}</b></td><td>${r.fin ? "✔" : ""}</td></tr>`).join("") + "</table>"
         : `<p class="muted">Belum ada yang mengerjakan.</p>`);
     }
   };
@@ -121,7 +123,11 @@ export function initTasks(db, TS, api) {
     const meta = { title: $("#tkTitle").value.trim(), course: $("#tkCourse").value.trim(), mode: $("#tkMode").value, openAt, deadline, n, total: qs.length,
       limit, nim: $("#tkNim").checked, reveal: $("#tkMode").value === "ujian" && $("#tkReveal").checked, toRekap: $("#tkToRekap").checked, created: TS };
     const QS = {}, KEYS = {};
-    qs.forEach((x, i) => { QS[i] = { text: x.text, options: x.options, tf: !!x.tf, lim: x.time || limit }; KEYS[i] = { c: x.correct, expl: x.expl || "" }; });
+    qs.forEach((x, i) => {
+      const m = isMulti(x);
+      QS[i] = { text: x.text, options: x.options, tf: !!x.tf, lim: x.time || limit, ...(m ? { multi: true } : {}) };
+      KEYS[i] = { c: m ? keyMask(x) : x.correct, expl: x.expl || "", ...(m ? { multi: true } : {}) };
+    });
     try {
       await db.set(`tasks/${tid}`, { meta, qs: QS, keys: KEYS });
       $("#tkForm").classList.add("hidden"); formFor = null;

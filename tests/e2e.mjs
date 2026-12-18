@@ -423,6 +423,80 @@ console.log("9. Tugas mandiri (Latihan/Ujian lewat link)");
   await ctx.close();
 }
 
+/* ---------- 10. Pilihan ganda lebih dari satu jawaban ---------- */
+console.log("10. PG lebih dari satu jawaban");
+{
+  const p0 = await browser.newPage(); await p0.goto(B + "index.html?demo=1");
+  const u = await p0.evaluate(async () => {
+    const c = await import("./common.js?test");
+    const [q] = c.parseQuestions("Pilih;a;b;c;d;A, C;x");
+    const errs = []; for (const t of ["P;a;b;;;AB;x", "P;a;b;c;;ABC;x", "P;a;b;c;d;AE;x"]) { try { c.parseQuestions(t); errs.push(""); } catch (e) { errs.push(e.message); } }
+    const bias = c.lengthBias(c.parseQuestions(Array.from({ length: 6 }, () => "Q;jawaban panjang sekali satu;b;jawaban panjang sekali dua;c;AC").join("\n")));
+    return { key: q.correct, f: [5, 1, 7, 3, 4, 0].map((m) => c.answerFrac(q, m)), lab: c.answerLabel(q, 7), kl: c.keyLabel(q),
+      kf: c.keyFrac(5, { c: 5, multi: true }, 4), kf2: c.keyFrac(1, { c: 5, multi: true }, 4), errs, bias: bias.warn };
+  });
+  ok(JSON.stringify(u.key) === "[0,2]" && u.kl === "AC", "kunci AC / 'A, C' terbaca sebagai dua jawaban", JSON.stringify(u));
+  ok(JSON.stringify(u.f) === "[1,0.5,0.5,0,0.5,0]", "nilai sebagian: (kunci terpilih - pengecoh terpilih) / jumlah kunci", JSON.stringify(u.f));
+  ok(u.lab === "ABC" && u.kf === 1 && u.kf2 === 0.5, "label jawaban dan nilai versi tugas");
+  ok(/minimal 3 opsi/.test(u.errs[0]) && /semua opsi/.test(u.errs[1]) && /format/.test(u.errs[2]), "kunci tidak valid ditolak", JSON.stringify(u.errs));
+  ok(u.bias === true, "peringatan bila kunci selalu opsi-opsi terpanjang");
+  await p0.close();
+
+  const ctx = await browser.newContext({ acceptDownloads: true }); const h = await hostPage(ctx);
+  await h.click("#btnNew"); await h.fill("#title", "Multi Uji"); await h.fill("#qCourse", "Uji Multi");
+  await h.fill("#paste", "Sifat hash (bisa lebih dari satu);Tahan tabrakan;Dapat dibalik;Efek longsoran;Panjang berubah;AC;x\nSoal tunggal;a;b;c;d;B;y");
+  await h.click("#btnSave"); await h.waitForTimeout(200); await h.click("#btnCancel");
+  const pin = await play(h, "Multi Uji");
+  const A = await join(ctx, pin, "Ani Multi", "242040100081"), Bm = await join(ctx, pin, "Budi Multi", "242040100082"), C = await join(ctx, pin, "Cici Multi", "242040100083");
+  await h.click("#btnStart"); await h.waitForSelector("#s-question:not(.hidden)");
+  ok(await h.isVisible("#qMulti"), "proyektor: keterangan jawaban bisa lebih dari satu");
+  await A.waitForSelector("#p-q:not(.hidden)");
+  ok(await A.isVisible("#pMulti") && await A.isVisible("#pSend") && await A.isDisabled("#pSend"), "HP: tombol Kirim muncul, nonaktif sebelum memilih");
+  const pick = async (p, is) => { await p.waitForSelector("#p-q:not(.hidden)"); for (const i of is) await p.click(`.pbtn[data-i="${i}"]`); await p.click("#pSend"); };
+  await pick(A, [0, 2]); await pick(Bm, [0]); await pick(C, [0, 1]);
+  await h.waitForSelector("#s-reveal:not(.hidden)", { timeout: 15000 });
+  ok(await h.locator("#rOpts .opt:not(.dim)").count() === 2, "layar kunci menandai dua kunci");
+  await Bm.waitForSelector("#p-res:not(.hidden)");
+  ok((await Bm.textContent("#resHead")).includes("Sebagian") && Number((await Bm.textContent("#resPts")).replace("+", "")) > 0, "HP: sebagian benar dapat poin sebagian");
+  ok((await C.textContent("#resHead")).includes("Salah"), "HP: kunci + pengecoh seimbang = salah");
+  await next(h);
+  await A.waitForSelector("#p-q:not(.hidden)");
+  ok(!(await h.isVisible("#qMulti")) && !(await A.isVisible("#pSend")), "soal satu jawaban kembali normal");
+  await answerAll(h, [[A, 1], [Bm, 1], [C, 0]]); await next(h);
+  await h.waitForSelector("#s-end:not(.hidden)");
+  const [dl] = await Promise.all([h.waitForEvent("download"), h.click("#btnCsv")]);
+  const csv = await readDl(dl);
+  ok(/"Budi Multi \/ 242040100082";"\d+";"1,5";"75";"0,5";"1";"A";"B"/.test(csv), "CSV: benar 1,5, nilai 75, S1 0,5, jawaban A", csv);
+  ok(/"Ani Multi[^\n]*"AC";"B"/.test(csv) && /"KUNCI".*"AC";"B"/.test(csv), "CSV: jawaban dan kunci AC");
+  await h.click("#btnAnalysis");
+  const an = await h.locator("#anTable tr").nth(1).innerText();
+  ok(/AC/.test(an) && /A:3/.test(an) && /D:0/.test(an), "analisis butir: sebaran per huruf untuk soal multi", an);
+
+  // tugas mandiri (Latihan) dengan soal lebih dari satu jawaban
+  await h.click("#btnHome").catch(() => {}); await h.goto(B + "host.html?demo=1"); await h.waitForTimeout(400);
+  if (await h.isVisible("#btnDiscard")) await h.click("#btnDiscard");
+  if (await h.isVisible("#btnLogin")) { await h.click("#btnLogin"); await h.waitForTimeout(300); }
+  await h.locator("#bankBody tr", { hasText: "Multi Uji" }).locator("[data-act=task]").click();
+  await h.selectOption("#tkMode", "latihan"); await h.fill("#tkN", "2");
+  await h.click("#tkCreate"); await h.waitForTimeout(300);
+  const url = ((await h.textContent("#tkMsg")).match(/https?:\S+/) || [""])[0];
+  const p = await ctx.newPage(); p.on("pageerror", (e) => errors.push("tugas multi: " + e.message));
+  await p.goto(url); await p.waitForTimeout(400);
+  await p.fill("#nameIn", "Dina Multi"); await p.fill("#nimIn", "242040100084"); await p.click("#btnJoin");
+  for (let k = 0; k < 2; k++) {
+    await p.waitForSelector("#t-ready:not(.hidden)"); await p.click("#btnOpen"); await p.waitForSelector("#t-q:not(.hidden)");
+    if (await p.isVisible("#qSend")) { await p.click('#qBtns [data-c="0"]'); await p.click("#qSend"); }
+    else await p.click('#qBtns [data-c="1"]');
+    await p.waitForSelector("#t-fb:not(.hidden)");
+    if (k === 0 || (await p.textContent("#fbText")).includes("Sebagian")) var fb = await p.textContent("#fbText");
+    await p.click("#btnNextQ");
+  }
+  await p.waitForSelector("#t-done:not(.hidden)");
+  ok(/Sebagian benar/.test(fb) && /Tahan tabrakan \+ Efek longsoran/.test(fb), "tugas: umpan balik sebagian benar + kunci ganda", fb);
+  ok((await p.textContent("#doneHead")).trim() === "75", "tugas: nilai sebagian (1,5 dari 2 = 75)", await p.textContent("#doneHead"));
+  await ctx.close();
+}
+
 await browser.close(); server.close();
 if (errors.length) { fail += errors.length; console.log("Galat JavaScript di halaman:\n  " + errors.join("\n  ")); }
 console.log(`\n${pass} lulus, ${fail} gagal`);

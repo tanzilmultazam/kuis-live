@@ -1,8 +1,8 @@
 // Rekap nilai lintas kuis per mata kuliah.
 // Data: rekap/{id} = {course, title, date: "YYYY-MM-DD", nQ, saved, rows: [{name, nim, score, correct, nilai, team}]}
 // Hanya akun dosen yang diizinkan (lihat database.rules.json). Nama disimpan persis seperti yang ditulis mahasiswa saat kuis.
-import { $, esc } from "./common.js?v=12";
-import { initSiakad } from "./siakad.js?v=5";
+import { $, esc } from "./common.js?v=13";
+import { initSiakad } from "./siakad.js?v=6";
 
 /* ---------- Pencocokan mahasiswa ---------- */
 export function nimOf(name) {
@@ -66,7 +66,7 @@ export function parseHasilCsv(text) {
   for (const l of lines.slice(1)) {
     const c = split(l);
     if (!c[0] || !/^\d+$/.test(c[0])) break; // berhenti di baris KUNCI / rekap kelompok
-    rows.push({ name: c[iName], nim: nimOf(c[iName]), score: Number(c[iScore]) || 0, correct: Number(c[iCor]) || 0, nilai: Number(c[iNil]) || 0, ...(iTeam >= 0 && c[iTeam] ? { team: Number(c[iTeam]) } : {}) });
+    rows.push({ name: c[iName], nim: nimOf(c[iName]), score: Number(c[iScore]) || 0, correct: Number(String(c[iCor]).replace(",", ".")) || 0, nilai: Number(c[iNil]) || 0, ...(iTeam >= 0 && c[iTeam] ? { team: Number(c[iTeam]) } : {}) });
   }
   return { nQ, rows };
 }
@@ -168,7 +168,7 @@ export function initRekap(db, TS, onChange) {
     const st = sortStudents(matchStudents(ss), ss);
     const head = ["No", "Nama", "NIM", ...ss.map((s, i) => `K${i + 1} ${s.date} ${s.title}`), "Ikut", "Rata-rata (yang diikuti)", "Rata-rata (absen = 0)", "Total benar", "Total soal diikuti", "Variasi nama tertulis"];
     const rows = st.map((x, i) => [i + 1, x.name, x.nim, ...ss.map((s) => x.cells[s.id] ? x.cells[s.id].nilai : ""), `${x.attended}/${ss.length}`,
-      x.avgAttended.toFixed(1).replace(".", ","), x.avgAll.toFixed(1).replace(".", ","), x.correct, x.nQ, [...x.names].join(" | ")]);
+      x.avgAttended.toFixed(1).replace(".", ","), x.avgAll.toFixed(1).replace(".", ","), String(Math.round(x.correct * 100) / 100).replace(".", ","), x.nQ, [...x.names].join(" | ")]);
     const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
