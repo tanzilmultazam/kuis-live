@@ -26,7 +26,7 @@ Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
 ### Model data (Realtime Database)
 
 ```
-bank/{quizId}            {title, limit, csv, n, updated, [course]}   hanya akun dosen yang diizinkan; course = mata kuliah (tab kategori di bank soal)
+bank/{quizId}            {title, limit, csv, n, updated, [course], [used]}   hanya akun dosen yang diizinkan; course = mata kuliah (tab kategori di bank soal)
 rekap/{id}               {course, title, date, nQ, saved, rows: [{name, nim, score, correct, nilai, [team], [key]}], [siakad: {"Quiz|CPMK0146": true, ...}]}  hanya akun dosen
 games/{pin}/host         uid dosen pembuat sesi             hanya email dosen yang diizinkan
 games/{pin}/state        {phase, idx, qKey, total, limitMs, nOpt, labels, startAt, [text, options], [correct], [teams] (lobi, mode kelompok)}
@@ -67,6 +67,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 
 ## Pengaturan sesi lain
 
+- *Jumlah soal* (kosong = semua): `pickQuestions()` di `common.js` mengambil N soal acak per sesi, urutan asli dipertahankan (lalu `shuffleQuiz` bila diacak). *Utamakan soal yang belum pernah keluar* (hanya kuis dari bank): riwayat di `bank/{id}/used` = {qKey: true} (qKey = hash teks+opsi), ditulis saat *Mulai kuis* (Batal di lobi tidak dihitung); bila soal baru kurang dari N, putaran dimulai ulang. Riwayat ikut tersimpan saat soal diedit.
 - *Acak urutan soal* dan *Acak urutan opsi* (pilihan ganda; B/S tidak diacak): diacak sekali per sesi di `shuffleQuiz()`, sama untuk semua peserta karena opsi tampil di proyektor. Kunci dipetakan ulang.
 - *Wajib isi NIM*: bila mati, `state.nim = false` saat lobi, kolom NIM disembunyikan di HP dan nama disimpan tanpa NIM (untuk kegiatan non-kelas). Nama tidak boleh berisi angka; NIM hanya angka 8-15 digit.
 

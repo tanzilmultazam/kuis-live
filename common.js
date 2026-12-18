@@ -5,6 +5,26 @@ export const $ = (s) => document.querySelector(s);
 export const show = (id) => { document.querySelectorAll("[data-screen]").forEach((e) => e.classList.toggle("hidden", e.id !== id)); };
 
 // Poin: 1000 bila menjawab seketika, turun linear sampai 500 di detik terakhir. Salah/tidak menjawab = 0.
+/* ---------- Jumlah soal tampil + rotasi ----------
+ Ambil n soal acak dari bank. Bila rotate, utamakan soal yang belum pernah keluar (used = {kunci: true});
+ bila sisa soal baru kurang dari n, sisanya diambil acak dari yang sudah keluar dan putaran dimulai ulang.
+ Urutan asli dipertahankan (pengacakan urutan diatur terpisah). */
+export const qKey = (q) => { let h = 5381; const t = (q.text || "") + "|" + (q.options || []).join("|"); for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0; return h.toString(36); };
+export function pickQuestions(qs, n, used = {}, rotate = true) {
+  const all = qs.map((q, i) => ({ q, i, k: qKey(q) }));
+  if (!n || n >= qs.length) return { picked: qs.slice(), used: rotate ? Object.fromEntries(all.map((x) => [x.k, true])) : used, fresh: all.filter((x) => !used[x.k]).length };
+  const rnd = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  let pick, newUsed;
+  if (!rotate) { pick = rnd(all).slice(0, n); newUsed = used; }
+  else {
+    const fresh = rnd(all.filter((x) => !used[x.k])), old = rnd(all.filter((x) => used[x.k]));
+    if (fresh.length >= n) { pick = fresh.slice(0, n); newUsed = { ...used }; pick.forEach((x) => (newUsed[x.k] = true)); }
+    else { pick = [...fresh, ...old.slice(0, n - fresh.length)]; newUsed = Object.fromEntries(pick.map((x) => [x.k, true])); } // putaran baru
+  }
+  const fresh = all.filter((x) => !used[x.k]).length;
+  return { picked: pick.sort((a, b) => a.i - b.i).map((x) => x.q), used: newUsed, fresh };
+}
+
 export function points(elapsedMs, limitMs) {
   const f = Math.min(Math.max(elapsedMs / limitMs, 0), 1);
   return Math.round(1000 * (1 - f / 2));

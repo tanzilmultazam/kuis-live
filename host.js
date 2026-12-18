@@ -1,6 +1,6 @@
 import { connect, mode, TS } from "./db.js?v=7";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT } from "./common.js?v=10";
-import { initRekap, nimOf } from "./rekap.js?v=9";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT, pickQuestions } from "./common.js?v=11";
+import { initRekap, nimOf } from "./rekap.js?v=10";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -109,7 +109,7 @@ $("#bankBody").onclick = async (e) => {
   if (b.dataset.act === "edit") openEditor(id);
   if (b.dataset.act === "del" && confirm(`Hapus kuis "${q.title}" dari bank soal?`)) await db.set(`${B()}/${id}`, null);
   if (b.dataset.act === "play") {
-    try { await startSession(parseQuestions(q.csv), q.title, q.course || ""); }
+    try { await startSession(parseQuestions(q.csv), q.title, q.course || "", id); }
     catch (err) { alert("Soal tidak valid: " + err.message); }
   }
 };
@@ -142,7 +142,8 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 async function saveQuiz(id, title, csv, course) {
   const limit = Number($("#limit").value);
   const qs = parseQuestions(csv); // validasi dulu
-  await db.set(`${B()}/${id}`, { title, limit, csv, n: qs.length, updated: TS, ...(course ? { course } : {}) });
+  const used = bank[id] && bank[id].used; // riwayat rotasi dipertahankan; soal yang diubah otomatis dianggap baru
+  await db.set(`${B()}/${id}`, { title, limit, csv, n: qs.length, updated: TS, ...(course ? { course } : {}), ...(used ? { used } : {}) });
   return { n: qs.length, warn: qualityWarnings(qs).join("\n") };
 }
 
@@ -185,8 +186,16 @@ function shuffleQuiz(qs, byQ, byOpt) {
   });
   return out;
 }
-async function startSession(qs, t, course) {
-  Q = qs; title = t; curCourse = course || "";
+let pickInfo = "", pendingUsed = null; // riwayat rotasi baru disimpan saat kuis dimulai (Batal di lobi tidak menghabiskan soal)
+async function startSession(qs, t, course, bankId) {
+  title = t; curCourse = course || "";
+  // Jumlah soal tampil: n soal acak; rotasi (utamakan yang belum keluar) hanya untuk kuis dari bank soal
+  const n = Math.floor(Number($("#nPick").value) || 0), rotate = $("#rotate").checked && !!bankId;
+  const bq = bankId && bank[bankId];
+  const pk = pickQuestions(qs, n, (bq && bq.used) || {}, rotate);
+  Q = pk.picked;
+  pickInfo = Q.length < qs.length ? `${Q.length} dari ${qs.length} soal` + (rotate ? `, ${Math.min(pk.fresh, Q.length)} belum pernah keluar` : "") : "";
+  pendingUsed = rotate && Q.length < qs.length ? { id: bankId, used: pk.used } : null;
   limitMs = Number($("#limit").value) * 1000; showText = $("#showOnPhone").checked;
   nTeams = Number($("#teams").value); teamScoreMode = $("#teamScore").value; vehicle = $("#vehicle").value;
   requireNim = $("#requireNim").checked;
@@ -211,7 +220,8 @@ try {
   if (ps.teams != null) $("#teams").value = String(ps.teams);
   if (ps.teamScore) $("#teamScore").value = ps.teamScore;
   if (ps.vehicle) $("#vehicle").value = ps.vehicle;
-  for (const k of ["shuffleQ", "shuffleOpt", "requireNim"]) if (typeof ps[k] === "boolean") $("#" + k).checked = ps[k];
+  for (const k of ["shuffleQ", "shuffleOpt", "requireNim", "rotate"]) if (typeof ps[k] === "boolean") $("#" + k).checked = ps[k];
+  if (ps.nPick) $("#nPick").value = String(ps.nPick);
 } catch {}
 const syncTeamBox = () => $("#teamScoreBox").classList.toggle("hidden", $("#teams").value === "0");
 syncTeamBox();
@@ -219,9 +229,10 @@ const saveSettings = () => {
   syncTeamBox();
   localStorage.setItem("kuislive_settings", JSON.stringify({ limit: Number($("#limit").value), show: $("#showOnPhone").checked,
     teams: Number($("#teams").value), teamScore: $("#teamScore").value, vehicle: $("#vehicle").value,
-    shuffleQ: $("#shuffleQ").checked, shuffleOpt: $("#shuffleOpt").checked, requireNim: $("#requireNim").checked }));
+    shuffleQ: $("#shuffleQ").checked, shuffleOpt: $("#shuffleOpt").checked, requireNim: $("#requireNim").checked,
+    nPick: Number($("#nPick").value) || 0, rotate: $("#rotate").checked }));
 };
-["#limit", "#showOnPhone", "#teams", "#teamScore", "#vehicle", "#shuffleQ", "#shuffleOpt", "#requireNim"].forEach((id) => ($(id).onchange = saveSettings));
+["#limit", "#showOnPhone", "#teams", "#teamScore", "#vehicle", "#shuffleQ", "#shuffleOpt", "#requireNim", "#nPick", "#rotate"].forEach((id) => ($(id).onchange = saveSettings));
 
 renderAuth().then(checkResume);
 
@@ -232,7 +243,7 @@ function joinUrl() {
 
 let sessDesc = "";
 function openLobby() {
-  if (!sessDesc) sessDesc = `${title} (${Q.length} soal, ${Q.some((q) => q.time) ? `${limitMs / 1000} detik/soal (sebagian soal memakai waktu dari CSV)` : `${limitMs / 1000} detik/soal`}, soal ${showText ? "tampil" : "tidak tampil"} di HP` +
+  if (!sessDesc) sessDesc = `${title} (${pickInfo || Q.length + " soal"}, ${Q.some((q) => q.time) ? `${limitMs / 1000} detik/soal (sebagian soal memakai waktu dari CSV)` : `${limitMs / 1000} detik/soal`}, soal ${showText ? "tampil" : "tidak tampil"} di HP` +
     (nTeams ? `, ${nTeams} kelompok, nilai ${teamScoreMode === "all" ? "hanya bila semua benar" : "rata-rata anggota"}` : ", individu") +
     ($("#shuffleQ").checked ? ", soal diacak" : "") + ($("#shuffleOpt").checked ? ", opsi diacak" : "") + (requireNim ? "" : ", tanpa NIM") + ")";
   $("#lobbyTitle").textContent = sessDesc;
@@ -273,7 +284,10 @@ function subscribePlayers() {
 }
 
 /* ---------- Soal ---------- */
-$("#btnStart").onclick = () => nextQuestion();
+$("#btnStart").onclick = () => {
+  if (pendingUsed) { const p = pendingUsed; pendingUsed = null; db.set(`${B()}/${p.id}/used`, p.used).catch(() => {}); }
+  nextQuestion();
+};
 $("#btnNext").onclick = () => nextQuestion();
 
 function showQuestion() {
@@ -476,7 +490,7 @@ async function goHome(askCsv) {
   if (unsubAns) { unsubAns(); unsubAns = null; }
   if (unsubPlayers) { unsubPlayers(); unsubPlayers = null; }
   if (pin && !closed) { try { await db.set(G(), null); } catch {} } // data sesi online dibersihkan
-  Q = []; idx = -1; pin = ""; players = {}; csvDone = false; closed = false; ending = false; scored = -1; sessDesc = "";
+  Q = []; pickInfo = ""; pendingUsed = null; idx = -1; pin = ""; players = {}; csvDone = false; closed = false; ending = false; scored = -1; sessDesc = "";
   clearSnap(); $("#analysis").classList.add("hidden");
   for (const k of Object.keys(res)) delete res[k];
   for (const k of Object.keys(T)) delete T[k];

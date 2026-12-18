@@ -309,6 +309,33 @@ for (const variant of ["biasa", "rumus bersama"]) {
   }
 }
 
+/* ---------- 7. Jumlah soal tampil + rotasi ---------- */
+console.log("7. Jumlah soal tampil dan rotasi");
+{
+  const ctx = await browser.newContext(); const h = await hostPage(ctx);
+  const six = Array.from({ length: 6 }, (_, i) => `Pernyataan nomor ${i + 1}.;${i % 2 ? "B" : "S"}`).join("\n");
+  await h.click("#btnNew"); await h.fill("#title", "Rotasi 6"); await h.fill("#paste", six); await h.click("#btnSave"); await h.waitForTimeout(200); await h.click("#btnCancel");
+  await h.fill("#nPick", "2"); await h.dispatchEvent("#nPick", "change"); await h.setChecked("#rotate", true);
+  const usedCount = () => h.evaluate(() => { const t = JSON.parse(sessionStorage.getItem("kuislive_demo_tree") || "{}"); const b = Object.values(t.bank || {}).find((q) => q.title === "Rotasi 6"); return b && b.used ? Object.keys(b.used).length : 0; });
+  const seen = new Set(); let total = "";
+  await play(h, "Rotasi 6"); await h.click("#btnLobbyBack"); await h.waitForTimeout(200);
+  ok((await usedCount()) === 0, "Batal di lobi tidak menghabiskan soal");
+  for (let s = 1; s <= 4; s++) {
+    const pin = await play(h, "Rotasi 6"); await h.waitForTimeout(200);
+    total = await h.textContent("#lobbyTitle");
+    const P = await join(ctx, pin, "Peserta Rotasi", "242040100050"); await h.waitForTimeout(300);
+    await h.click("#btnStart"); await h.waitForTimeout(300); await P.close();
+    const u = await usedCount();
+    if (s === 1) ok(total.includes("2 dari 6 soal") && total.includes("2 belum pernah keluar"), "lobi menyebut 2 dari 6 soal", total);
+    if (s <= 3) ok(u === s * 2, `sesi ${s}: ${s * 2} soal sudah keluar (tanpa ulangan)`, String(u));
+    else ok(u === 2, "sesi 4: putaran baru setelah semua soal keluar", String(u));
+    await h.reload(); await h.waitForTimeout(800); await h.click("#btnDiscard"); await h.waitForTimeout(300);
+  }
+  await h.fill("#nPick", ""); await h.dispatchEvent("#nPick", "change");
+  await play(h, "Rotasi 6"); ok(!(await h.textContent("#lobbyTitle")).includes("dari 6"), "kosong = semua soal", await h.textContent("#lobbyTitle"));
+  await ctx.close();
+}
+
 await browser.close(); server.close();
 if (errors.length) { fail += errors.length; console.log("Galat JavaScript di halaman:\n  " + errors.join("\n  ")); }
 console.log(`\n${pass} lulus, ${fail} gagal`);
