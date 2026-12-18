@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tugas Kuis Live</title>
+<link rel="stylesheet" href="style.css?v=8">
+</head>
+<body>
+<div class="player">
+  <div id="demoBanner" class="banner hidden">MODE DEMO (lokal)</div>
+  <div class="row spread"><b id="tTitle">Tugas</b><span class="muted" id="tInfo"></span></div>
+
+  <section id="t-msg" data-screen class="center">
+    <div class="huge" id="msgHead">⏳</div><div id="msgText">Memuat tugas...</div>
+  </section>
+
+  <section id="t-join" data-screen class="center hidden">
+    <div id="joinInfo" class="muted" style="max-width:320px"></div>
+    <input id="nameIn" maxlength="60" placeholder="Nama lengkap" autocomplete="name" style="font-size:1.2rem;text-align:center;width:280px">
+    <input id="nimIn" inputmode="numeric" pattern="[0-9]*" maxlength="15" placeholder="NIM lengkap (angka)" style="font-size:1.2rem;text-align:center;width:280px">
+    <div class="muted" style="max-width:300px;font-size:.9rem">Tulis <b>nama lengkap</b> dan <b>NIM lengkap</b> sesuai KRS. Satu NIM hanya bisa mengerjakan satu kali.</div>
+    <button class="btn" id="btnJoin" style="width:280px">Mulai mengerjakan</button>
+    <details class="privacy">
+      <summary>Data apa yang dicatat? (baca sebelum mulai)</summary>
+      <p><b>Yang dicatat:</b> nama dan NIM yang Anda tulis, soal yang dibuka, jawaban, dan waktu membuka serta menjawab tiap soal.</p>
+      <p><b>Tujuan:</b> penilaian dan evaluasi pembelajaran oleh dosen pemberi tugas. Tidak dipakai untuk tujuan lain dan tidak dibagikan kepada pihak lain.</p>
+      <p><b>Siapa yang bisa melihat:</b> hanya dosen. Nilai Anda hanya bisa dilihat oleh Anda (perangkat ini atau dengan kode cek nilai).</p>
+      <p><b>Lama penyimpanan:</b> sampai dosen menghapus tugas; bila dimasukkan ke rekap nilai, sampai dosen menghapus rekap, paling lambat setelah nilai akhir mata kuliah ditetapkan.</p>
+      <p>Pertanyaan, perbaikan, atau permintaan penghapusan data dapat disampaikan langsung kepada dosen pengampu.</p>
+    </details>
+    <div class="badc" id="joinMsg"></div>
+  </section>
+
+  <section id="t-ready" data-screen class="center hidden">
+    <div class="muted" id="readyNum"></div>
+    <div id="readyText" style="max-width:320px"></div>
+    <button class="btn" id="btnOpen" style="width:260px">Buka soal</button>
+    <div class="muted" style="max-width:300px;font-size:.9rem">Waktu mulai berjalan saat soal dibuka dan tidak berhenti walau halaman ditutup. Soal yang sudah dibuka tidak bisa diulang.</div>
+  </section>
+
+  <section id="t-q" data-screen class="hidden" style="flex:1;display:flex;flex-direction:column;gap:12px">
+    <div class="row spread"><span class="muted" id="qNum"></span><span class="huge" id="qCount" style="font-size:2rem"></span></div>
+    <div class="ptext" id="qText"></div>
+    <div class="pbtns" id="qBtns"></div>
+  </section>
+
+  <section id="t-fb" data-screen class="center hidden">
+    <div class="huge" id="fbHead"></div>
+    <div id="fbText" style="max-width:340px"></div>
+    <div class="expl" id="fbExpl" style="max-width:340px"></div>
+    <button class="btn" id="btnNextQ" style="width:260px">Lanjut</button>
+  </section>
+
+  <section id="t-done" data-screen class="center hidden">
+    <div class="huge" id="doneHead">✔</div>
+    <div id="doneText" style="max-width:340px"></div>
+    <div class="mydata" id="doneCode"></div>
+  </section>
+
+  <section id="t-check" data-screen class="center hidden">
+    <div id="checkText" style="max-width:340px"></div>
+    <input id="codeIn" maxlength="16" placeholder="Kode cek nilai" style="font-size:1.2rem;text-align:center;width:240px;text-transform:uppercase">
+    <button class="btn" id="btnCheck" style="width:240px">Lihat nilai</button>
+    <div class="muted" id="checkMsg"></div>
+  </section>
+</div>
+<script type="module" src="tugas.js?v=1"></script>
+</body>
+</html>

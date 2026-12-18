@@ -57,6 +57,74 @@
       "$quiz": {
         ".validate": "newData.hasChildren(['title','limit','csv']) && newData.child('title').isString() && newData.child('title').val().length <= 120 && newData.child('csv').isString() && newData.child('csv').val().length <= 100000"
       }
+    },
+    "tasks": {
+      ".read": "auth != null && auth.token.email_verified === true && (auth.token.email === 'EMAIL_DOSEN_1' || auth.token.email === 'EMAIL_DOSEN_2')",
+      ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'EMAIL_DOSEN_1' || auth.token.email === 'EMAIL_DOSEN_2')",
+      "$tid": {
+        "meta": {
+          ".read": "auth != null"
+        },
+        "qs": {
+          "$i": {
+            ".read": "auth != null && root.child('tasks/' + $tid + '/opens/' + auth.uid + '/' + $i).exists() && (now <= root.child('tasks/' + $tid + '/meta/deadline').val() + 600000 || (root.child('tasks/' + $tid + '/meta/reveal').val() === true && root.child('tasks/' + $tid + '/fin/' + auth.uid).exists()))"
+          }
+        },
+        "keys": {
+          "$i": {
+            ".read": "auth != null && ((root.child('tasks/' + $tid + '/meta/mode').val() === 'latihan' && root.child('tasks/' + $tid + '/answers/' + auth.uid + '/' + $i).exists()) || (root.child('tasks/' + $tid + '/meta/reveal').val() === true && now > root.child('tasks/' + $tid + '/meta/deadline').val() && root.child('tasks/' + $tid + '/fin/' + auth.uid).exists()))"
+          }
+        },
+        "nims": {
+          "$nim": {
+            ".read": "auth != null",
+            ".write": "auth != null && !data.exists() && newData.val() === auth.uid && now >= root.child('tasks/' + $tid + '/meta/openAt').val() && now <= root.child('tasks/' + $tid + '/meta/deadline').val()",
+            ".validate": "$nim.matches(/^[0-9]{8,15}$/)"
+          }
+        },
+        "subs": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && now >= root.child('tasks/' + $tid + '/meta/openAt').val() && now <= root.child('tasks/' + $tid + '/meta/deadline').val() && (newData.child('nim').val() === '' || root.child('tasks/' + $tid + '/nims/' + newData.child('nim').val()).val() === auth.uid)",
+            ".validate": "newData.hasChildren(['name','nim','pick','code','start']) && newData.child('name').isString() && newData.child('name').val().length <= 80 && newData.child('nim').isString() && newData.child('code').isString() && newData.child('code').val().length >= 8 && newData.child('code').val().length <= 16 && newData.child('start').val() === now"
+          }
+        },
+        "opens": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            "$i": {
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('tasks/' + $tid + '/subs/' + $uid + '/pick/' + $i).exists() && now <= root.child('tasks/' + $tid + '/meta/deadline').val()",
+              ".validate": "newData.val() === now"
+            }
+          }
+        },
+        "answers": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            "$i": {
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('tasks/' + $tid + '/opens/' + $uid + '/' + $i).exists()",
+              ".validate": "newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() < 4 && newData.child('at').val() === now && now <= root.child('tasks/' + $tid + '/opens/' + $uid + '/' + $i).val() + root.child('tasks/' + $tid + '/qs/' + $i + '/lim').val() * 1000 + 2000"
+            }
+          }
+        },
+        "fin": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('tasks/' + $tid + '/subs/' + $uid).exists()",
+            ".validate": "newData.val() === now"
+          }
+        },
+        "results": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid"
+          }
+        },
+        "byCode": {
+          "$code": {
+            ".read": "auth != null"
+          }
+        }
+      }
     }
   }
 }

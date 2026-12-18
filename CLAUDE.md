@@ -15,6 +15,8 @@ Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
 |---|---|
 | `host.html`, `host.js` | Layar dosen: login Google, bank soal, pengaturan sesi, lobi, soal, jawaban, pacuan, hasil akhir, CSV |
 | `index.html`, `player.js` | Layar mahasiswa (HP): PIN + Nama/NIM, tombol jawaban, hasil per soal |
+| `tugas.html`, `tugas.js` | Layar mahasiswa untuk tugas mandiri (link `tugas.html?t={tid}`): masuk, buka soal satu per satu, kode cek nilai, lihat nilai setelah deadline |
+| `tasks.js` | Layar dosen untuk tugas mandiri: *Jadikan tugas* dari bank soal, daftar tugas, penilaian otomatis setelah deadline ke rekap |
 | `db.js` | Adapter basis data. Dua mode: Firebase (normal) dan demo lokal (`?demo=1`, BroadcastChannel; tab dosen = "server") |
 | `common.js` | Parser soal CSV, rumus poin, helper DOM |
 | `rekap.js` | Rekap nilai lintas kuis per mata kuliah: simpan, impor CSV hasil lama, pencocokan mahasiswa (NIM, cadangan nama), unduh CSV |
@@ -36,6 +38,16 @@ games/{pin}/answers/{qKey}/{uid}  {c, at}                    sekali, hanya saat 
 games/{pin}/scores/{uid} {name, score, correct, rank, of, last, [team: {k, score, rank, of, allOk}]}  ditulis dosen
 ```
 
+tasks/{tid}/meta         {title, course, mode: latihan|ujian, openAt, deadline, n, total, limit, nim, reveal, toRekap, created, [graded], [rekapId]}  terbaca semua yang login
+tasks/{tid}/qs/{i}       {text, options, tf, lim}   tanpa kunci; terbaca mahasiswa hanya setelah opens/{uid}/{i} ditulis (dan sampai deadline+10 menit, atau setelah deadline bila reveal)
+tasks/{tid}/keys/{i}     {c, expl}                  dosen; Latihan: mahasiswa setelah menjawab soal itu; Ujian+reveal: setelah deadline bila sudah fin
+tasks/{tid}/nims/{nim}   uid (sekali, satu NIM satu pengerjaan)
+tasks/{tid}/subs/{uid}   {name, nim, pick: {i: posisi}, code, start}   sekali, hanya dalam jendela openAt..deadline
+tasks/{tid}/opens/{uid}/{i} = waktu server (sekali); answers/{uid}/{i} {c, at} sekali, at <= opens + lim*1000 + 2000; fin/{uid}
+tasks/{tid}/results/{uid}, byCode/{code}  {name, nilai, correct, n}   ditulis dosen saat penilaian
+```
+
+```
 Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal berikutnya) … → `end`.
 
 ### Prinsip yang harus dijaga
@@ -100,6 +112,14 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - Nilai kolom = rata-rata nilai kuis yang dicentang (tidak ikut = 0), dibulatkan, **minimal 5** (SIAKAD menolak 0). Dasar nilai per kolom (pilihan di judul kolom): jumlah benar (bawaan, `nilai`) atau poin (`score / (nQ × 1000) × 100`, kecepatan ikut menentukan); disimpan sebagai nilai `"poin"` (bukan `true`) di `rekap/{id}/siakad/{kolom}`. Partisipasi = % kuis tercentang yang diikuti. Mahasiswa dicocokkan lewat NIM.
 - Hanya `<v>` sel input yang dicentang yang diganti; Kehadiran, sel terkunci (mis. UTS yang sudah dikunci SIAKAD), sel rumus, proteksi, dan file lain dalam zip tidak diubah. Nilai tersimpan sel rumus dihitung ulang (`compileFormula`, hanya ROUND/IF/aritmetika; rumus bersama Excel `<f t="shared" si>` diturunkan dari sel induk lewat `shiftFormula`) dan `fullCalcOnLoad=1` dipasang.
 - File SIAKAD berisi data mahasiswa: diproses di browser saja, tidak disimpan ke Firebase atau repo. Uji memakai file tiruan buatan openpyxl.
+
+## Tugas mandiri
+
+- Dari bank soal: *Jadikan tugas* → mode (Latihan/Ujian), dibuka, deadline, jumlah soal per mahasiswa, waktu per soal, wajib NIM, masuk rekap, (Ujian) tampilkan kunci setelah deadline. Soal dan kunci disalin ke `tasks/{tid}` (beku; edit bank tidak mengubah tugas).
+- HP memilih N soal acak (`pick`), mengacak opsi per mahasiswa (benih = kode + nomor soal, stabil saat dimuat ulang), membuka soal satu per satu. Penilaian tidak pernah di HP untuk Ujian.
+- Penilaian (`gradeTask`) berjalan otomatis di layar dosen untuk tugas yang lewat deadline dan belum `graded`; hanya posisi < n yang dihitung (⚠ bila mahasiswa membuka lebih dari jatah). Hasil ke `results`, `byCode`, dan rekap (`toRekap`).
+- Batas yang diketahui: tanpa server, mahasiswa yang mengakali aplikasi bisa menulis `pick` lebih dari n untuk melihat soal lain (tidak menambah nilai, ditandai ⚠). Soal tampil di HP, jadi bisa disalin; waktu per soal yang pendek mengurangi ini.
+- `window.kuisDemoDb` hanya ada di mode demo (pengait uji untuk memajukan deadline).
 
 ## Privasi
 

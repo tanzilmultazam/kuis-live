@@ -1,0 +1,185 @@
+// Layar mahasiswa untuk tugas mandiri (tugas.html?t={tid}). Lihat tasks.js untuk model data dan database.rules.json untuk penjaga.
+import { connect, mode, TS } from "./db.js?v=7";
+import { $, esc, show, SHAPES } from "./common.js?v=11";
+
+const db = await connect();
+if (mode === "demo") $("#demoBanner").classList.remove("hidden");
+const tid = new URLSearchParams(location.search).get("t") || "";
+const uid = db.uid();
+const now = () => Date.now() + db.serverOffset();
+const P = (p) => `tasks/${tid}/${p}`;
+const LS = `kuislive_task_${tid}`;
+const fmt = (ms) => new Date(ms).toLocaleString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const safeGet = async (p) => { try { return await db.get(p); } catch { return null; } };
+const msg = (head, text) => { $("#msgHead").textContent = head; $("#msgText").innerHTML = text; show("t-msg"); };
+const LET = ["A", "B", "C", "D"];
+
+// Acak opsi per mahasiswa per soal, tetap sama bila halaman dimuat ulang (benih = kode + nomor soal).
+function seeded(seed) { let h = 2166136261; for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
+function permOf(n, seed) { const r = seeded(seed), a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+let meta = null, sub = null, order = [], tick = null, cur = null;
+
+async function main() {
+  if (!tid) return msg("⚠", "Link tugas tidak lengkap. Minta link yang benar kepada dosen.");
+  meta = await safeGet(P("meta"));
+  if (!meta) return msg("⚠", "Tugas tidak ditemukan. Mungkin sudah dihapus dosen.");
+  $("#tTitle").textContent = meta.title;
+  $("#tInfo").textContent = meta.mode === "ujian" ? "Ujian" : "Latihan";
+  document.title = meta.title;
+  sub = await safeGet(P(`subs/${uid}`));
+  if (now() > meta.deadline) return showResult();
+  if (now() < meta.openAt) {
+    setTimeout(() => location.reload(), Math.min(meta.openAt - now() + 1500, 2 ** 31 - 1));
+    return msg("🔒", `Tugas belum dibuka.<br>Dibuka: <b>${esc(fmt(meta.openAt))}</b>`);
+  }
+  if (sub) return resume();
+  $("#nimIn").classList.toggle("hidden", meta.nim === false);
+  $("#joinInfo").innerHTML = `${meta.n} soal, ${meta.mode === "ujian" ? "nilai keluar setelah deadline" : "kunci dan pembahasan tampil setelah tiap soal"}.<br>Deadline: <b>${esc(fmt(meta.deadline))}</b>`;
+  show("t-join");
+}
+
+$("#btnJoin").onclick = async () => {
+  const name = $("#nameIn").value.trim().replace(/\s+/g, " "), nim = meta.nim === false ? "" : $("#nimIn").value.trim();
+  const err = name.length < 3 ? "Tulis nama lengkap." : /\d/.test(name) ? "Nama tidak boleh berisi angka." : meta.nim !== false && !/^\d{8,15}$/.test(nim) ? "NIM harus angka 8-15 digit." : "";
+  if (err) return ($("#joinMsg").textContent = err);
+  $("#btnJoin").disabled = true; $("#joinMsg").textContent = "";
+  try {
+    if (nim) {
+      const owner = await safeGet(P(`nims/${nim}`));
+      if (owner && owner !== uid) throw new Error("NIM ini sudah dipakai mengerjakan tugas ini. Hubungi dosen bila ini keliru.");
+      if (!owner) await db.set(P(`nims/${nim}`), uid);
+    }
+    const total = meta.total, ids = permOf(total, uid + Math.random()).slice(0, meta.n);
+    const pick = Object.fromEntries(ids.map((i, pos) => [i, pos]));
+    const ab = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", rnd = crypto.getRandomValues(new Uint8Array(8));
+    const code = [...rnd].map((x) => ab[x % ab.length]).join("");
+    await db.set(P(`subs/${uid}`), { name, nim, pick, code, start: TS });
+    localStorage.setItem(LS, code);
+    sub = await safeGet(P(`subs/${uid}`)) || { name, nim, pick, code };
+    resume();
+  } catch (e) { $("#joinMsg").textContent = e.message || "Gagal masuk. Coba lagi."; $("#btnJoin").disabled = false; }
+};
+
+async function resume() {
+  clearInterval(tick);
+  if (sub.code) localStorage.setItem(LS, sub.code);
+  order = Object.entries(sub.pick || {}).map(([i, pos]) => ({ i, pos: Number(pos) })).filter((x) => x.pos < meta.n).sort((a, b) => a.pos - b.pos);
+  const opens = (await safeGet(P(`opens/${uid}`))) || {}, answers = (await safeGet(P(`answers/${uid}`))) || {};
+  for (const [k, x] of order.entries()) {
+    if (answers[x.i]) continue;
+    if (opens[x.i]) {
+      const q = await safeGet(P(`qs/${x.i}`));
+      if (q && now() < opens[x.i] + q.lim * 1000) return openQuestion(k, x.i, q, opens[x.i]);
+      continue; // waktu soal ini sudah habis
+    }
+    if (now() > meta.deadline) break;
+    $("#readyNum").textContent = `Soal ${k + 1} dari ${order.length}`;
+    $("#readyText").textContent = k === 0 ? "Siap? Setiap soal punya batas waktu." : "Lanjut ke soal berikutnya.";
+    $("#btnOpen").disabled = false;
+    $("#btnOpen").onclick = async () => {
+      $("#btnOpen").disabled = true;
+      try {
+        await db.set(P(`opens/${uid}/${x.i}`), TS);
+        const at = await safeGet(P(`opens/${uid}/${x.i}`)), q = await safeGet(P(`qs/${x.i}`));
+        if (!q) throw new Error();
+        openQuestion(k, x.i, q, at || now());
+      } catch { msg("⚠", "Soal tidak bisa dibuka (mungkin deadline sudah lewat). Muat ulang halaman."); }
+    };
+    return show("t-ready");
+  }
+  finish();
+}
+
+function openQuestion(k, i, q, at) {
+  cur = { i, q, at, done: false };
+  $("#qNum").textContent = `Soal ${k + 1} dari ${order.length}`;
+  $("#qText").textContent = q.text;
+  const opts = q.tf ? ["BENAR", "SALAH"] : Object.values(q.options || {});
+  const perm = q.tf ? [0, 1] : permOf(opts.length, (sub.code || uid) + ":" + i);
+  const box = $("#qBtns");
+  box.className = "pbtns n" + opts.length + (q.tf ? "" : " withtext");
+  box.innerHTML = perm.map((orig, pos) => `<button class="pbtn c${pos}" data-c="${orig}"><span>${SHAPES[pos]} ${q.tf ? opts[orig] : LET[pos]}</span>${q.tf ? "" : `<span class="otext">${esc(opts[orig])}</span>`}</button>`).join("");
+  show("t-q");
+  const end = at + q.lim * 1000;
+  const paint = () => {
+    const left = Math.max(0, end - now());
+    $("#qCount").textContent = Math.ceil(left / 1000);
+    if (left <= 0 && !cur.done) { cur.done = true; clearInterval(tick); timeUp(); }
+  };
+  clearInterval(tick); tick = setInterval(paint, 250); paint();
+}
+
+$("#qBtns").onclick = async (e) => {
+  const b = e.target.closest("[data-c]"); if (!b || !cur || cur.done) return;
+  cur.done = true; clearInterval(tick);
+  box(false);
+  const c = Number(b.dataset.c), { i, q } = cur;
+  try { await db.set(P(`answers/${uid}/${i}`), { c, at: TS }); }
+  catch { return feedback("⌛", "Waktu habis, jawaban tidak tercatat.", ""); }
+  if (meta.mode !== "latihan") return resume();
+  const key = await safeGet(P(`keys/${i}`));
+  if (!key) return resume();
+  const label = (x) => (q.tf ? ["BENAR", "SALAH"][x] : Object.values(q.options || {})[x]);
+  feedback(c === key.c ? "✔" : "✖", c === key.c ? "Benar." : `Kurang tepat. Jawaban yang benar: <b>${esc(label(key.c))}</b>`, key.expl || "");
+};
+const box = (on) => document.querySelectorAll("#qBtns button").forEach((x) => (x.disabled = !on));
+function timeUp() { box(false); feedback("⌛", "Waktu habis untuk soal ini.", ""); }
+function feedback(head, text, expl) {
+  $("#fbHead").textContent = head; $("#fbText").innerHTML = text; $("#fbExpl").textContent = expl;
+  $("#btnNextQ").onclick = () => resume();
+  show("t-fb");
+}
+
+async function finish() {
+  clearInterval(tick);
+  try { if (!(await safeGet(P(`fin/${uid}`)))) await db.set(P(`fin/${uid}`), TS); } catch {}
+  const code = sub.code || localStorage.getItem(LS) || "";
+  $("#doneCode").innerHTML = code ? `Kode cek nilai Anda: <b style="font-size:1.4rem;letter-spacing:2px">${esc(code)}</b><br><span class="muted">Simpan kode ini untuk melihat nilai dari perangkat lain.</span>` : "";
+  if (meta.mode === "latihan") {
+    const answers = (await safeGet(P(`answers/${uid}`))) || {};
+    let ok = 0;
+    for (const x of order) if (answers[x.i]) { const k = await safeGet(P(`keys/${x.i}`)); if (k && k.c === answers[x.i].c) ok++; }
+    $("#doneHead").textContent = Math.round(ok / order.length * 100);
+    $("#doneText").innerHTML = `Latihan selesai. Benar <b>${ok}</b> dari ${order.length} soal.`;
+  } else {
+    $("#doneHead").textContent = "✔";
+    $("#doneText").innerHTML = `Jawaban tersimpan. Nilai keluar setelah deadline (<b>${esc(fmt(meta.deadline))}</b>). Buka link ini lagi setelah itu untuk melihat nilai.`;
+  }
+  show("t-done");
+}
+
+async function showResult() {
+  const code = localStorage.getItem(LS) || (sub && sub.code) || "";
+  const r = (await safeGet(P(`results/${uid}`))) || (code ? await safeGet(P(`byCode/${code}`)) : null);
+  if (r) return renderResult(r);
+  $("#checkText").innerHTML = `Tugas sudah ditutup (deadline ${esc(fmt(meta.deadline))}).<br>` +
+    (sub ? "Nilai Anda sedang diproses dosen. Coba buka lagi nanti." : "Untuk melihat nilai dari perangkat lain, masukkan kode cek nilai yang tampil saat Anda selesai mengerjakan.");
+  show("t-check");
+}
+async function renderResult(r) {
+  $("#doneHead").textContent = r.nilai;
+  $("#doneText").innerHTML = `${esc(r.name)}<br>Benar <b>${r.correct}</b> dari ${r.n} soal.`;
+  $("#doneCode").innerHTML = "";
+  if (meta.reveal && sub) { // kunci + pembahasan setelah deadline
+    const answers = (await safeGet(P(`answers/${uid}`))) || {};
+    const ord = Object.entries(sub.pick || {}).map(([i, pos]) => ({ i, pos: Number(pos) })).filter((x) => x.pos < meta.n).sort((a, b) => a.pos - b.pos);
+    const rows = [];
+    for (const [k, x] of ord.entries()) {
+      const q = await safeGet(P(`qs/${x.i}`)), key = await safeGet(P(`keys/${x.i}`)); if (!q || !key) continue;
+      const lab = (c) => (c == null ? "-" : q.tf ? ["BENAR", "SALAH"][c] : Object.values(q.options || {})[c]);
+      const a = answers[x.i];
+      rows.push(`<div style="text-align:left;margin:10px 0"><b>${k + 1}.</b> ${esc(q.text)}<br>Jawaban Anda: ${esc(lab(a ? a.c : null))} ${a && a.c === key.c ? "✔" : "✖"}<br>Kunci: <b>${esc(lab(key.c))}</b>${key.expl ? `<div class="muted">${esc(key.expl)}</div>` : ""}</div>`);
+    }
+    $("#doneCode").innerHTML = rows.join("");
+  }
+  show("t-done");
+}
+$("#btnCheck").onclick = async () => {
+  const code = $("#codeIn").value.trim().toUpperCase(); if (!code) return;
+  const r = await safeGet(P(`byCode/${code}`));
+  if (!r) return ($("#checkMsg").textContent = "Kode tidak ditemukan, atau nilai belum diproses dosen.");
+  localStorage.setItem(LS, code); renderResult(r);
+};
+
+main();

@@ -360,6 +360,69 @@ console.log("8. Lanjut otomatis (kuis live)");
   await ctx.close();
 }
 
+/* ---------- 9. Tugas mandiri ---------- */
+console.log("9. Tugas mandiri (Latihan/Ujian lewat link)");
+{
+  const ctx = await browser.newContext(); const h = await hostPage(ctx);
+  await h.click("#btnNew"); await h.fill("#title", "Tugas Uji"); await h.fill("#qCourse", "Uji Tugas");
+  await h.fill("#paste", Array.from({ length: 4 }, (_, i) => `Pernyataan tugas ${i + 1}.;B;Karena memang benar.`).join("\n"));
+  await h.click("#btnSave"); await h.waitForTimeout(200); await h.click("#btnCancel");
+  const mkTask = async (modeV) => {
+    await h.locator("#bankBody tr", { hasText: "Tugas Uji" }).locator("[data-act=task]").click();
+    await h.selectOption("#tkMode", modeV); await h.fill("#tkN", "3"); if (modeV === "ujian") await h.setChecked("#tkReveal", true);
+    await h.click("#tkCreate"); await h.waitForTimeout(300);
+    const m = (await h.textContent("#tkMsg")).match(/https?:\S+/); return m ? m[0] : "";
+  };
+  const student = async (url, name, nim, picks) => {
+    const p = await ctx.newPage(); p.on("pageerror", (e) => errors.push("tugas: " + e.message));
+    await p.goto(url); await p.waitForTimeout(400);
+    await p.fill("#nameIn", name); await p.fill("#nimIn", nim); await p.click("#btnJoin"); await p.waitForTimeout(400);
+    for (const c of picks) {
+      await p.waitForSelector("#t-ready:not(.hidden)", { timeout: 5000 }); await p.click("#btnOpen");
+      await p.waitForSelector("#t-q:not(.hidden)"); await p.click(`#qBtns [data-c="${c}"]`); await p.waitForTimeout(300);
+      if (await p.isVisible("#t-fb")) await p.click("#btnNextQ");
+    }
+    await p.waitForSelector("#t-done:not(.hidden)", { timeout: 5000 }).catch(() => {});
+    return p;
+  };
+  const lat = await mkTask("latihan");
+  ok(lat.includes("tugas.html?t="), "tugas dibuat, link tersedia", lat);
+  let p = await ctx.newPage(); await p.goto(lat); await p.waitForTimeout(400);
+  await p.fill("#nameIn", "Ani Latihan"); await p.fill("#nimIn", "242040100070"); await p.click("#btnJoin");
+  await p.click("#btnOpen"); await p.waitForSelector("#t-q:not(.hidden)");
+  ok((await p.textContent("#qText")).includes("Pernyataan tugas"), "soal tampil di HP setelah dibuka");
+  await p.click('#qBtns [data-c="1"]'); await p.waitForSelector("#t-fb:not(.hidden)");
+  ok((await p.textContent("#fbText")).includes("Kurang tepat") && (await p.textContent("#fbExpl")).includes("memang benar"), "latihan: kunci + pembahasan setelah menjawab");
+  await p.reload(); await p.waitForTimeout(500);
+  ok(await p.isVisible("#t-ready") && (await p.textContent("#readyNum")).includes("Soal 2"), "muat ulang melanjutkan ke soal berikutnya");
+  await p.click("#btnOpen"); await p.click('#qBtns [data-c="0"]'); await p.waitForTimeout(300); await p.click("#btnNextQ");
+  await p.click("#btnOpen"); await p.click('#qBtns [data-c="0"]'); await p.waitForTimeout(300); await p.click("#btnNextQ");
+  await p.waitForSelector("#t-done:not(.hidden)");
+  ok((await p.textContent("#doneHead")).trim() === "67", "latihan: nilai langsung (2 dari 3)", await p.textContent("#doneHead"));
+  const dup = await ctx.newPage(); await dup.goto(lat); await dup.waitForTimeout(400);
+  await dup.fill("#nameIn", "Ani Palsu"); await dup.fill("#nimIn", "242040100070"); await dup.click("#btnJoin"); await dup.waitForTimeout(400);
+  ok((await dup.textContent("#joinMsg")).includes("sudah dipakai"), "NIM yang sama ditolak");
+
+  const uj = await mkTask("ujian");
+  const s1 = await student(uj, "Budi Ujian", "242040100071", [0, 1, 0]);
+  ok((await s1.textContent("#doneText")).includes("Nilai keluar setelah deadline"), "ujian: tanpa kunci, nilai setelah deadline");
+  const code = ((await s1.textContent("#doneCode")).match(/[A-Z2-9]{8}/) || [""])[0];
+  ok(code.length === 8, "kode cek nilai tampil", code);
+  const tidU = uj.match(/t=([^&]+)/)[1];
+  await h.evaluate((t) => window.kuisDemoDb.set(`tasks/${t}/meta/deadline`, Date.now() - 1000), tidU); await h.waitForTimeout(1200);
+  ok((await h.locator("#tkList").innerText()).includes("Dinilai"), "dinilai otomatis setelah deadline");
+  ok(await h.evaluate(() => Object.values(JSON.parse(sessionStorage.getItem("kuislive_demo_tree")).rekap || {}).some((r) => r.title === "Ujian: Tugas Uji" && r.rows[0].nilai === 67)), "nilai ujian masuk rekap");
+  await s1.reload(); await s1.waitForTimeout(800);
+  ok((await s1.textContent("#doneHead")).trim() === "67" && (await s1.textContent("#doneCode")).includes("Kunci"), "mahasiswa melihat nilai + pembahasan setelah deadline");
+  const other = await ctx.newPage(); // "perangkat lain": tab baru (uid baru) tanpa kode tersimpan
+  await other.goto(uj); await other.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("kuislive_task_")).forEach((k) => localStorage.removeItem(k)));
+  await other.reload(); await other.waitForTimeout(600);
+  ok(await other.isVisible("#t-check"), "perangkat lain diminta kode cek nilai");
+  await other.fill("#codeIn", code); await other.click("#btnCheck"); await other.waitForTimeout(400);
+  ok((await other.textContent("#doneHead")).trim() === "67", "nilai terlihat dengan kode cek nilai");
+  await ctx.close();
+}
+
 await browser.close(); server.close();
 if (errors.length) { fail += errors.length; console.log("Galat JavaScript di halaman:\n  " + errors.join("\n  ")); }
 console.log(`\n${pass} lulus, ${fail} gagal`);

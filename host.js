@@ -1,10 +1,13 @@
 import { connect, mode, TS } from "./db.js?v=7";
 import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT, pickQuestions } from "./common.js?v=11";
 import { initRekap, nimOf } from "./rekap.js?v=10";
+import { initTasks } from "./tasks.js?v=1";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
-if (mode === "demo") $("#demoBanner").classList.remove("hidden");
+let bank = {}; // diisi oleh langganan bank soal di bawah
+const tasks = initTasks(db, TS, { bank: () => bank, demo: mode === "demo" });
+if (mode === "demo") { $("#demoBanner").classList.remove("hidden"); window.kuisDemoDb = db; } // pengait uji (hanya mode demo)
 
 let Q = [], limitMs = 15000, showText = false, pin = "", title = "", idx = -1;
 const qLimit = (q) => (q && q.time ? q.time * 1000 : limitMs); // waktu per soal dari CSV, bila ada
@@ -18,7 +21,7 @@ const VEH = { horse: "🏇", car: "🏎️" };
 const G = () => `games/${pin}`;
 
 /* ---------- Bank soal & editor ---------- */
-let editingId = null, unsubBank = null, bank = {};
+let editingId = null, unsubBank = null;
 const B = () => "bank"; // satu bank bersama untuk akun dosen yang diizinkan
 let allowed = false;
 const msg = (t) => ($("#setupMsg").textContent = t);
@@ -56,7 +59,7 @@ async function renderAuth() {
   if (!allowed) $("#editor").classList.add("hidden");
   if (allowed) unsubBank = db.on(B(), (v) => { bank = v || {}; renderBank(); });
   else renderBank();
-  rekap.setAllowed(allowed);
+  rekap.setAllowed(allowed); tasks.setAllowed(allowed);
   $("#backupRow").classList.toggle("hidden", !allowed);
 }
 
@@ -98,6 +101,7 @@ function renderBank() {
     <td class="muted">${q.updated ? new Date(q.updated).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : ""}</td>
     <td style="text-align:right;white-space:nowrap">
       <button class="btn" data-act="play" data-id="${id}">Mainkan</button>
+      <button class="btn ghost" data-act="task" data-id="${id}" title="Dikerjakan mandiri lewat link sampai deadline">Jadikan tugas</button>
       <button class="btn ghost" data-act="edit" data-id="${id}">Edit</button>
       <button class="btn ghost" data-act="del" data-id="${id}">Hapus</button>
     </td></tr>`).join("");
@@ -107,6 +111,7 @@ $("#bankBody").onclick = async (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const id = b.dataset.id, q = bank[id]; if (!q) return;
   if (b.dataset.act === "edit") openEditor(id);
+  if (b.dataset.act === "task") tasks.openForm(id);
   if (b.dataset.act === "del" && confirm(`Hapus kuis "${q.title}" dari bank soal?`)) await db.set(`${B()}/${id}`, null);
   if (b.dataset.act === "play") {
     try { await startSession(parseQuestions(q.csv), q.title, q.course || "", id); }

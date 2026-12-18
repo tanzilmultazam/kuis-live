@@ -93,6 +93,37 @@
       </div>
     </div>
 
+    <div class="panel hidden" id="tkForm" style="margin-top:14px">
+      <h2 id="tkFormTitle"></h2>
+      <div class="row settings">
+        <label>Judul <input id="tkTitle" style="min-width:260px"></label>
+        <label>Mata kuliah <input id="tkCourse" list="bankCourseList" style="min-width:220px"></label>
+        <label>Mode <select id="tkMode"><option value="latihan">Latihan (kunci langsung tampil)</option><option value="ujian">Ujian (nilai setelah deadline, tanpa kunci)</option></select></label>
+      </div>
+      <p class="muted" id="tkModeInfo"></p>
+      <div class="row settings">
+        <label>Dibuka <input type="datetime-local" id="tkOpen"></label>
+        <label>Deadline <input type="datetime-local" id="tkDeadline"></label>
+        <label>Jumlah soal per mahasiswa <input type="number" id="tkN" min="1" style="width:80px"></label>
+        <label>Waktu per soal <select id="tkLimit"><option>10</option><option>15</option><option>20</option><option selected>30</option><option>45</option><option>60</option><option>90</option><option>120</option></select> detik</label>
+      </div>
+      <div class="row settings">
+        <label class="row" style="gap:8px"><input type="checkbox" id="tkNim" checked> Wajib isi NIM (satu NIM satu kali)</label>
+        <label class="row" style="gap:8px"><input type="checkbox" id="tkToRekap"> Masukkan nilai ke rekap mata kuliah</label>
+        <label class="row hidden" style="gap:8px" id="tkRevealBox"><input type="checkbox" id="tkReveal"> Tampilkan kunci + pembahasan setelah deadline</label>
+      </div>
+      <p class="muted">Soal dipilih acak per mahasiswa dari kuis ini, urutan soal dan opsi diacak per mahasiswa. Soal hanya terbuka satu per satu; waktu tiap soal dijaga server. Waktu dari kolom CSV (bila ada) mengganti waktu per soal.</p>
+      <p class="muted" id="tkErr" style="color:#ff8a8a"></p>
+      <div class="row"><button class="btn ghost" id="tkCancel">Batal</button><button class="btn" id="tkCreate">Buat tugas &amp; salin link</button></div>
+    </div>
+
+    <details class="panel hidden" id="tkPanel" style="margin-top:14px"><summary><h2 style="display:inline">Tugas mandiri (link)</h2></summary>
+      <p class="muted" id="tkEmpty">Belum ada tugas. Klik <b>Jadikan tugas</b> pada kuis di bank soal.</p>
+      <div class="scrollx"><table id="tkList"></table></div>
+      <p class="muted" id="tkMsg" style="white-space:pre-wrap;word-break:break-all"></p>
+      <div class="scrollx" id="tkRes"></div>
+    </details>
+
     <div class="panel hidden" id="rekapPanel" style="margin-top:14px">
       <div class="row spread">
         <h2>Rekap nilai per mata kuliah</h2>
@@ -206,6 +237,6 @@
       <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=21"></script>
+<script type="module" src="host.js?v=22"></script>
 </body>
 </html>
