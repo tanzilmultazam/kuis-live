@@ -96,7 +96,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - Dosen mengunduh file isian nilai dari SIAKAD UMSIDA, memilihnya di panel *Isi file nilai SIAKAD* (di rekap), mencentang kuis per kolom, lalu mengunduh file yang sama untuk diunggah balik ke SIAKAD.
 - Kolom dibaca dari file: label kelompok di baris judul (baris yang A-nya "NIM") + kode CPMK di baris bawahnya. Kunci kolom `Label|CPMK` disimpan di `rekap/{id}/siakad`.
 - Nilai kolom = rata-rata nilai kuis yang dicentang (tidak ikut = 0), dibulatkan, **minimal 5** (SIAKAD menolak 0). Dasar nilai per kolom (pilihan di judul kolom): jumlah benar (bawaan, `nilai`) atau poin (`score / (nQ × 1000) × 100`, kecepatan ikut menentukan); disimpan sebagai nilai `"poin"` (bukan `true`) di `rekap/{id}/siakad/{kolom}`. Partisipasi = % kuis tercentang yang diikuti. Mahasiswa dicocokkan lewat NIM.
-- Hanya `<v>` sel input yang dicentang yang diganti; Kehadiran, sel terkunci (mis. UTS yang sudah dikunci SIAKAD), sel rumus, proteksi, dan file lain dalam zip tidak diubah. Nilai tersimpan sel rumus dihitung ulang (`compileFormula`, hanya ROUND/IF/aritmetika) dan `fullCalcOnLoad=1` dipasang.
+- Hanya `<v>` sel input yang dicentang yang diganti; Kehadiran, sel terkunci (mis. UTS yang sudah dikunci SIAKAD), sel rumus, proteksi, dan file lain dalam zip tidak diubah. Nilai tersimpan sel rumus dihitung ulang (`compileFormula`, hanya ROUND/IF/aritmetika; rumus bersama Excel `<f t="shared" si>` diturunkan dari sel induk lewat `shiftFormula`) dan `fullCalcOnLoad=1` dipasang.
 - File SIAKAD berisi data mahasiswa: diproses di browser saja, tidak disimpan ke Firebase atau repo. Uji memakai file tiruan buatan openpyxl.
 
 ## Privasi

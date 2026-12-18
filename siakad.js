@@ -73,14 +73,28 @@ const unx = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;
 const colNum = (L) => [...L].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0);
 const textOf = (xml) => unx([...xml.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((m) => m[1]).join(""));
 
+const colName = (n) => { let s = ""; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+// Geser rujukan sel relatif (tanpa $) sebesar dr baris dan dc kolom; teks dalam tanda kutip tidak disentuh.
+export function shiftFormula(f, dr, dc) {
+  return f.split(/("[^"]*")/).map((part, i) => i % 2 ? part : part.replace(/(\$?)([A-Z]{1,3})(\$?)(\d+)(?![\w(])/g,
+    (m, ca, c, ra, r) => `${ca}${ca ? c : colName(colNum(c) + dc)}${ra}${ra ? r : Number(r) + dr}`)).join("");
+}
+
 function parseCells(sheet, shared) {
-  const cells = {};
+  const cells = {}, masters = {};
   for (const m of sheet.matchAll(/<c r="([A-Z]+)(\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
     const [, col, row, attrs, inner = ""] = m;
     const t = (attrs.match(/\st="(\w+)"/) || [])[1], s = Number((attrs.match(/\ss="(\d+)"/) || [])[1] || 0);
-    const f = (inner.match(/<f[^>]*>([\s\S]*?)<\/f>/) || [])[1], v = (inner.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+    const fm = inner.match(/<f([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/), v = (inner.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+    let f = fm && fm[2] ? fm[2] : undefined;
+    // rumus bersama (Excel): ditulis lengkap di sel induk, sel lain hanya <f t="shared" si="N"/>
+    const si = fm && /t="shared"/.test(fm[1]) ? (fm[1].match(/si="(\d+)"/) || [])[1] : undefined;
+    if (si !== undefined) {
+      if (f) masters[si] = { f: unx(f), col, row: Number(row) };
+      else if (masters[si]) f = shiftFormula(masters[si].f, Number(row) - masters[si].row, colNum(col) - colNum(masters[si].col));
+    }
     let val = v === undefined ? (t === "inlineStr" ? textOf(inner) : null) : t === "s" ? shared[Number(v)] : t === "str" || t === "e" ? unx(v) : t === "b" ? v === "1" : Number(v);
-    cells[col + row] = { col, row: Number(row), s, f: f ? unx(f) : null, val };
+    cells[col + row] = { col, row: Number(row), s, f: f ? (si !== undefined && !(fm && fm[2]) ? f : unx(f)) : null, val };
   }
   return cells;
 }

@@ -239,6 +239,22 @@ for i, (nim, nm) in enumerate([("242040100001", "ANI LESTARI"), ("242040100002",
     for c in "ABCDEF": ws[f"{c}{r}"].protection = Protection(locked=False)
 ws.protection.sheet = True
 wb.save(sys.argv[1])
+if len(sys.argv) > 2:  # tiru file yang disimpan ulang di Excel: rumus bersama (<f t="shared" si="N"/>)
+    import zipfile, re, shutil
+    src = sys.argv[1] + ".tmp"; shutil.move(sys.argv[1], src)
+    zi = zipfile.ZipFile(src); zo = zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED)
+    for it in zi.infolist():
+        d = zi.read(it.filename)
+        if it.filename == "xl/worksheets/sheet1.xml":
+            x = d.decode()
+            for si, col in enumerate("GIJK"):
+                x = x.replace(f'<c r="{col}8"', f'<c r="{col}8" data-m="{si}"', 1)
+                x = re.sub(rf'(<c r="{col}8"[^>]*>)<f>', rf'\\1<f t="shared" ref="{col}8:{col}10" si="{si}">', x)
+                x = re.sub(rf'(<c r="{col}(9|10)"[^>]*>)<f>[^<]*</f>', rf'\\1<f t="shared" si="{si}"/>', x)
+                x = x.replace(f' data-m="{si}"', "")
+            d = x.encode()
+        zo.writestr(it, d)
+    zo.close()
 `;
 const CHECK = `import openpyxl, sys, json
 ws = openpyxl.load_workbook(sys.argv[1], data_only=True).active
@@ -246,19 +262,20 @@ f = openpyxl.load_workbook(sys.argv[1]).active
 print(json.dumps({"prot": ws.protection.sheet, "rows": [[ws[f"{c}{r}"].value for c in "ACDEFHJK"] for r in (8, 9, 10)], "formula": f["J8"].value}))
 `;
 console.log("6. Isi file nilai SIAKAD");
-{
+for (const variant of ["biasa", "rumus bersama"]) {
+  if (variant !== "biasa") console.log("  -- file dengan rumus bersama (disimpan ulang di Excel)");
   const { spawnSync } = await import("node:child_process");
-  const xin = pjoin(T, "Nilai_UAS_UJI.xlsx"), py = await fx("mk.py", PY), chk = await fx("chk.py", CHECK);
-  const mk = spawnSync("python3", [py, xin], { encoding: "utf8" });
+  const xin = pjoin(T, `Nilai_UAS_UJI_${variant.replace(" ", "_")}.xlsx`), py = await fx("mk.py", PY), chk = await fx("chk.py", CHECK);
+  const mk = spawnSync("python3", variant === "biasa" ? [py, xin] : [py, xin, "shared"], { encoding: "utf8" });
   if (mk.status !== 0) console.log("  (dilewati: butuh python3 + openpyxl)", mk.stderr.split("\n").slice(-2).join(" "));
   else {
     const ctx = await browser.newContext({ acceptDownloads: true }); const h = await hostPage(ctx);
-    const S1 = await fx("s1.csv", HASIL([["Ani Lestari / 242040100001", 80], ["Budi Santoso / 242040100002", 0], ["Orang Luar / 242040100777", 50]]));
-    const S2 = await fx("s2.csv", HASIL([["Ani Lestari / 242040100001", 100]]));
+    const S1 = await fx(`s1-${variant}.csv`, HASIL([["Ani Lestari / 242040100001", 80], ["Budi Santoso / 242040100002", 0], ["Orang Luar / 242040100777", 50]]));
+    const S2 = await fx(`s2-${variant}.csv`, HASIL([["Ani Lestari / 242040100001", 100]]));
     await h.click("#rekapPanel summary").catch(() => {});
-    await h.fill("#rkImpCourse", "Uji SIAKAD"); await h.fill("#rkImpDate", "2026-02-01"); await h.setInputFiles("#rkImport", [S1]); await h.waitForTimeout(300);
+    await h.fill("#rkImpCourse", "Uji SIAKAD " + variant); await h.fill("#rkImpDate", "2026-02-01"); await h.setInputFiles("#rkImport", [S1]); await h.waitForTimeout(300);
     await h.fill("#rkImpDate", "2026-02-08"); await h.setInputFiles("#rkImport", [S2]); await h.waitForTimeout(300);
-    await h.selectOption("#rkCourse", "Uji SIAKAD"); await h.waitForTimeout(200);
+    await h.selectOption("#rkCourse", "Uji SIAKAD " + variant); await h.waitForTimeout(200);
     await h.click("#skPanel summary"); await h.setInputFiles("#skFile", xin); await h.waitForTimeout(400);
     ok((await h.textContent("#skFileInfo")).includes("3 mahasiswa"), "file SIAKAD terbaca", await h.textContent("#skErr"));
     ok(await h.locator('.skmap[data-k="UTS|CPMK0001"]').first().isDisabled(), "kolom terkunci tidak bisa dicentang");
@@ -270,8 +287,9 @@ console.log("6. Isi file nilai SIAKAD");
     ok(/1 peserta kuis tidak ada di file SIAKAD/.test(msg) && msg.includes("242040100777"), "peserta di luar file SIAKAD dilaporkan", msg);
     const prev = await h.locator("#skPreview tr").allInnerTexts();
     ok(prev[1].includes("90") && prev[1].includes("100") && /B\+|A/.test(prev[1]), "pratinjau nilai akhir dan huruf", prev[1]);
+    ok(prev.slice(1).every((r) => /\s[A-E][+-]?\s*$/.test(r)), "nilai akhir + huruf terisi di semua baris", prev.slice(1).join(" // "));
     const [dl] = await Promise.all([h.waitForEvent("download"), h.click("#skDownload")]);
-    const out = pjoin(T, "out.xlsx"); await dl.saveAs(out);
+    const out = pjoin(T, `out-${variant}.xlsx`); await dl.saveAs(out);
     const r = JSON.parse(spawnSync("python3", [chk, out], { encoding: "utf8" }).stdout || "{}");
     const [ani, budi, absen] = r.rows || [[], [], []];
     // Ani: Quiz1 = (80+100)/2 = 90, Quiz2 = 100 (K2 saja), Partisipasi 100; Budi: 0 -> 5, ikut 1 dari 2 -> 50
