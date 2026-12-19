@@ -1,7 +1,7 @@
 import { connect, mode, TS } from "./db.js?v=8";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=17";
-import { initRekap, nimOf } from "./rekap.js?v=17";
-import { initTasks } from "./tasks.js?v=8";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=18";
+import { initRekap, nimOf } from "./rekap.js?v=18";
+import { initTasks } from "./tasks.js?v=9";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -205,6 +205,10 @@ $("#btnCreate").onclick = async () => {
 };
 
 let curCourse = "", requireNim = true, curBankId = null;
+// Kelompok tetap dari daftar mata kuliah: teamList = {nim: nomor}; null = mahasiswa memilih sendiri
+let teamList = null;
+const teamOf = (p) => (teamList ? teamList[nimOf(p.name)] || 0 : (p && p.team) || 0);
+const listSize = (k) => (teamList ? Object.values(teamList).filter((x) => x === k).length : 0);
 // Acak urutan soal dan/atau urutan opsi pilihan ganda (sama untuk semua peserta karena opsi tampil di proyektor).
 const shuffled = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function shuffleQuiz(qs, byQ, byOpt) {
@@ -227,7 +231,13 @@ async function startSession(qs, t, course, bankId) {
   pickInfo = Q.length < qs.length ? `${Q.length} dari ${qs.length} soal` + (rotate ? `, ${Math.min(pk.fresh, Q.length)} belum pernah keluar` : "") : "";
   pendingUsed = rotate && Q.length < qs.length ? { id: bankId, used: pk.used } : null;
   limitMs = Number($("#limit").value) * 1000; showText = $("#showOnPhone").checked;
-  nTeams = Number($("#teams").value); teamScoreMode = $("#teamScore").value; vehicle = $("#vehicle").value;
+  teamList = null;
+  if ($("#teams").value === "list") {
+    teamList = curCourse ? rekap.teams(curCourse) : null;
+    if (!teamList) return msg(curCourse ? `Belum ada daftar kelompok untuk mata kuliah "${curCourse}". Impor di Rekap nilai > Daftar peserta mata kuliah, atau pilih jumlah kelompok biasa.` : "Mode sesuai daftar butuh mata kuliah: isi mata kuliah pada kuis di bank soal.");
+    if (!requireNimChecked()) return msg("Mode kelompok sesuai daftar butuh NIM: nyalakan Wajib isi NIM.");
+  }
+  nTeams = teamList ? Math.max(...Object.values(teamList)) : Number($("#teams").value); teamScoreMode = $("#teamScore").value; vehicle = $("#vehicle").value;
   requireNim = $("#requireNim").checked; autoSec = Number($("#auto").value) || 0; autoPaused = false;
   Q = shuffleQuiz(Q, $("#shuffleQ").checked, $("#shuffleOpt").checked);
   msg("Membuat sesi...");
@@ -237,7 +247,7 @@ async function startSession(qs, t, course, bankId) {
       if (!(await db.get(`${G()}/host`))) break;
     }
     await db.set(`${G()}/host`, db.uid());
-    await db.update(G(), { title, created: TS, state: { phase: "lobby", total: Q.length, kinds: kindsOf(Q), ...(nTeams ? { teams: nTeams, teamScore: teamScoreMode } : {}), ...(requireNim ? {} : { nim: false }) } });
+    await db.update(G(), { title, created: TS, state: { phase: "lobby", total: Q.length, kinds: kindsOf(Q), ...(nTeams ? { teams: nTeams, teamScore: teamScoreMode, ...(teamList ? { teamList: true } : {}) } : {}), ...(requireNim ? {} : { nim: false }) } });
   } catch (err) { msg("Gagal membuat sesi: " + err.message); return; }
   openLobby();
 }
@@ -256,10 +266,12 @@ try {
 } catch {}
 const syncTeamBox = () => $("#teamScoreBox").classList.toggle("hidden", $("#teams").value === "0");
 syncTeamBox();
+const requireNimChecked = () => $("#requireNim").checked;
+const sentTeam = {};
 const saveSettings = () => {
   syncTeamBox();
   localStorage.setItem("kuislive_settings", JSON.stringify({ limit: Number($("#limit").value), show: $("#showOnPhone").checked,
-    teams: Number($("#teams").value), teamScore: $("#teamScore").value, vehicle: $("#vehicle").value,
+    teams: $("#teams").value, teamScore: $("#teamScore").value, vehicle: $("#vehicle").value,
     shuffleQ: $("#shuffleQ").checked, shuffleOpt: $("#shuffleOpt").checked,
     nPick: Number($("#nPick").value) || 0, rotate: $("#rotate").checked, auto: Number($("#auto").value) || 0 }));
 };
@@ -302,14 +314,18 @@ function subscribePlayers() {
     players = v || {};
     if (idx < 0) for (const u of Object.keys(res)) if (!players[u]) delete res[u]; // keluar saat lobi
     for (const [u, p] of Object.entries(players)) {
-      if (!res[u]) res[u] = { name: p.name, score: 0, correct: 0, timeMs: 0, perQ: [] };
-      if (idx < 0) { res[u].name = p.name; res[u].team = p.team || 0; } // ubah data saat lobi
+      if (!res[u]) res[u] = { name: p.name, score: 0, correct: 0, timeMs: 0, perQ: [], ...(teamList ? { team: teamOf(p) } : {}) }; // daftar kelompok: yang terlambat masuk tetap ikut kelompoknya
+      if (idx < 0) { res[u].name = p.name; res[u].team = teamOf(p); } // ubah data saat lobi
     }
     const list = Object.entries(players).sort((a, b) => a[1].name.localeCompare(b[1].name));
     $("#nPlayers").textContent = list.length;
     if (nTeams) {
-      const groups = Array.from({ length: nTeams }, (_, i) => list.filter(([, p]) => p.team === i + 1));
-      $("#chips").innerHTML = groups.map((g, i) => `<div class="teamgrp"><h4>Kelompok ${i + 1} (${g.length})</h4>${g.map(([u, p]) => chip(p, u)).join(" ") || '<span class="muted">belum ada</span>'}</div>`).join("");
+      const groups = Array.from({ length: nTeams }, (_, i) => list.filter(([, p]) => teamOf(p) === i + 1));
+      const none = teamList ? list.filter(([, p]) => !teamOf(p)) : [];
+      $("#chips").innerHTML = groups.map((g, i) => `<div class="teamgrp"><h4>Kelompok ${i + 1} (${g.length}${teamList ? `/${listSize(i + 1)} hadir` : ""})</h4>${g.map(([u, p]) => chip(p, u)).join(" ") || '<span class="muted">belum ada</span>'}</div>`).join("") +
+        (none.length ? `<div class="teamgrp"><h4>⚠ Tidak ada di daftar kelompok (${none.length}, dinilai individu)</h4>${none.map(([u, p]) => chip(p, u)).join(" ")}</div>` : "");
+      // nomor kelompok dikirim ke HP pemiliknya (scores/{uid} hanya terbaca pemilik dan dosen)
+      if (teamList && idx < 0) for (const [u, p] of list) { const k = teamOf(p); if (k && sentTeam[u] !== k) { sentTeam[u] = k; db.set(`${G()}/scores/${u}/team`, { k }).catch(() => {}); } }
     } else $("#chips").innerHTML = list.map(([u, p]) => chip(p, u)).join("");
     $("#btnStart").disabled = list.length === 0;
     if (idx < 0) saveSnap();
@@ -452,14 +468,15 @@ async function endQuestion() {
  atau, pada mode "all", poin hanya diberikan bila semua anggota benar. */
 function scoreTeams() {
   const members = {};
+  // daftar kelompok: pembagi = anggota terdaftar (yang tidak hadir dihitung 0); tanpa daftar: anggota yang masuk
   for (const u of Object.keys(players)) { const r = res[u]; if (r && r.team) (members[r.team] = members[r.team] || []).push(r); }
   for (const [k, ms] of Object.entries(members)) {
     const t = T[k] || (T[k] = { score: 0, correct: 0, perQ: [] });
     const allOk = ms.every((r) => r._last && r._last.ok);
-    const avg = Math.round(ms.reduce((s, r) => s + ((r._last && r._last.pts) || 0), 0) / ms.length);
+    const avg = Math.round(ms.reduce((s, r) => s + ((r._last && r._last.pts) || 0), 0) / Math.max(ms.length, listSize(Number(k))));
     const pts = teamScoreMode === "all" && !allOk ? 0 : avg;
     t.score += pts; t.perQ[idx] = allOk ? 1 : 0; if (allOk) t.correct++;
-    t.members = ms.length; t._allOk = allOk;
+    t.members = ms.length; t.listed = listSize(Number(k)) || undefined; t._allOk = allOk;
   }
 }
 function teamRanking() {
@@ -482,7 +499,7 @@ $("#btnToRace").onclick = () => {
   let top, label, prevOf, info;
   if (nTeams) {
     const tr = teamRanking(); top = tr.slice(0, 20);
-    label = (t) => `Kelompok ${t.k} (${t.members} org) · ${t.score}`; prevOf = (t) => T[t.k];
+    label = (t) => `Kelompok ${t.k} (${t.members}${t.listed ? "/" + t.listed : ""} org) · ${t.score}`; prevOf = (t) => T[t.k];
     info = `Setelah soal ${idx + 1} dari ${Q.length} · ${tr.length} kelompok`;
   } else {
     const ranked = ranking(); top = ranked.slice(0, 10);
@@ -514,7 +531,7 @@ async function finish() {
   renderAnalysis();
   saveItemStats();
   const tr = teamRanking();
-  const podiumOf = nTeams ? tr.map((t) => ({ name: `Kelompok ${t.k}`, score: t.score, sub: `${t.correct}/${Q.length} soal semua benar · ${t.members} org` }))
+  const podiumOf = nTeams ? tr.map((t) => ({ name: `Kelompok ${t.k}`, score: t.score, sub: `${t.correct}/${Q.length} soal semua benar · ${t.members}${t.listed ? "/" + t.listed : ""} org` }))
     : ranked.map((r) => ({ name: r.name, score: r.score, sub: `${fmtNum(r.correct)}/${Q.length} benar` }));
   const p = [podiumOf[1], podiumOf[0], podiumOf[2]];
   $("#podium").innerHTML = p.map((r, i) => r ? `<div class="p${[2, 1, 3][i]}"><div style="font-size:2rem">${["🥈", "🥇", "🥉"][i]}</div><b>${esc(r.name)}</b><div>${r.score} poin</div><div class="muted">${esc(r.sub)}</div></div>` : "").join("");
@@ -593,7 +610,7 @@ const SNAP = "kuislive_session";
 function saveSnap() {
   if (!pin) return;
   try {
-    localStorage.setItem(SNAP, JSON.stringify({ pin, title, Q, idx, scored, res, T, limitMs, showText, nTeams, teamScoreMode, vehicle,
+    localStorage.setItem(SNAP, JSON.stringify({ pin, title, Q, idx, scored, res, T, limitMs, showText, nTeams, teamScoreMode, vehicle, teamList,
       requireNim, curCourse, sessDesc, csvDone, autoSec, rekapId, curBankId, savedAt: Date.now() }));
   } catch {}
 }
@@ -616,7 +633,7 @@ async function checkResume() {
 }
 
 async function resume(s, st) {
-  ({ pin, title, Q, idx, scored, limitMs, showText, nTeams, teamScoreMode, vehicle, requireNim, curCourse, sessDesc, csvDone } = s);
+  ({ pin, title, Q, idx, scored, limitMs, showText, nTeams, teamScoreMode, vehicle, teamList = null, requireNim, curCourse, sessDesc, csvDone } = s);
   rekapId = s.rekapId || null; curBankId = s.curBankId || null;
   autoSec = s.autoSec || 0; autoPaused = false;
   for (const k of Object.keys(res)) delete res[k];

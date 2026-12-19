@@ -29,7 +29,7 @@ Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
 ### Model data (Realtime Database)
 
 ```
-roster/{kunci matkul}    {course, rows: {nim: nama}, updated}   daftar peserta; hanya dosen (courseKey() di rekap.js)
+roster/{kunci matkul}    {course, rows: {nim: nama}, updated, [teams: {nim: nomor kelompok}]}   daftar peserta; hanya dosen (courseKey() di rekap.js)
 bank/{quizId}            {title, limit, csv, n, updated, [course], [used], [stats: {kunci: {p, D, n, at, flag}}]}   hanya akun dosen yang diizinkan; course = mata kuliah (tab kategori di bank soal)
 rekap/{id}               {course, title, date, nQ, saved, rows: [{name, nim, score, correct, nilai, [team], [key]}], [siakad: {"Quiz|CPMK0146": true, ...}]}  hanya akun dosen
 games/{pin}/host         uid dosen pembuat sesi             hanya email dosen yang diizinkan
@@ -96,7 +96,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 ## Mode kelompok
 
 - Dosen memilih jumlah kelompok (pengaturan *Mode*) dan cara nilai: rata-rata poin anggota (anggota salah/tidak menjawab = 0) atau poin hanya bila semua anggota benar.
-- Mahasiswa memilih nomor kelompok saat masuk (kelompok ditentukan offline). Ubah data dan keluar hanya bisa di lobi; rules menolaknya setelah kuis dimulai.
+- Mahasiswa memilih nomor kelompok saat masuk (kelompok ditentukan offline), atau Mode `list` (*Kelompok: sesuai daftar mata kuliah*): kelompok dari `roster/{matkul}/teams` = {nim: k} (impor CSV NIM;Nama;Kelompok, `parseTeamText` di `rekap.js`), dicocokkan lewat NIM (`teamOf` di `host.js`, butuh NIM wajib), `state.teamList = true`, HP tidak memilih kelompok dan nomornya dikirim lewat `scores/{uid}/team/k` saat lobi. Pembagi poin kelompok = anggota terdaftar (`listSize`), sehingga yang tidak hadir = 0; NIM di luar daftar dinilai individu. Ubah data dan keluar hanya bisa di lobi; rules menolaknya setelah kuis dimulai.
 - Rekap kelompok (`T` di `host.js`) juga hanya di memori tab dosen. Pacuan menampilkan kelompok; pilihan kendaraan kuda/mobil balap.
 
 ## Rekap nilai

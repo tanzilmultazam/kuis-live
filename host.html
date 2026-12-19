@@ -48,7 +48,7 @@
         <label class="row" style="gap:8px" title="Berlaku bila jumlah soal diisi: soal yang sudah keluar di sesi sebelumnya baru dipakai lagi setelah semua soal kebagian"><input type="checkbox" id="rotate" checked> Utamakan soal yang belum pernah keluar</label>
         <label class="row" style="gap:8px" title="Bawaan mati: soal hanya di proyektor agar tidak mudah disalin ke AI. Nyalakan untuk kelas daring atau layar proyektor kecil."><input type="checkbox" id="showOnPhone"> Tampilkan soal di HP mahasiswa <span class="muted">(kuis live saja; tugas mandiri selalu menampilkan soal)</span></label>
         <label title="Individu, atau kelompok: mahasiswa memilih nomor kelompok saat masuk (kelompok ditentukan di kelas).">Mode
-          <select id="teams"><option value="0">Individu</option>
+          <select id="teams"><option value="0">Individu</option><option value="list">Kelompok: sesuai daftar mata kuliah</option>
             <option value="2">Kelompok: 2</option><option value="3">Kelompok: 3</option><option value="4">Kelompok: 4</option><option value="5">Kelompok: 5</option>
             <option value="6">Kelompok: 6</option><option value="7">Kelompok: 7</option><option value="8">Kelompok: 8</option><option value="9">Kelompok: 9</option>
             <option value="10">Kelompok: 10</option><option value="12">Kelompok: 12</option><option value="15">Kelompok: 15</option><option value="20">Kelompok: 20</option></select>
@@ -154,11 +154,13 @@
         <table id="rkSessions"></table>
       </div>
       <details style="margin-top:14px" id="roPanel"><summary>Daftar peserta mata kuliah <span class="muted" id="roSummary"></span></summary>
-        <p class="muted">Daftar resmi (NIM + nama) dipakai untuk menandai NIM yang tidak terdaftar (⚠) di lobi, rekap, dan hasil tugas, serta menampilkan mahasiswa yang belum pernah ikut. Ambil dari file nilai SIAKAD (.xlsx) atau CSV berisi NIM;Nama per baris. Data hanya tersimpan di akun dosen.</p>
+        <p class="muted">Daftar resmi (NIM + nama) dipakai untuk menandai NIM yang tidak terdaftar (⚠) di lobi, rekap, dan hasil tugas, serta menampilkan mahasiswa yang belum pernah ikut. Ambil dari file nilai SIAKAD (.xlsx) atau CSV berisi NIM;Nama per baris. Kelompok tetap per semester: impor CSV NIM;Nama;Kelompok, lalu pilih Mode <b>Kelompok: sesuai daftar mata kuliah</b> saat memulai kuis. Data hanya tersimpan di akun dosen.</p>
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <input id="roCourse" list="bankCourseList" placeholder="Mata kuliah" style="min-width:240px">
           <label class="btn ghost small" style="cursor:pointer">Impor daftar (.xlsx SIAKAD / .csv)<input type="file" id="roFile" accept=".xlsx,.csv,.txt" hidden></label>
+          <label class="btn ghost small" style="cursor:pointer" title="CSV berisi NIM dan nomor kelompok per baris, mis. 242040100001;Ani Lestari;3">Impor daftar kelompok (.csv NIM;Nama;Kelompok)<input type="file" id="roTeamFile" accept=".csv,.txt" hidden></label>
           <button class="btn ghost small" id="roDel">Hapus daftar mata kuliah ini</button>
+          <button class="btn ghost small" id="roTeamDel">Hapus daftar kelompok</button>
         </div>
         <p class="muted" id="roMsg"></p>
       </details>
@@ -256,6 +258,6 @@
       <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=29"></script>
+<script type="module" src="host.js?v=30"></script>
 </body>
 </html>

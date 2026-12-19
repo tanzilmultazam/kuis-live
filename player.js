@@ -1,5 +1,5 @@
 import { connect, mode, TS } from "./db.js?v=8";
-import { $, esc, show, SHAPES, rulesHtml } from "./common.js?v=17";
+import { $, esc, show, SHAPES, rulesHtml } from "./common.js?v=18";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -36,7 +36,7 @@ $("#teamPick").onclick = (e) => {
 async function checkPin() {
   const p = $("#pinIn").value.trim();
   if (!/^\d{6}$/.test(p)) { setNimRequired(true, false); return renderTeams(0); }
-  try { const s = await db.get(`games/${p}/state`); renderTeams(s && s.teams); setNimRequired(s ? s.nim : true, !!s); } catch { renderTeams(0); }
+  try { const s = await db.get(`games/${p}/state`); renderTeams(s && !s.teamList && s.teams); setNimRequired(s ? s.nim : true, !!s); } catch { renderTeams(0); }
 }
 $("#pinIn").oninput = checkPin;
 checkPin();
@@ -51,7 +51,7 @@ $("#btnJoin").onclick = async () => {
   try {
     if (!(await db.get(`games/${p}/host`))) throw new Error("PIN tidak ditemukan.");
     const s = await db.get(`games/${p}/state`);
-    renderTeams(s && s.teams); setNimRequired(s ? s.nim : true);
+    renderTeams(s && !s.teamList && s.teams); setNimRequired(s ? s.nim : true);
     if (/\d/.test(nama)) throw new Error(needNim ? "Nama tidak boleh berisi angka. Tulis NIM di kolom NIM." : "Nama tidak boleh berisi angka.");
     if (needNim && !/^\d+$/.test(nim)) throw new Error("NIM hanya boleh berisi angka (tanpa huruf, spasi, atau tanda baca).");
     if (needNim && !/^\d{8,15}$/.test(nim)) throw new Error("NIM harus lengkap: 8-15 angka.");
@@ -87,21 +87,25 @@ function start(p) {
       checkPin(); show("p-join");
     }
   }));
-  unsubs.push(db.on(`${G}/scores/${uid}`, (v) => { myScore = v; render(); }));
-  unsubs.push(db.on(`${G}/state`, (v) => { state = v; render(); }));
+  unsubs.push(db.on(`${G}/scores/${uid}`, (v) => { myScore = v; render(); renderMe(); }));
+  unsubs.push(db.on(`${G}/state`, (v) => { state = v; render(); renderMe(); }));
 }
 
+// daftar kelompok dosen: nomor kelompok dari scores/{uid}/team (ditulis dosen); tanpa daftar: pilihan sendiri
+const myTeam = () => (state && state.teamList ? (myScore && myScore.team && myScore.team.k) || 0 : (me && me.team) || 0);
+const rulesOpt = () => ({ live: true, teams: state.teams, teamScore: state.teamScore, teamList: !!state.teamList, myTeam: myTeam() });
 function renderMe() {
   $("#me").textContent = me ? me.name : "";
-  $("#myData").innerHTML = me ? `${esc(me.name)}${me.team ? `<br><b>Kelompok ${me.team}</b>` : ""}` : "";
-  if (state && state.kinds) $("#rulesBody").innerHTML = rulesHtml(state.kinds, { live: true, teams: state.teams, teamScore: state.teamScore, myTeam: me && me.team });
+  const k = myTeam();
+  $("#myData").innerHTML = me ? `${esc(me.name)}${k ? `<br><b>Kelompok ${k}</b>` : state && state.teamList ? `<br><span class="muted">Kelompok mengikuti daftar dosen</span>` : ""}` : "";
+  if (state && state.kinds) $("#rulesBody").innerHTML = rulesHtml(state.kinds, rulesOpt());
 }
 
 /* ---------- Ubah data / keluar (hanya di lobi) ---------- */
 $("#btnEdit").onclick = () => {
   if (!state || state.phase !== "lobby") return;
   if (me && me.team) team = me.team;
-  renderTeams(state.teams); setNimRequired(state.nim); editing = true;
+  renderTeams(!state.teamList && state.teams); setNimRequired(state.nim); editing = true;
   $("#joinMsg").textContent = "Perbaiki data, lalu tekan Masuk.";
   show("p-join");
 };
@@ -122,7 +126,7 @@ function render() {
   if (!s) { $("#waitMsg").textContent = "Sesi sudah ditutup."; $("#lobbyActs").classList.add("hidden"); return show("p-wait"); }
   $("#lobbyActs").classList.toggle("hidden", s.phase !== "lobby");
   $("#rulesBox").classList.toggle("hidden", !(s.phase === "lobby" && s.kinds));
-  if (s.kinds) $("#rulesBody").innerHTML = rulesHtml(s.kinds, { live: true, teams: s.teams, teamScore: s.teamScore, myTeam: me && me.team });
+  if (s.kinds) $("#rulesBody").innerHTML = rulesHtml(s.kinds, rulesOpt());
   if (s.phase === "lobby") {
     if (editing) return; // sedang mengubah data
     $("#waitMsg").textContent = "Anda sudah masuk. Tunggu dosen memulai. Periksa data Anda:"; return show("p-wait");

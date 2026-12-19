@@ -157,7 +157,7 @@ console.log("3. Kelompok, data peserta, NIM ganda");
   await C.click("#btnEdit"); await C.click('#teamPick button[data-t="3"]'); await C.click("#btnJoin"); await C.waitForTimeout(300);
   ok((await C.textContent("#myData")).includes("Kelompok 3"), "ubah kelompok di lobi");
   const rb = await C.textContent("#rulesBody");
-  ok(rb.includes("Kelompok 3") && /rata-rata poin semua anggota/.test(rb), "HP: panel aturan menjelaskan kelompok dan cara nilai kelompok", rb.slice(-200));
+  ok(rb.includes("Kelompok 3") && /dibagi <b>jumlah anggota<\/b>|dibagi jumlah anggota/.test(await C.innerHTML("#rulesBody")), "HP: panel aturan menjelaskan kelompok dan cara nilai kelompok", rb.slice(-200));
   const E2 = await join(ctx, pin, "Salah Masuk", "242040100009", 2);
   await E2.click("#btnLeave"); await h.waitForTimeout(300);
   ok((await h.textContent("#nPlayers")).trim() === "3", "keluar di lobi");
@@ -647,6 +647,28 @@ console.log("12. Perbaikan audit");
   await tab(h, "rekap"); await h.selectOption("#rkCourse", "Uji Audit"); await h.waitForTimeout(200);
   const mat = await h.locator("#rkMatrix").innerText();
   ok(/belum pernah ikut/.test(mat) && /Cici Resmi/.test(mat) && /tidak terdaftar/.test(mat), "rekap: peserta yang belum ikut dan NIM tidak terdaftar", mat);
+
+  // kelompok tetap dari daftar mata kuliah: pembagi = anggota terdaftar
+  await h.evaluate(() => { document.querySelector("#roPanel").open = true; });
+  await h.fill("#roCourse", "Uji Audit"); await h.dispatchEvent("#roCourse", "input");
+  const TL = await fx("kelompok.csv", "NIM;Nama;Kelompok\n242040100101;Ani Resmi;1\n242040100102;Budi Resmi;Kelompok 1\n242040100103;Cici Resmi;2\n");
+  await h.setInputFiles("#roTeamFile", TL); await h.waitForTimeout(400);
+  ok((await h.textContent("#roMsg")).includes("3 mahasiswa dalam 2 kelompok"), "impor daftar kelompok (NIM;Nama;Kelompok)", await h.textContent("#roMsg"));
+  ok((await h.textContent("#roSummary")).includes("2 kelompok"), "ringkasan daftar peserta menyebut jumlah kelompok");
+  const pinL = await play(h, "Audit Kuis", { teams: "list", limit: 30 });
+  const AL = await join(ctx, pinL, "Ani Audit", "242040100101"), CL = await join(ctx, pinL, "Cici Audit", "242040100103");
+  await AL.waitForTimeout(500);
+  ok(!(await AL.isVisible("#teamPick button")) && (await AL.textContent("#myData")).includes("Kelompok 1"), "HP: kelompok dari daftar dosen, tanpa memilih", await AL.textContent("#myData"));
+  ok(/daftar dosen/.test(await AL.textContent("#rulesBody")) && /anggota terdaftar/.test(await AL.textContent("#rulesBody")), "HP: aturan kelompok menyebut daftar dan pembagi anggota terdaftar");
+  ok((await h.textContent("#chips")).includes("1/2 hadir"), "lobi: kehadiran per kelompok dari daftar", await h.textContent("#chips"));
+  await h.click("#btnStart"); await h.waitForSelector("#s-question:not(.hidden)");
+  await AL.waitForSelector("#p-q:not(.hidden)"); await AL.click('.pbtn[data-i="0"]');
+  await h.click("#btnCloseQ"); await h.waitForSelector("#s-reveal:not(.hidden)", { timeout: 5000 }); await h.waitForTimeout(300);
+  const snapL = await h.evaluate(() => JSON.parse(localStorage.getItem("kuislive_session")));
+  const aniL = Object.values(snapL.res).find((r) => r.name.startsWith("Ani"));
+  ok(aniL.score > 0 && snapL.T[1].score === Math.round(aniL.score / 2) && snapL.T[2].score === 0, "nilai kelompok dibagi anggota terdaftar (Budi tidak hadir = 0)", JSON.stringify([aniL.score, snapL.T]));
+  await h.locator("#s-reveal .endEarly").click(); await h.waitForSelector("#s-end:not(.hidden)");
+  await h.click("#btnHome"); await h.waitForTimeout(300);
 
   // tugas: lepas NIM + ubah deadline
   await tab(h, "bank"); await h.locator("#bankBody tr", { hasText: "Audit Kuis" }).locator("[data-act=task]").click();
