@@ -51,12 +51,27 @@
     <tr><td>Waktu per soal</td><td>Waktu bawaan; soal dengan kolom waktu memakai waktunya sendiri.</td></tr>
     <tr><td>Jumlah soal + Utamakan soal yang belum pernah keluar</td><td>Ambil N soal acak dari kuis, dengan jatah tiap jenis soal (B/S, B/S + alasan, PG, PG multi) sebanding isinya di bank; soal yang sudah keluar baru dipakai lagi setelah semua kebagian. Siapkan bank 3-4 kali N.</td></tr>
     <tr><td>Tampilkan soal di HP</td><td>Bawaan mati (soal hanya di proyektor, mengurangi salin ke AI). Nyalakan untuk kelas daring.</td></tr>
-    <tr><td>Mode kelompok</td><td>Mahasiswa memilih nomor kelompok; nilai kelompok rata-rata poin anggota atau poin hanya bila semua benar.</td></tr>
+    <tr><td>Mode kelompok</td><td>Mahasiswa memilih nomor kelompok; nilai kelompok rata-rata poin anggota atau poin hanya bila semua benar. Lihat <a href="#kelompok">Kuis kelompok</a>.</td></tr>
     <tr><td>Lanjut otomatis</td><td>Layar kunci dan pacuan berganti sendiri. Laptop dosen tetap harus terbuka dan tab tetap terlihat.</td></tr>
     <tr><td>Acak urutan soal / opsi</td><td>Diacak sekali per sesi, sama untuk semua peserta.</td></tr>
     <tr><td>Wajib isi NIM</td><td>Matikan untuk kegiatan non-kelas. Pengaturan ini kembali menyala setiap kali layar dosen dibuka.</td></tr>
   </table>
   <p>Saat kuis berjalan: <b>Tutup soal sekarang</b> menutup soal sebelum waktu habis; <b>Akhiri kuis di sini</b> menghentikan kuis dan menilai dari soal yang sudah dimainkan. Di lobi, tombol ✕ pada nama mengeluarkan peserta (mis. salah tulis NIM). Bila laptop dosen tertutup atau browser dimuat ulang, buka lagi layar dosen dan klik <b>Lanjutkan sesi</b>.</p>
+
+  <h3 id="kelompok">Kuis kelompok (jawab berkelompok)</h3>
+  <ol>
+    <li>Bentuk kelompok di kelas lebih dulu (aplikasi tidak membagi kelompok) dan umumkan nomornya.</li>
+    <li>Di pengaturan sesi, pilih jumlah kelompok pada <b>Mode</b>, lalu pilih <b>Nilai kelompok</b>:
+      <ul>
+        <li><b>Rata-rata poin anggota</b>: poin kelompok per soal = rata-rata poin semua anggota. Anggota yang salah atau tidak menjawab dihitung 0, sehingga menurunkan nilai kelompok.</li>
+        <li><b>Poin hanya bila semua anggota benar</b>: kelompok mendapat poin (rata-rata anggota) hanya bila seluruh anggota menjawab benar; satu anggota salah = 0 untuk soal itu.</li>
+      </ul></li>
+    <li>Pilih kendaraan pacuan (kuda atau mobil balap), lalu buka lobi. Setiap mahasiswa tetap masuk dengan HP masing-masing dan memilih nomor kelompok saat masuk. Lobi menampilkan anggota per kelompok; ubah kelompok atau keluar hanya bisa sebelum kuis dimulai.</li>
+    <li>Setiap anggota menjawab sendiri dari HP-nya (bukan satu HP per kelompok). Diskusi di dalam kelompok boleh bila Anda mengizinkannya.</li>
+    <li>Pacuan dan Hasil akhir menampilkan peringkat kelompok (skor, jumlah soal yang semua anggotanya benar, nama anggota) di samping peringkat individu. CSV hasil memuat kolom Kelompok dan tabel peringkat kelompok.</li>
+    <li>Nilai 0-100 di rekap dan SIAKAD tetap nilai individu (jumlah benar tiap mahasiswa); skor kelompok untuk peringkat dan diskusi kelas.</li>
+  </ol>
+  <p class="muted">Mahasiswa yang masuk setelah kuis dimulai tidak bisa memilih kelompok dan ikut sebagai individu.</p>
 
   <h3>4. Tugas mandiri (tanpa sesi live)</h3>
   <ol>
@@ -87,6 +102,7 @@
   <ol>
     <li>Pindai QR di layar atau buka halaman kuis, ketik <b>PIN</b> 6 angka.</li>
     <li>Tulis <b>nama lengkap</b> dan <b>NIM lengkap</b> sesuai KRS (nama tanpa angka). Satu NIM hanya untuk satu HP per sesi.</li>
+    <li>Bila kuis berkelompok, pilih <b>nomor kelompok</b> yang diumumkan dosen saat masuk. Setiap anggota tetap menjawab dari HP sendiri; jawaban salah atau kosong menurunkan nilai kelompok.</li>
     <li>Di lobi, baca panel <b>Jenis soal &amp; cara penilaian</b>. Data masih bisa diubah sebelum kuis dimulai.</li>
     <li>Soal tampil di proyektor; tekan tombol jawaban di HP. Untuk soal lebih dari satu jawaban dan B/S + alasan, pilih lalu tekan <b>Kirim</b>.</li>
     <li>Jawaban hanya bisa dikirim sekali. Makin cepat dan benar, makin tinggi poin.</li>
