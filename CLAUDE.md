@@ -81,10 +81,10 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 
 ## Pengaturan sesi lain
 
-- *Jumlah soal* (kosong = semua): `pickQuestions()` di `common.js` mengambil N soal acak per sesi, urutan asli dipertahankan (lalu `shuffleQuiz` bila diacak). *Utamakan soal yang belum pernah keluar* (hanya kuis dari bank): riwayat di `bank/{id}/used` = {qKey: true} (qKey = hash teks+opsi), ditulis saat *Mulai kuis* (Batal di lobi tidak dihitung); bila soal baru kurang dari N, putaran dimulai ulang. Riwayat ikut tersimpan saat soal diedit.
+- *Jumlah soal* (kosong = semua): `pickQuestions()` di `common.js` mengambil N soal acak per sesi dengan jatah per jenis soal sebanding isi bank (sisa terbesar; rotasi per jenis), urutan asli dipertahankan (lalu `shuffleQuiz` bila diacak). *Utamakan soal yang belum pernah keluar* (hanya kuis dari bank): riwayat di `bank/{id}/used` = {qKey: true} (qKey = hash teks+opsi), ditulis saat *Mulai kuis* (Batal di lobi tidak dihitung); bila soal baru kurang dari N, putaran dimulai ulang. Riwayat ikut tersimpan saat soal diedit.
 - *Lanjut otomatis* (mati/5/8/12/20 detik): setelah *Mulai kuis*, layar kunci (reveal) dan pacuan berganti sendiri lewat `autoSchedule()`; soal sudah tertutup sendiri saat waktu habis/semua menjawab. Tombol *Jeda otomatis* menahan hitung mundur; klik manual tetap bisa. Nilai ikut disimpan di salinan sesi. Tab dosen harus tetap terlihat (browser memperlambat timer tab tersembunyi).
 - *Acak urutan soal* dan *Acak urutan opsi* (pilihan ganda; B/S tidak diacak): diacak sekali per sesi di `shuffleQuiz()`, sama untuk semua peserta karena opsi tampil di proyektor. Kunci dipetakan ulang.
-- *Wajib isi NIM*: bila mati, `state.nim = false` saat lobi, kolom NIM disembunyikan di HP dan nama disimpan tanpa NIM (untuk kegiatan non-kelas). Nama tidak boleh berisi angka; NIM hanya angka 8-15 digit.
+- *Wajib isi NIM*: tidak disimpan di pengaturan, selalu menyala saat layar dosen dibuka (19 Des 2026: pengaturan mati yang terbawa membuat kolom NIM hilang di sesi kelas). Bila mati, `state.nim = false` saat lobi, kolom NIM disembunyikan di HP dan nama disimpan tanpa NIM (untuk kegiatan non-kelas). Nama tidak boleh berisi angka; NIM hanya angka 8-15 digit.
 
 ## Analisis butir soal
 

@@ -11,19 +11,28 @@ export const show = (id) => { document.querySelectorAll("[data-screen]").forEach
  Urutan asli dipertahankan (pengacakan urutan diatur terpisah). */
 export const qKey = (q) => { let h = 5381; const t = (q.text || "") + "|" + (q.options || []).join("|"); for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0; return h.toString(36); };
 export function pickQuestions(qs, n, used = {}, rotate = true) {
-  const all = qs.map((q, i) => ({ q, i, k: qKey(q) }));
-  if (!n || n >= qs.length) return { picked: qs.slice(), used: rotate ? Object.fromEntries(all.map((x) => [x.k, true])) : used, fresh: all.filter((x) => !used[x.k]).length };
+  const all = qs.map((q, i) => ({ q, i, k: qKey(q), t: kindOf(q) }));
+  const freshN = all.filter((x) => !used[x.k]).length;
+  if (!n || n >= qs.length) return { picked: qs.slice(), used: rotate ? Object.fromEntries(all.map((x) => [x.k, true])) : used, fresh: freshN };
   const rnd = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  let pick, newUsed;
-  if (!rotate) { pick = rnd(all).slice(0, n); newUsed = used; }
-  else {
-    const fresh = rnd(all.filter((x) => !used[x.k])), old = rnd(all.filter((x) => used[x.k]));
-    if (fresh.length >= n) { pick = fresh.slice(0, n); newUsed = { ...used }; pick.forEach((x) => (newUsed[x.k] = true)); }
-    else { pick = [...fresh, ...old.slice(0, n - fresh.length)]; newUsed = Object.fromEntries(pick.map((x) => [x.k, true])); } // putaran baru
+  // Jatah per jenis soal sebanding dengan isi bank (sisa terbesar), agar campuran jenis tetap terwakili
+  const groups = {}; all.forEach((x) => (groups[x.t] = groups[x.t] || []).push(x));
+  const quota = Object.entries(groups).map(([t, g]) => { const e = (n * g.length) / all.length; return { t, g, q: Math.floor(e), r: e - Math.floor(e) }; });
+  let left = n - quota.reduce((s, x) => s + x.q, 0);
+  for (const x of rnd(quota).sort((a, b) => b.r - a.r)) { if (!left) break; if (x.q < x.g.length) { x.q++; left--; } }
+  let pick = [], newUsed = {};
+  for (const { g, q } of quota) {
+    const own = Object.fromEntries(g.filter((x) => used[x.k]).map((x) => [x.k, true]));
+    if (!rotate) { pick.push(...rnd(g).slice(0, q)); continue; }
+    const fresh = rnd(g.filter((x) => !used[x.k])), old = rnd(g.filter((x) => used[x.k]));
+    if (fresh.length >= q) { const p = fresh.slice(0, q); pick.push(...p); Object.assign(newUsed, own); p.forEach((x) => (newUsed[x.k] = true)); }
+    else { const p = [...fresh, ...old.slice(0, q - fresh.length)]; pick.push(...p); p.forEach((x) => (newUsed[x.k] = true)); } // putaran baru untuk jenis ini
   }
-  const fresh = all.filter((x) => !used[x.k]).length;
-  return { picked: pick.sort((a, b) => a.i - b.i).map((x) => x.q), used: newUsed, fresh };
+  return { picked: pick.sort((a, b) => a.i - b.i).map((x) => x.q), used: rotate ? newUsed : used, fresh: freshN };
 }
+const kindOf = (q) => (q.tfr ? "tfr" : q.tf ? "tf" : isMulti(q) ? "multi" : "mc");
+const KIND_NAME = { tf: "Benar/Salah", tfr: "B/S + alasan", mc: "PG satu jawaban", multi: "PG lebih dari satu jawaban" };
+export const kindsText = (qs) => Object.entries(kindsOf(qs)).map(([k, v]) => `${KIND_NAME[k]} ${v}`).join(", ");
 
 /* ---------- PG lebih dari satu jawaban ----------
  q.correct berupa larik indeks (mis. [0, 2]) untuk soal lebih dari satu jawaban, angka untuk soal satu jawaban.
@@ -60,7 +69,7 @@ export const fmtNum = (x) => String(Math.round(x * 100) / 100).replace(".", ",")
 
 /* ---------- Keterangan jenis soal + cara penilaian untuk mahasiswa ----------
  kinds = {tf, mc, multi}: jumlah soal per jenis (kuis live) atau true (tugas: jenis yang mungkin muncul). */
-export const kindsOf = (qs) => qs.reduce((k, q) => { const t = q.tfr ? "tfr" : q.tf ? "tf" : isMulti(q) ? "multi" : "mc"; k[t] = (k[t] || 0) + 1; return k; }, {});
+export const kindsOf = (qs) => qs.reduce((k, q) => { const t = kindOf(q); k[t] = (k[t] || 0) + 1; return k; }, {});
 export function rulesHtml(kinds = {}, opt = {}) {
   const n = (x) => (typeof x === "number" ? ` (${x} soal)` : "");
   const types = [

@@ -1,5 +1,5 @@
 import { connect, mode, TS } from "./db.js?v=8";
-import { $, esc, show, SHAPES, rulesHtml } from "./common.js?v=15";
+import { $, esc, show, SHAPES, rulesHtml } from "./common.js?v=16";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -11,10 +11,13 @@ $("#nimIn").value = localStorage.getItem("kuislive_nim") || "";
 
 let pin = "", G = "", state = null, myScore = null, answeredKey = null, tick = null;
 let me = null, team = 0, nTeams = 0, unsubs = [], editing = false, needNim = true, myNim = "", leaving = false;
-function setNimRequired(req) {
+// known = false: PIN belum dikenali, kolom NIM disembunyikan dulu agar sesi tanpa NIM tidak sempat menampilkannya
+function setNimRequired(req, known = true) {
   needNim = req !== false;
-  $("#nimBox").classList.toggle("hidden", !needNim);
-  $("#idHint").innerHTML = needNim ? "Tulis <b>nama lengkap</b> dan <b>NIM lengkap</b> sesuai KRS. Data ini dipakai untuk nilai." : "Tulis <b>nama lengkap</b> Anda.";
+  const show = known && needNim;
+  $("#nimBox").classList.toggle("hidden", !show);
+  $("#idHint").innerHTML = !known ? "Masukkan PIN dari layar dosen." : needNim ? "Tulis <b>nama lengkap</b> dan <b>NIM lengkap</b> sesuai KRS. Data ini dipakai untuk nilai." : "Tulis <b>nama lengkap</b> Anda.";
+  $("#privNim").textContent = known && !needNim ? "nama" : "nama dan NIM";
 }
 $("#nimIn").oninput = () => $("#nimWarn").classList.toggle("hidden", /^\d*$/.test($("#nimIn").value.trim()));
 
@@ -32,8 +35,8 @@ $("#teamPick").onclick = (e) => {
 };
 async function checkPin() {
   const p = $("#pinIn").value.trim();
-  if (!/^\d{6}$/.test(p)) return renderTeams(0);
-  try { const s = await db.get(`games/${p}/state`); renderTeams(s && s.teams); setNimRequired(s ? s.nim : true); } catch { renderTeams(0); }
+  if (!/^\d{6}$/.test(p)) { setNimRequired(true, false); return renderTeams(0); }
+  try { const s = await db.get(`games/${p}/state`); renderTeams(s && s.teams); setNimRequired(s ? s.nim : true, !!s); } catch { renderTeams(0); }
 }
 $("#pinIn").oninput = checkPin;
 checkPin();
@@ -43,13 +46,13 @@ $("#btnJoin").onclick = async () => {
   const p = $("#pinIn").value.trim();
   const nama = $("#nameIn").value.trim().replace(/\s+/g, " "), nim = $("#nimIn").value.trim().replace(/\s+/g, "");
   if (!/^\d{6}$/.test(p)) return ($("#joinMsg").textContent = "PIN harus 6 angka.");
-  if (nama.length < 3) return ($("#joinMsg").textContent = "Tulis nama lengkap.");
-  if (/\d/.test(nama)) return ($("#joinMsg").textContent = "Nama tidak boleh berisi angka. Tulis NIM di kolom NIM.");
+  if (nama.length < 3) return ($("#joinMsg").textContent = "Nama belum diisi (minimal 3 huruf).");
   $("#btnJoin").disabled = true; $("#joinMsg").textContent = "Menghubungkan...";
   try {
     if (!(await db.get(`games/${p}/host`))) throw new Error("PIN tidak ditemukan.");
     const s = await db.get(`games/${p}/state`);
     renderTeams(s && s.teams); setNimRequired(s ? s.nim : true);
+    if (/\d/.test(nama)) throw new Error(needNim ? "Nama tidak boleh berisi angka. Tulis NIM di kolom NIM." : "Nama tidak boleh berisi angka.");
     if (needNim && !/^\d+$/.test(nim)) throw new Error("NIM hanya boleh berisi angka (tanpa huruf, spasi, atau tanda baca).");
     if (needNim && !/^\d{8,15}$/.test(nim)) throw new Error("NIM harus lengkap: 8-15 angka.");
     if (nTeams && !team) throw new Error("Pilih nomor kelompok Anda.");

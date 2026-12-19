@@ -89,10 +89,13 @@ console.log("1. Fungsi murni");
     const ov = "Undang-undang induk transaksi elektronik adalah;UU Penguatan Sektor Keuangan;UU Informasi dan Transaksi Elektronik;UU Perdagangan;UU Pelindungan Data Pribadi;B";
     const g1 = c.guessSim(c.parseQuestions(Array.from({ length: 10 }, () => ov).join("\n")));
     const fair = c.guessSim(c.parseQuestions(Array.from({ length: 12 }, (_, i) => `Soal ${i};opsi satu;opsi dua;opsi tiga;opsi empat;${"ABCD"[i % 4]}`).join("\n")));
+    const mix = c.parseQuestions([...Array.from({ length: 30 }, (_, i) => `PG ${i};a;b;c;d;A`), ...Array.from({ length: 10 }, (_, i) => `BS ${i}.;B`), ...Array.from({ length: 10 }, (_, i) => `M ${i};a;b;c;d;AC`)].join("\n"));
+    let strat = true, u = {};
+    for (let r = 0; r < 4; r++) { const pk = c.pickQuestions(mix, 10, u, true); u = pk.used; const k = c.kindsOf(pk.picked); if (!(k.mc === 6 && k.tf === 2 && k.multi === 2)) strat = false; }
     const small = c.guessSim(c.parseQuestions(Array.from({ length: 5 }, () => ov).join("\n")));
     const st = k.matchStudents([{ id: "a", date: "2026-01-01", nQ: 2, rows: [{ name: "Ani / 242040100001", nilai: 50 }, { name: "Budi", nilai: 80 }] },
       { id: "b", date: "2026-01-02", nQ: 2, rows: [{ name: "Ani Lestari 242040100001", nilai: 100 }, { name: "Budi / 242040100002", nilai: 60 }] }]);
-    return { ov: g1.rows[0].warn && g1.rows[0].rate === 1, fair: fair.rows.every((x) => !x.warn) && Math.abs(fair.base - 0.25) < 1e-9, small: small.rows.every((x) => !x.warn),
+    return { strat, ov: g1.rows[0].warn && g1.rows[0].rate === 1, fair: fair.rows.every((x) => !x.warn) && Math.abs(fair.base - 0.25) < 1e-9, small: small.rows.every((x) => !x.warn),
       ovText: /Kesamaan kata/.test(c.guessText(g1)),
       times: qs.map((q) => q.time || 0), tf: qs.map((q) => q.tf), bad, long: long.length, tf2: tf.length, n: st.length,
       ani: st.find((x) => x.nim === "242040100001")?.avgAttended, budi: st.find((x) => x.nim === "242040100002")?.attended };
@@ -103,6 +106,7 @@ console.log("1. Fungsi murni");
   ok(r.long === 1, "peringatan kunci opsi terpanjang");
   ok(r.tf2 === 1, "peringatan kata mutlak B/S");
   ok(r.ov && r.ovText, "uji tebakan: kunci satu-satunya opsi yang mengulang kata soal ditandai");
+  ok(r.strat, "Jumlah soal: jatah per jenis soal sebanding isi bank (6 PG, 2 B/S, 2 multi dari 10)");
   ok(r.fair, "uji tebakan: soal setara tidak ditandai");
   ok(r.small, "uji tebakan: paket < 8 soal tidak ditandai");
   ok(r.n === 2 && r.ani === 75 && r.budi === 2, "pencocokan NIM dan nama lintas kuis", JSON.stringify(r));
@@ -603,6 +607,7 @@ console.log("12. Perbaikan audit");
   await h.reload(); await h.waitForTimeout(800);
   const g = await h.evaluate(() => Object.keys(JSON.parse(sessionStorage.getItem("kuislive_demo_tree")).games || {}));
   ok(!g.includes("111111") && g.includes("222222"), "sesi > 7 hari terhapus otomatis, sesi baru tetap", JSON.stringify(g));
+  ok(await h.isChecked("#requireNim"), "Wajib isi NIM kembali menyala setelah layar dosen dibuka ulang");
   ok(await h.isVisible("#homeTabs") && !(await h.isVisible("#rekapPanel")), "beranda dosen memakai tab");
 
   // daftar peserta dari CSV

@@ -15,11 +15,11 @@
     <div class="huge">Kuis Live</div>
     <input id="pinIn" inputmode="numeric" maxlength="6" placeholder="PIN" style="font-size:1.6rem;text-align:center;width:240px">
     <input id="nameIn" maxlength="60" placeholder="Nama lengkap" autocomplete="name" style="font-size:1.2rem;text-align:center;width:280px">
-    <div id="nimBox" class="center" style="flex:none;gap:6px">
+    <div id="nimBox" class="center hidden" style="flex:none;gap:6px">
       <input id="nimIn" inputmode="numeric" pattern="[0-9]*" maxlength="15" placeholder="NIM lengkap (angka)" style="font-size:1.2rem;text-align:center;width:280px">
       <div class="badc hidden" id="nimWarn" style="font-size:.9rem">NIM hanya boleh berisi angka.</div>
     </div>
-    <div class="muted" style="max-width:300px;font-size:.9rem" id="idHint">Tulis <b>nama lengkap</b> dan <b>NIM lengkap</b> sesuai KRS. Data ini dipakai untuk nilai.</div>
+    <div class="muted" style="max-width:300px;font-size:.9rem" id="idHint">Masukkan PIN dari layar dosen.</div>
     <div id="teamBox" class="hidden" style="width:300px">
       <div style="margin-bottom:6px">Pilih nomor kelompok Anda</div>
       <div class="teampick" id="teamPick"></div>
@@ -27,7 +27,7 @@
     <button class="btn" id="btnJoin" style="width:280px">Masuk</button>
     <details class="privacy">
       <summary>Data apa yang dicatat? (baca sebelum masuk)</summary>
-      <p><b>Yang dicatat:</b> nama dan NIM yang Anda tulis, kelompok (bila ada), jawaban, dan waktu menjawab tiap soal.</p>
+      <p><b>Yang dicatat:</b> <span id="privNim">nama dan NIM</span> yang Anda tulis, kelompok (bila ada), jawaban, dan waktu menjawab tiap soal.</p>
       <p><b>Tujuan:</b> penilaian dan evaluasi pembelajaran oleh dosen yang menjalankan kuis ini. Tidak dipakai untuk tujuan lain dan tidak dibagikan kepada pihak lain.</p>
       <p><b>Siapa yang bisa melihat:</b> hanya dosen. Peserta lain hanya melihat nama dan skor di papan peringkat selama kuis.</p>
       <p><b>Lama penyimpanan:</b> data sesi dihapus saat dosen menutup sesi, dan otomatis paling lambat 7 hari setelah sesi dibuat. Bila dosen menyimpannya ke rekap nilai, data disimpan sampai dosen menghapusnya, paling lambat setelah nilai akhir mata kuliah ditetapkan.</p>
@@ -74,6 +74,6 @@
     <div id="endTeam" style="font-size:1.2rem"></div>
   </section>
 </div>
-<script type="module" src="player.js?v=18"></script>
+<script type="module" src="player.js?v=19"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 import { connect, mode, TS } from "./db.js?v=8";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=15";
-import { initRekap, nimOf } from "./rekap.js?v=15";
-import { initTasks } from "./tasks.js?v=6";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=16";
+import { initRekap, nimOf } from "./rekap.js?v=16";
+import { initTasks } from "./tasks.js?v=7";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -174,7 +174,7 @@ async function saveQuiz(id, title, csv, course) {
   const used = bank[id] && bank[id].used; // riwayat rotasi dipertahankan; soal yang diubah otomatis dianggap baru
   const stats = bank[id] && bank[id].stats; // riwayat mutu butir: soal yang teksnya diubah tidak lagi cocok (otomatis dianggap baru)
   await db.set(`${B()}/${id}`, { title, limit, csv, n: qs.length, updated: TS, ...(course ? { course } : {}), ...(used ? { used } : {}), ...(stats ? { stats } : {}) });
-  return { n: qs.length, warn: qualityWarnings(qs).join("\n") };
+  return { n: `${qs.length} (${kindsText(qs)})`, warn: qualityWarnings(qs).join("\n") };
 }
 
 $("#btnSave").onclick = async () => {
@@ -250,7 +250,7 @@ try {
   if (ps.teams != null) $("#teams").value = String(ps.teams);
   if (ps.teamScore) $("#teamScore").value = ps.teamScore;
   if (ps.vehicle) $("#vehicle").value = ps.vehicle;
-  for (const k of ["shuffleQ", "shuffleOpt", "requireNim", "rotate"]) if (typeof ps[k] === "boolean") $("#" + k).checked = ps[k];
+  for (const k of ["shuffleQ", "shuffleOpt", "rotate"]) if (typeof ps[k] === "boolean") $("#" + k).checked = ps[k];
   if (ps.nPick) $("#nPick").value = String(ps.nPick);
   if (ps.auto != null) $("#auto").value = String(ps.auto);
 } catch {}
@@ -260,7 +260,7 @@ const saveSettings = () => {
   syncTeamBox();
   localStorage.setItem("kuislive_settings", JSON.stringify({ limit: Number($("#limit").value), show: $("#showOnPhone").checked,
     teams: Number($("#teams").value), teamScore: $("#teamScore").value, vehicle: $("#vehicle").value,
-    shuffleQ: $("#shuffleQ").checked, shuffleOpt: $("#shuffleOpt").checked, requireNim: $("#requireNim").checked,
+    shuffleQ: $("#shuffleQ").checked, shuffleOpt: $("#shuffleOpt").checked,
     nPick: Number($("#nPick").value) || 0, rotate: $("#rotate").checked, auto: Number($("#auto").value) || 0 }));
 };
 ["#limit", "#showOnPhone", "#teams", "#teamScore", "#vehicle", "#shuffleQ", "#shuffleOpt", "#requireNim", "#nPick", "#rotate", "#auto"].forEach((id) => ($(id).onchange = saveSettings));
