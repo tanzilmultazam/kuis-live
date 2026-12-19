@@ -185,7 +185,55 @@ export function tfCue(qs) {
 export const tfCueText = (c) => c.warn
   ? `⚠ Benar/Salah: ${c.asS} dari ${c.abs.length} pernyataan berkata mutlak (selalu, mustahil, penuh, ...) berkunci S (soal ${c.abs.join(", ")}). Mahasiswa bisa menebak "Salah" dari kata itu; tambahkan pernyataan berkata mutlak yang benar, atau rumuskan ulang.`
   : "";
-export const qualityWarnings = (qs) => [biasText(lengthBias(qs)), tfCueText(tfCue(qs))].filter(Boolean);
+/* ---------- Simulasi tebakan berbasis ciri tekstual ----------
+ Menghitung peluang benar bila mahasiswa memilih opsi hanya dari satu ciri permukaan (panjang, jumlah kata,
+ kesamaan kata dengan soal, kata mutlak), tanpa memahami materi. Opsi yang seri dipilih acak.
+ Berlaku untuk PG satu jawaban (>= 3 opsi) dan alasan pada B/S + alasan; PG lebih dari satu jawaban tidak dihitung.
+ Ambang: z >= 2,5 terhadap tebakan acak, sehingga paket kecil tidak ditandai hanya karena kebetulan. */
+const STOP = new Set(("yang dan atau di ke dari untuk adalah ialah merupakan dengan pada dalam oleh ini itu sebagai apa apakah berikut menurut tersebut " +
+  "akan dapat bisa telah sudah juga karena agar maka bahwa para suatu sebuah satu dua hal secara antara terhadap tentang serta lebih paling " +
+  "mana manakah berapa siapa bagaimana mengapa kapan jika bila maupun ada tidak bukan kecuali harus wajib boleh masih belum saat ketika " +
+  "seorang orang pihak dia ia mereka kami kita nya pun lah kah tepat benar salah pernyataan").split(" "));
+const words = (t) => (String(t).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
+const content = (t) => new Set(words(t).filter((w) => w.length >= 3 && !STOP.has(w)));
+const CUE = /\b(selalu|tidak pernah|tak pernah|mustahil|pasti|semua|seluruh(nya)?|sepenuhnya|penuh|otomatis|satu-satunya|hanya|sama sekali|mutlak|setiap|tidak|bukan|kecuali|tanpa)\b/i;
+export function guessSim(qs) {
+  const items = qs.map((q, i) => ({ q, i })).filter(({ q }) => !q.tf && !isMulti(q) && q.options.length >= 3);
+  const n = items.length;
+  // peluang kena bila memilih acak di antara opsi yang skornya sama dengan target
+  const pick = (vals, key, target) => { const S = vals.map((v, j) => (v === target ? j : -1)).filter((j) => j >= 0); return S.includes(key) ? 1 / S.length : 0; };
+  const rank = (vals, r, fromLong) => { const s = [...vals].sort((a, b) => (fromLong ? b - a : a - b)); return s[Math.min(r, s.length - 1)]; };
+  const strat = [
+    ["Kesamaan kata soal dan jawaban", (o, st) => { const v = o.map((x) => [...content(x)].filter((w) => st.has(w)).length); return { v, t: Math.max(...v) }; }],
+    ["Karakter paling banyak", (o) => { const v = o.map((x) => x.length); return { v, t: rank(v, 0, true) }; }],
+    ["Karakter paling sedikit", (o) => { const v = o.map((x) => x.length); return { v, t: rank(v, 0) }; }],
+    ["Terpanjang kedua (karakter)", (o) => { const v = o.map((x) => x.length); return { v, t: rank(v, 1, true) }; }],
+    ["Terpendek kedua (karakter)", (o) => { const v = o.map((x) => x.length); return { v, t: rank(v, 1) }; }],
+    ["Kata paling banyak", (o) => { const v = o.map((x) => words(x).length); return { v, t: rank(v, 0, true) }; }],
+    ["Kata paling sedikit", (o) => { const v = o.map((x) => words(x).length); return { v, t: rank(v, 0) }; }],
+    ["Hindari opsi berkata mutlak/negasi", (o) => { const v = o.map((x) => (CUE.test(x) ? 0 : 1)); return { v, t: 1 }; }],
+    ["Pilih opsi berkata mutlak/negasi", (o) => { const v = o.map((x) => (CUE.test(x) ? 1 : 0)); return { v, t: 1 }; }],
+  ];
+  const base = items.reduce((s, { q }) => s + 1 / q.options.length, 0);
+  const sd = Math.sqrt(items.reduce((s, { q }) => s + (1 / q.options.length) * (1 - 1 / q.options.length), 0)) || 1;
+  const rows = strat.map(([name, f]) => {
+    let hit = 0; const qn = [];
+    for (const { q, i } of items) {
+      const { v, t } = f(q.options, content(q.text));
+      const h = pick(v, q.correct, t); hit += h;
+      if (h === 1 && v.some((x) => x !== t)) qn.push(i + 1); // kunci satu-satunya opsi dengan ciri ini
+    }
+    const z = (hit - base) / sd;
+    return { name, rate: n ? hit / n : 0, z, warn: n >= 8 && z >= 2.5, qn };
+  });
+  return { n, base: n ? base / n : 0, rows };
+}
+export const guessText = (g) => g.rows.filter((r) => r.warn).map((r) =>
+  `⚠ Tebakan "${r.name}" benar ${pct(r.rate)} dari ${g.n} soal (acak ${pct(g.base)}). Kunci menonjol pada soal ${r.qn.slice(0, 15).join(", ")}${r.qn.length > 15 ? ", ..." : ""}.`).join("\n");
+const pct = (x) => (x * 100).toFixed(1).replace(".", ",") + "%";
+export const guessTable = (g) => !g.n ? "" : `Uji tebakan: ${g.n} soal pilihan ganda satu jawaban/alasan B/S. Tebakan acak ${pct(g.base)}. Ditandai ⚠ bila jauh di atas acak (z ≥ 2,5).\n` +
+  g.rows.map((r) => `${r.warn ? "⚠" : r.z >= 1.5 ? "·" : " "} ${r.name}: ${pct(r.rate)} (z ${r.z.toFixed(1).replace(".", ",")})${r.qn.length && r.z > 0 ? `, kunci menonjol: soal ${r.qn.slice(0, 12).join(", ")}${r.qn.length > 12 ? ", ..." : ""}` : ""}`).join("\n");
+export const qualityWarnings = (qs) => [biasText(lengthBias(qs)), tfCueText(tfCue(qs)), guessText(guessSim(qs))].filter(Boolean);
 
 /* ---------- Template soal ---------- */
 export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
@@ -214,20 +262,32 @@ export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
 #   - Teks yang mengandung titik koma diapit tanda kutip ganda: "teks; lanjutan".
 #   - Benar/Salah dan pilihan ganda boleh dicampur dalam satu file.
 #
-# KAIDAH MUTU SOAL (agar tidak bisa ditebak):
-#   1. Panjang keempat opsi setara (selisih maksimal ±20%). Kunci JANGAN selalu opsi terpanjang atau terlengkap.
-#   2. Sebar posisi kunci: A, B, C, D masing-masing ±25%, tanpa pola berurutan.
+# KAIDAH MUTU SOAL (agar tidak bisa ditebak tanpa memahami materi):
+#   Berlaku untuk opsi pilihan ganda DAN alasan pada B/S + alasan.
+#   1. Panjang setara: selisih jumlah karakter maksimal ±20% DAN selisih jumlah kata maksimal 2.
+#   2. Peringkat panjang kunci dirotasi: kunci menjadi opsi terpendek, kedua terpendek, kedua terpanjang,
+#      dan terpanjang masing-masing pada ±1/4 soal. Jangan menghindari peringkat tertentu.
+#   3. Kesamaan kata: kata isi dari kalimat soal (istilah, frasa kunci) TIDAK boleh muncul hanya di kunci.
+#      Bila istilah soal perlu ada di opsi, munculkan juga di minimal dua pengecoh, atau parafrasekan soalnya.
+#      Buruk: "UU induk transaksi elektronik adalah" + kunci "UU Informasi dan Transaksi Elektronik".
+#   4. Pengecoh berdekatan secara konseptual: satu kategori dan satu tingkat dengan kunci (semua UU,
+#      semua asas, semua lembaga, semua akibat hukum), berupa miskonsepsi yang nyata, bukan absurd.
+#   5. Kata mutlak, negasi, dan pengecualian (selalu, hanya, semua, otomatis, tidak, bukan, kecuali, tanpa)
+#      dipakai seimbang di kunci dan pengecoh; jangan hanya di pengecoh.
+#   6. Posisi kunci diacak murni (A-D ±25%), TANPA aturan buatan seperti "huruf sama maksimal 3 kali
+#      berturut-turut"; aturan semacam itu sendiri membentuk pola. Aktifkan juga "Acak urutan opsi".
 #      Soal lebih dari satu jawaban: variasikan jumlah kunci (2 atau 3) dan jangan selalu
 #      opsi-opsi terpanjang yang menjadi kunci.
+#   7. Benar/Salah: jumlah B dan S seimbang; pernyataan berkata mutlak juga ada yang berkunci B.
 #      B/S + alasan: seimbangkan B dan S, sebar posisi kunci alasan A-D.
-#   3. Pengecoh masuk akal: miskonsepsi yang nyata, bukan pernyataan absurd.
-#   4. Hindari kata mutlak (selalu, tidak pernah, mustahil) hanya pada pengecoh.
-#   5. Benar/Salah: jumlah B dan S seimbang; hindari kata mutlak sebagai petunjuk jawaban S.
-#   6. Penjelasan singkat menyebut dasar (bab/subbab/pasal), tampil setelah soal ditutup.
-#   7. Setiap soal berdiri sendiri: jangan merujuk "soal sebelumnya" atau "kasus di atas",
+#   8. Penjelasan singkat menyebut dasar (bab/subbab/pasal), tampil setelah soal ditutup.
+#   9. Setiap soal berdiri sendiri: jangan merujuk "soal sebelumnya" atau "kasus di atas",
 #      karena soal bisa diambil acak (Jumlah soal, rotasi, tugas mandiri) dan urutannya diacak.
-#   8. Untuk rotasi atau tugas mandiri, siapkan bank 3-4 kali jumlah soal per sesi
+#  10. Untuk rotasi atau tugas mandiri, siapkan bank 3-4 kali jumlah soal per sesi
 #      (mis. 40 soal untuk 10 soal per sesi) dengan tingkat kesulitan merata.
+#  11. Sebelum dipakai, klik "Uji tebakan" di editor bank soal. Aplikasi mensimulasikan tebakan dari
+#      panjang opsi, jumlah kata, kesamaan kata soal-kunci, dan kata mutlak, lalu menandai ⚠ ciri yang
+#      jauh di atas tebakan acak (25% untuk 4 opsi) beserta nomor soal yang perlu diperbaiki.
 #
 # CONTOH (hapus tanda # di depan untuk memakainya):
 # Fungsi hash mengenkripsi isi transaksi.;S;Salah. Hash menjaga integritas, bukan kerahasiaan.;10
@@ -254,20 +314,22 @@ Format keluaran: satu blok kode CSV, pemisah titik koma, tanpa teks lain di dala
 - Kolom waktu dalam detik (5–300): sekitar 10 untuk Benar/Salah pendek, 20 untuk pilihan ganda biasa, 30 untuk soal kasus. Boleh dikosongkan.
 - Teks yang mengandung titik koma diapit tanda kutip ganda.
 
-Kaidah mutu (wajib, periksa ulang sebelum menjawab):
-1. Keempat opsi memiliki panjang setara (selisih maksimal ±20% jumlah karakter). Kunci TIDAK boleh menjadi opsi terpanjang atau paling lengkap secara sistematis; pada kurang dari sepertiga soal kunci boleh menjadi opsi terpanjang.
-2. Posisi kunci tersebar merata (A, B, C, D masing-masing ±25%), tanpa pola. Pada soal lebih dari satu jawaban, variasikan jumlah kunci (2 atau 3) dan kombinasinya; kunci tidak boleh secara sistematis menjadi opsi-opsi terpanjang.
-3. Pengecoh berupa miskonsepsi yang masuk akal, setara gaya bahasanya dengan kunci, tidak absurd.
-4. Kata mutlak (selalu, mustahil, sepenuhnya, otomatis) tidak hanya muncul pada pengecoh atau pada pernyataan bernilai S.
-5. Benar/Salah (termasuk B/S + alasan): jumlah B dan S seimbang. Pada B/S + alasan, panjang keempat alasan setara dan posisi kunci alasan tersebar merata.
-6. Penjelasan 1–2 kalimat, menyebut bab/subbab/pasal sumber. Jangan mengarang nomor pasal; tulis "perlu verifikasi" bila ragu.
-7. Soal kasus diawali skenario singkat (maksimal 2 kalimat) agar terbaca dalam 15–20 detik.
-8. Setiap soal berdiri sendiri: tidak merujuk soal lain ("soal sebelumnya", "kasus di atas"), karena aplikasi dapat mengambil soal secara acak dan mengacak urutannya.
-9. Bila jumlah soal besar (bank untuk rotasi atau tugas mandiri), sebar tingkat kesulitan merata dan hindari dua soal yang menguji fakta yang sama persis.
+Kaidah mutu anti-tebakan (wajib). Berlaku untuk opsi pilihan ganda dan alasan pada B/S + alasan:
+1. Panjang setara: selisih jumlah karakter antaropsi maksimal ±20% dan selisih jumlah kata maksimal 2.
+2. Peringkat panjang kunci dirotasi secara sengaja: dalam satu set, kunci menjadi opsi terpendek, kedua terpendek, kedua terpanjang, dan terpanjang masing-masing pada sekitar seperempat soal (mis. 20 soal: 5-5-5-5). Lakukan hal yang sama untuk peringkat jumlah kata.
+3. Kesamaan kata soal-kunci: kata isi dari kalimat soal (istilah, frasa kunci, nama lembaga) tidak boleh muncul hanya di kunci. Bila istilah itu perlu muncul di opsi, munculkan juga di minimal dua pengecoh; bila tidak bisa, parafrasekan kalimat soal. Contoh buruk: soal "undang-undang induk transaksi elektronik" dengan kunci "UU Informasi dan Transaksi Elektronik". Perbaikan: tanyakan fungsinya ("UU yang mengakui informasi elektronik sebagai alat bukti hukum yang sah") dan buat pengecoh yang juga menyebut ranah elektronik/digital.
+4. Pengecoh berdekatan secara konseptual: satu kategori dan satu tingkat dengan kunci (semua UU, semua asas, semua lembaga, semua akibat hukum), berupa miskonsepsi yang nyata dan sama gaya bahasanya dengan kunci, tidak absurd.
+5. Kata mutlak, negasi, dan pengecualian (selalu, hanya, semua, otomatis, mustahil, tidak, bukan, kecuali, tanpa) dipakai seimbang di kunci dan pengecoh; jangan hanya di pengecoh. Pada Benar/Salah, pernyataan berkata mutlak juga harus ada yang berkunci B.
+6. Posisi kunci diacak murni (A, B, C, D masing-masing sekitar 25%). Jangan memakai aturan buatan seperti "huruf yang sama maksimal tiga kali berturut-turut" atau rotasi A-B-C-D, karena aturan itu sendiri membentuk pola. Pada soal lebih dari satu jawaban, variasikan jumlah kunci (2 atau 3) dan kombinasinya; kunci tidak boleh secara sistematis menjadi opsi-opsi terpanjang.
+7. Benar/Salah (termasuk B/S + alasan): jumlah B dan S seimbang; posisi kunci alasan tersebar merata.
+8. Penjelasan 1–2 kalimat, menyebut bab/subbab/pasal sumber. Jangan mengarang nomor pasal; tulis "perlu verifikasi" bila ragu.
+9. Soal kasus diawali skenario singkat (maksimal 2 kalimat) agar terbaca dalam 15–20 detik.
+10. Setiap soal berdiri sendiri: tidak merujuk soal lain ("soal sebelumnya", "kasus di atas"), karena aplikasi dapat mengambil soal secara acak dan mengacak urutannya.
+11. Bila jumlah soal besar (bank untuk rotasi atau tugas mandiri), sebar tingkat kesulitan merata dan hindari dua soal yang menguji fakta yang sama persis.
 
-Setelah blok CSV, tampilkan tabel ringkas: nomor soal, kunci, panjang karakter opsi A/B/C/D.
+Swa-audit sebelum menjawab: setelah blok CSV, tampilkan tabel per soal: nomor, kunci, jumlah karakter A/B/C/D, jumlah kata A/B/C/D, peringkat panjang kunci (1 = terpendek), dan kata isi soal yang muncul di kunci serta di pengecoh. Di bawahnya hitung untuk seluruh set: persentase kunci = opsi terpanjang, terpendek, kata terbanyak, kata tersedikit, dan persentase soal yang kuncinya satu-satunya opsi berisi kata dari soal. Target empat angka pertama sekitar 25% untuk soal 4 opsi; angka terakhir tidak boleh lebih tinggi daripada persentase soal yang pengecohnya menjadi satu-satunya opsi berisi kata dari soal (bila kata soal tidak pernah muncul di opsi, mahasiswa justru bisa menyingkirkan opsi yang mengulang kata soal). Bila ada yang menyimpang jauh, perbaiki soalnya dulu, baru tampilkan hasil akhir.
 
 ---
 
-Setelah itu: simpan sebagai \`.csv\` (UTF-8), lalu di layar dosen klik **Impor file CSV**. Bila muncul peringatan ⚠ kunci terpanjang, minta AI menyetarakan panjang opsi pada soal yang disebut.
+Setelah itu: simpan sebagai \`.csv\` (UTF-8), lalu di layar dosen klik **Impor file CSV**. Klik **Uji tebakan** di editor; bila ada ciri bertanda ⚠, minta AI memperbaiki soal yang disebut (menyetarakan panjang, mengganti kata yang hanya ada di kunci, atau menambah kata mutlak pada kunci).
 `;

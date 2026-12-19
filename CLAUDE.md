@@ -91,6 +91,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - Di layar Hasil akhir: p (proporsi benar), D (atas 27% - bawah 27%), sebaran jawaban, catatan otomatis (D negatif, daya beda rendah, terlalu mudah/sulit, pengecoh tak dipilih). Bisa diunduh CSV.
 - Soal lebih dari satu jawaban: p memakai nilai sebagian; sebaran menghitung tiap huruf yang dipilih (satu peserta bisa menyumbang ke beberapa huruf). `lengthBias()` menandai soal multi bila kunci terpendek pun lebih panjang dari semua pengecoh.
 - `tfCue()` di `common.js`: peringatan bila pernyataan B/S berkata mutlak hampir selalu berkunci S. Digabung dengan `lengthBias()` di `qualityWarnings()`.
+- `guessSim()` di `common.js` (tombol *Uji tebakan* di editor, ikut `qualityWarnings()`): simulasi menebak dari satu ciri teks (kesamaan kata soal-kunci, peringkat panjang karakter, jumlah kata, kata mutlak/negasi) untuk PG satu jawaban dan alasan B/S; seri = pilih acak. ⚠ bila z ≥ 2,5 terhadap tebakan acak dan n ≥ 8 (ambang tetap 22-28% terlalu sempit untuk paket kecil). Latar: audit bank soal 19 Des 2026 (kesamaan kata 37%).
 
 ## Mode kelompok
 

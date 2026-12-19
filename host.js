@@ -1,7 +1,7 @@
 import { connect, mode, TS } from "./db.js?v=8";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, TEMPLATE, PROMPT, pickQuestions, kindsOf, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=14";
-import { initRekap, nimOf } from "./rekap.js?v=14";
-import { initTasks } from "./tasks.js?v=5";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=15";
+import { initRekap, nimOf } from "./rekap.js?v=15";
+import { initTasks } from "./tasks.js?v=6";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -153,6 +153,10 @@ function download(text, name, type) {
 }
 document.querySelectorAll(".btnTemplate").forEach((b) => (b.onclick = (e) => { e.preventDefault(); download(TEMPLATE, "template-soal-kuis-live.csv", "text/csv"); }));
 document.querySelectorAll(".btnPrompt").forEach((b) => (b.onclick = (e) => { e.preventDefault(); download(PROMPT, "prompt-buat-soal-kuis-live.md", "text/markdown"); }));
+$("#btnGuess").onclick = () => {
+  try { const qs = parseQuestions($("#paste").value); msg(guessTable(guessSim(qs)) || "Uji tebakan hanya untuk pilihan ganda satu jawaban dan alasan B/S (minimal 3 opsi)."); }
+  catch (err) { msg(err.message); }
+};
 $("#btnCancel").onclick = () => { $("#editor").classList.add("hidden"); editingId = null; };
 $("#file").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;

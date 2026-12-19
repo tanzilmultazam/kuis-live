@@ -86,9 +86,15 @@ console.log("1. Fungsi murni");
     let bad = ""; try { c.parseQuestions("P;B;x;abc"); } catch (e) { bad = e.message; }
     const long = c.qualityWarnings(c.parseQuestions(Array.from({ length: 6 }, () => "Q;a;b;jawaban panjang sekali sekali;c;C").join("\n")));
     const tf = c.qualityWarnings(c.parseQuestions("Selalu x.;S\nMustahil y.;S\nPenuh z.;S\nBiasa.;B"));
+    const ov = "Undang-undang induk transaksi elektronik adalah;UU Penguatan Sektor Keuangan;UU Informasi dan Transaksi Elektronik;UU Perdagangan;UU Pelindungan Data Pribadi;B";
+    const g1 = c.guessSim(c.parseQuestions(Array.from({ length: 10 }, () => ov).join("\n")));
+    const fair = c.guessSim(c.parseQuestions(Array.from({ length: 12 }, (_, i) => `Soal ${i};opsi satu;opsi dua;opsi tiga;opsi empat;${"ABCD"[i % 4]}`).join("\n")));
+    const small = c.guessSim(c.parseQuestions(Array.from({ length: 5 }, () => ov).join("\n")));
     const st = k.matchStudents([{ id: "a", date: "2026-01-01", nQ: 2, rows: [{ name: "Ani / 242040100001", nilai: 50 }, { name: "Budi", nilai: 80 }] },
       { id: "b", date: "2026-01-02", nQ: 2, rows: [{ name: "Ani Lestari 242040100001", nilai: 100 }, { name: "Budi / 242040100002", nilai: 60 }] }]);
-    return { times: qs.map((q) => q.time || 0), tf: qs.map((q) => q.tf), bad, long: long.length, tf2: tf.length, n: st.length,
+    return { ov: g1.rows[0].warn && g1.rows[0].rate === 1, fair: fair.rows.every((x) => !x.warn) && Math.abs(fair.base - 0.25) < 1e-9, small: small.rows.every((x) => !x.warn),
+      ovText: /Kesamaan kata/.test(c.guessText(g1)),
+      times: qs.map((q) => q.time || 0), tf: qs.map((q) => q.tf), bad, long: long.length, tf2: tf.length, n: st.length,
       ani: st.find((x) => x.nim === "242040100001")?.avgAttended, budi: st.find((x) => x.nim === "242040100002")?.attended };
   });
   ok(JSON.stringify(r.times) === "[30,10,0]", "kolom waktu per soal terbaca (PG 30, B/S 10, kosong 0)");
@@ -96,6 +102,9 @@ console.log("1. Fungsi murni");
   ok(/waktu harus angka/.test(r.bad), "waktu tidak valid ditolak");
   ok(r.long === 1, "peringatan kunci opsi terpanjang");
   ok(r.tf2 === 1, "peringatan kata mutlak B/S");
+  ok(r.ov && r.ovText, "uji tebakan: kunci satu-satunya opsi yang mengulang kata soal ditandai");
+  ok(r.fair, "uji tebakan: soal setara tidak ditandai");
+  ok(r.small, "uji tebakan: paket < 8 soal tidak ditandai");
   ok(r.n === 2 && r.ani === 75 && r.budi === 2, "pencocokan NIM dan nama lintas kuis", JSON.stringify(r));
   await p.close();
 }
@@ -604,6 +613,9 @@ console.log("12. Perbaikan audit");
 
   await tab(h, "bank");
   await h.click("#btnNew"); await h.fill("#title", "Audit Kuis"); await h.fill("#qCourse", "Uji Audit");
+  await h.fill("#paste", Array.from({ length: 8 }, () => "Induk transaksi elektronik;UU Keuangan;UU Transaksi Elektronik;UU Dagang;UU Data;B").join("\n"));
+  await h.click("#btnGuess");
+  ok(/⚠ Kesamaan kata/.test(await h.textContent("#setupMsg")), "tombol Uji tebakan menampilkan tabel simulasi");
   await h.fill("#paste", "Satu.;B\nDua.;S\nTiga.;B");
   await h.click("#btnSave"); await h.waitForTimeout(200); await h.click("#btnCancel");
   await h.selectOption("#limit", "30");
