@@ -1,5 +1,5 @@
 import { connect, mode, TS } from "./db.js?v=8";
-import { $, esc, show, SHAPES, rulesHtml } from "./common.js?v=16";
+import { $, esc, show, SHAPES, rulesHtml } from "./common.js?v=17";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -94,6 +94,7 @@ function start(p) {
 function renderMe() {
   $("#me").textContent = me ? me.name : "";
   $("#myData").innerHTML = me ? `${esc(me.name)}${me.team ? `<br><b>Kelompok ${me.team}</b>` : ""}` : "";
+  if (state && state.kinds) $("#rulesBody").innerHTML = rulesHtml(state.kinds, { live: true, teams: state.teams, teamScore: state.teamScore, myTeam: me && me.team });
 }
 
 /* ---------- Ubah data / keluar (hanya di lobi) ---------- */
@@ -121,7 +122,7 @@ function render() {
   if (!s) { $("#waitMsg").textContent = "Sesi sudah ditutup."; $("#lobbyActs").classList.add("hidden"); return show("p-wait"); }
   $("#lobbyActs").classList.toggle("hidden", s.phase !== "lobby");
   $("#rulesBox").classList.toggle("hidden", !(s.phase === "lobby" && s.kinds));
-  if (s.kinds) $("#rulesBody").innerHTML = rulesHtml(s.kinds, { live: true });
+  if (s.kinds) $("#rulesBody").innerHTML = rulesHtml(s.kinds, { live: true, teams: s.teams, teamScore: s.teamScore, myTeam: me && me.team });
   if (s.phase === "lobby") {
     if (editing) return; // sedang mengubah data
     $("#waitMsg").textContent = "Anda sudah masuk. Tunggu dosen memulai. Periksa data Anda:"; return show("p-wait");

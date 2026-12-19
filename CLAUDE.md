@@ -128,7 +128,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 
 ## Keterangan untuk mahasiswa
 
-- `rulesHtml(kinds, opt)` di `common.js` menyusun panel *Jenis soal & cara penilaian*. Kuis live: `state.kinds` = {tf, mc, multi} (jumlah soal per jenis) ditulis saat lobi, tampil di layar tunggu HP. Tugas: `meta.kinds` = {jenis: true} (jenis yang bisa muncul), tampil di layar masuk dan layar *Buka soal*. Perbarui teksnya bila rumus nilai berubah.
+- `rulesHtml(kinds, opt)` di `common.js` menyusun panel *Jenis soal & cara penilaian*. Kuis live: `state.kinds` = {tf, mc, multi} (jumlah soal per jenis) ditulis saat lobi, tampil di layar tunggu HP; bila mode kelompok, `state.teamScore` (avg/all) ikut ditulis dan panel menampilkan bagian Kelompok (nomor kelompok peserta + cara nilai). Tugas: `meta.kinds` = {jenis: true} (jenis yang bisa muncul), tampil di layar masuk dan layar *Buka soal*. Perbarui teksnya bila rumus nilai berubah.
 
 ## Fitur dari audit 19 Des 2026
 

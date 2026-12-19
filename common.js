@@ -88,8 +88,16 @@ export function rulesHtml(kinds = {}, opt = {}) {
   ].filter(Boolean);
   if (kinds.tfr) score.push("Soal Benar/Salah + alasan: nilai penuh hanya bila BENAR/SALAH dan alasannya sama-sama tepat. Bila alasan salah, jawaban BENAR/SALAH ikut gugur (nilai 0)." + (opt.live ? " Poin kecepatan hanya diberikan bila keduanya tepat." : ""));
   if (kinds.multi) score.push("Soal lebih dari satu jawaban: nilai soal = (jawaban benar yang dipilih − pilihan salah yang dipilih) ÷ jumlah jawaban benar, minimal 0. Contoh kunci A dan C: pilih A+C = 1; A saja = 0,5; A+C+B = 0,5; A+B = 0. Memilih semua opsi tidak menguntungkan." + (opt.live ? " Poin kecepatan dikalikan nilai soal itu." : ""));
+  const team = opt.live && opt.teams ? [
+    `Kuis berkelompok (${opt.teams} kelompok)${opt.myTeam ? `; Anda di <b>Kelompok ${opt.myTeam}</b>` : ""}. Setiap anggota menjawab sendiri dari HP masing-masing.`,
+    opt.teamScore === "all"
+      ? "Poin kelompok per soal diberikan hanya bila <b>semua anggota menjawab benar</b> (sebesar rata-rata poin anggota). Satu anggota salah atau tidak menjawab = 0 untuk kelompok pada soal itu."
+      : "Poin kelompok per soal = <b>rata-rata poin semua anggota</b>. Anggota yang salah atau tidak menjawab dihitung 0 dan menurunkan poin kelompok.",
+    "Pacuan dan peringkat akhir menampilkan kelompok. Nilai 0-100 Anda tetap dihitung dari jawaban Anda sendiri.",
+  ] : [];
   return (types.length ? `<p><b>Jenis soal${opt.live ? "" : " yang bisa muncul"}:</b></p><ul>${types.join("")}</ul>` : "") +
-    `<p><b>Cara penilaian:</b></p><ul>${score.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    `<p><b>Cara penilaian:</b></p><ul>${score.map((x) => `<li>${x}</li>`).join("")}</ul>` +
+    (team.length ? `<p><b>Kelompok:</b></p><ul>${team.map((x) => `<li>${x}</li>`).join("")}</ul>` : "");
 }
 
 export function points(elapsedMs, limitMs) {

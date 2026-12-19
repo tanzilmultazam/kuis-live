@@ -1,7 +1,7 @@
 import { connect, mode, TS } from "./db.js?v=8";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=16";
-import { initRekap, nimOf } from "./rekap.js?v=16";
-import { initTasks } from "./tasks.js?v=7";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=17";
+import { initRekap, nimOf } from "./rekap.js?v=17";
+import { initTasks } from "./tasks.js?v=8";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -237,7 +237,7 @@ async function startSession(qs, t, course, bankId) {
       if (!(await db.get(`${G()}/host`))) break;
     }
     await db.set(`${G()}/host`, db.uid());
-    await db.update(G(), { title, created: TS, state: { phase: "lobby", total: Q.length, kinds: kindsOf(Q), ...(nTeams ? { teams: nTeams } : {}), ...(requireNim ? {} : { nim: false }) } });
+    await db.update(G(), { title, created: TS, state: { phase: "lobby", total: Q.length, kinds: kindsOf(Q), ...(nTeams ? { teams: nTeams, teamScore: teamScoreMode } : {}), ...(requireNim ? {} : { nim: false }) } });
   } catch (err) { msg("Gagal membuat sesi: " + err.message); return; }
   openLobby();
 }

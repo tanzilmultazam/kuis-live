@@ -156,6 +156,8 @@ console.log("3. Kelompok, data peserta, NIM ganda");
   ok(/hanya boleh berisi angka/.test(await bad.textContent("#joinMsg")), "NIM berhuruf ditolak");
   await C.click("#btnEdit"); await C.click('#teamPick button[data-t="3"]'); await C.click("#btnJoin"); await C.waitForTimeout(300);
   ok((await C.textContent("#myData")).includes("Kelompok 3"), "ubah kelompok di lobi");
+  const rb = await C.textContent("#rulesBody");
+  ok(rb.includes("Kelompok 3") && /rata-rata poin semua anggota/.test(rb), "HP: panel aturan menjelaskan kelompok dan cara nilai kelompok", rb.slice(-200));
   const E2 = await join(ctx, pin, "Salah Masuk", "242040100009", 2);
   await E2.click("#btnLeave"); await h.waitForTimeout(300);
   ok((await h.textContent("#nPlayers")).trim() === "3", "keluar di lobi");
