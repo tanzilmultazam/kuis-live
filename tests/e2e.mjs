@@ -664,7 +664,9 @@ console.log("12. Perbaikan audit");
   ok((await h.textContent("#roSummary")).includes("2 kelompok"), "ringkasan daftar peserta menyebut jumlah kelompok");
   const pinL = await play(h, "Audit Kuis", { teams: "list", limit: 30 });
   const AL = await join(ctx, pinL, "Ani Audit", "242040100101"), CL = await join(ctx, pinL, "Cici Audit", "242040100103");
+  const XL = await join(ctx, pinL, "Xena Luar", "242040100999");
   await AL.waitForTimeout(500);
+  ok(/tidak ada di daftar peserta/.test(await XL.textContent("#myData")) && !/tidak ada di daftar/.test(await AL.textContent("#myData")), "HP live: peringatan NIM tidak terdaftar hanya untuk NIM di luar daftar", await XL.textContent("#myData"));
   ok(!(await AL.isVisible("#teamPick button")) && (await AL.textContent("#myData")).includes("Kelompok 1"), "HP: kelompok dari daftar dosen, tanpa memilih", await AL.textContent("#myData"));
   ok(/daftar dosen/.test(await AL.textContent("#rulesBody")) && /anggota terdaftar/.test(await AL.textContent("#rulesBody")), "HP: aturan kelompok menyebut daftar dan pembagi anggota terdaftar");
   ok((await h.textContent("#chips")).includes("1/2 hadir"), "lobi: kehadiran per kelompok dari daftar", await h.textContent("#chips"));
@@ -697,6 +699,31 @@ console.log("12. Perbaikan audit");
   ok((await h.textContent("#tkResMsg")).includes("Deadline diubah"), "dosen mengubah deadline tugas");
   ok(/belum mengerjakan: 2 dari 3/i.test(await h.locator("#tkRes").innerText()), "hasil tugas: daftar peserta yang belum mengerjakan", await h.locator("#tkRes").innerText());
 
+  // tugas: NIM tidak terdaftar diperingatkan (klik Masuk sekali lagi untuk lanjut)
+  const odd = await ctx.newPage(); await odd.goto(url); await odd.waitForTimeout(400);
+  await odd.fill("#nameIn", "Salah Ketik"); await odd.fill("#nimIn", "2420401001010"); await odd.click("#btnJoin"); await odd.waitForTimeout(400);
+  ok(/tidak ada di daftar peserta/.test(await odd.textContent("#joinMsg")) && !(await odd.isVisible("#t-ready")), "tugas: peringatan NIM tidak terdaftar", await odd.textContent("#joinMsg"));
+  await odd.click("#btnJoin"); await odd.waitForTimeout(500);
+  ok(await odd.isVisible("#t-ready"), "tugas: setelah peringatan, klik Masuk lagi tetap bisa lanjut");
+  // tugas Latihan, hanya NIM terdaftar, tanpa centang rekap
+  await tab(h, "bank"); await h.locator("#bankBody tr", { hasText: "Audit Kuis" }).locator("[data-act=task]").click();
+  ok(/Jumlah soal \(kuis live\)/.test(await h.textContent("#sessionSettings")) && /tidak berlaku untuk tugas/.test(await h.textContent("#tkForm")), "label jumlah soal live vs tugas jelas");
+  await h.selectOption("#tkMode", "latihan"); await h.fill("#tkTitle", "Tugas Daftar"); await h.fill("#tkN", "1"); await h.check("#tkOnly");
+  ok(/3 mahasiswa.*ditolak/.test(await h.textContent("#tkOnlyInfo")), "formulir tugas: info daftar peserta", await h.textContent("#tkOnlyInfo"));
+  ok(!(await h.isChecked("#tkToRekap")), "Latihan: masuk rekap bawaan tidak dicentang");
+  await h.click("#tkCreate"); await h.waitForTimeout(300);
+  const url2 = ((await h.textContent("#tkMsg")).match(/https?:\S+/) || [""])[0], tid2 = url2.match(/t=([^&]+)/)[1];
+  const o2 = await ctx.newPage(); await o2.goto(url2); await o2.waitForTimeout(400);
+  await o2.fill("#nameIn", "Orang Luar"); await o2.fill("#nimIn", "242040100999"); await o2.click("#btnJoin"); await o2.waitForTimeout(300); await o2.click("#btnJoin"); await o2.waitForTimeout(300);
+  ok(/tidak ada di daftar peserta/.test(await o2.textContent("#joinMsg")) && !(await o2.isVisible("#t-ready")), "tugas hanya NIM terdaftar: NIM luar ditolak", await o2.textContent("#joinMsg"));
+  await o2.fill("#nameIn", "Ani Resmi"); await o2.fill("#nimIn", "242040100101"); await o2.click("#btnJoin"); await o2.waitForTimeout(500);
+  ok(await o2.isVisible("#t-ready"), "tugas hanya NIM terdaftar: NIM terdaftar bisa masuk", await o2.textContent("#joinMsg"));
+  // lupa centang rekap: tombol Masukkan ke rekap setelah deadline
+  await h.evaluate((t) => window.kuisDemoDb.set(`tasks/${t}/meta/deadline`, Date.now() - 1000), tid2); await h.waitForTimeout(1200);
+  await h.locator(`#tkList [data-tk=res][data-id="${tid2}"]`).click(); await h.waitForTimeout(200);
+  await h.click("#tkToRk"); await h.waitForTimeout(500);
+  ok(await h.evaluate(() => Object.values(JSON.parse(sessionStorage.getItem("kuislive_demo_tree")).rekap || {}).some((r) => r.title === "Latihan: Tugas Daftar" && r.course === "Uji Audit")), "tombol Masukkan ke rekap setelah hasil keluar", await h.textContent("#tkResMsg"));
+
   // daftar peserta tampil walau belum ada kuis; gabung / ganti nama mata kuliah
   await tab(h, "rekap"); await h.evaluate(() => { document.querySelector("#roPanel").open = true; });
   await h.fill("#roCourse", "Uji Daftar Saja"); await h.dispatchEvent("#roCourse", "input");
@@ -706,7 +733,7 @@ console.log("12. Perbaikan audit");
   await h.selectOption("#rkCourse", "Uji Audit"); await h.waitForTimeout(200);
   await h.click("#mcBox summary"); await h.fill("#mcTo", "Uji Audit A1"); await h.dispatchEvent("#mcTo", "input");
   await h.click("#mcGo"); await h.waitForTimeout(300);
-  ok(/rekap kuis.*bank soal.*1 tugas.*3 mahasiswa/.test(await h.textContent("#mcMsg")), "gabung mata kuliah: pratinjau jumlah data", await h.textContent("#mcMsg"));
+  ok(/rekap kuis.*bank soal.*2 tugas.*3 mahasiswa/.test(await h.textContent("#mcMsg")), "gabung mata kuliah: pratinjau jumlah data", await h.textContent("#mcMsg"));
   await h.click("#mcGo"); await h.waitForTimeout(500);
   const T2 = await h.evaluate(() => JSON.parse(sessionStorage.getItem("kuislive_demo_tree")));
   const okMove = Object.values(T2.rekap).every((r) => r.course !== "Uji Audit") && Object.values(T2.rekap).some((r) => r.course === "Uji Audit A1")

@@ -18,7 +18,7 @@ const LET = ["A", "B", "C", "D"];
 function seeded(seed) { let h = 2166136261; for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
 function permOf(n, seed) { const r = seeded(seed), a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-let meta = null, sub = null, order = [], tick = null, cur = null;
+let meta = null, sub = null, order = [], tick = null, cur = null, warnedNim = "";
 
 async function main() {
   if (!tid) return msg("⚠", "Link tugas tidak lengkap. Minta link yang benar kepada dosen.");
@@ -47,6 +47,12 @@ $("#btnJoin").onclick = async () => {
   $("#btnJoin").disabled = true; $("#joinMsg").textContent = "";
   try {
     if (nim) {
+      // daftar peserta: allow/{nim} terbaca per NIM (null = tidak ada di daftar atau dosen belum mengimpor daftar)
+      const listed = await safeGet(P(`allow/${nim}`));
+      if (!listed && (meta.only || meta.listed)) {
+        if (meta.only) throw new Error(`NIM ${nim} tidak ada di daftar peserta mata kuliah ini. Periksa lagi NIM Anda; bila sudah benar, hubungi dosen.`);
+        if (warnedNim !== nim) { warnedNim = nim; throw new Error(`⚠ NIM ${nim} tidak ada di daftar peserta mata kuliah ini. Periksa lagi, mungkin salah ketik. Bila sudah benar, klik Masuk sekali lagi.`); }
+      }
       const owner = await safeGet(P(`nims/${nim}`));
       if (owner && owner !== uid) throw new Error("NIM ini sudah dipakai mengerjakan tugas ini. Hubungi dosen bila ini keliru.");
       if (!owner) await db.set(P(`nims/${nim}`), uid);

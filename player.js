@@ -97,7 +97,8 @@ const rulesOpt = () => ({ live: true, teams: state.teams, teamScore: state.teamS
 function renderMe() {
   $("#me").textContent = me ? me.name : "";
   const k = myTeam();
-  $("#myData").innerHTML = me ? `${esc(me.name)}${k ? `<br><b>Kelompok ${k}</b>` : state && state.teamList ? `<br><span class="muted">Kelompok mengikuti daftar dosen</span>` : ""}` : "";
+  $("#myData").innerHTML = me ? `${esc(me.name)}${k ? `<br><b>Kelompok ${k}</b>` : state && state.teamList ? `<br><span class="muted">Kelompok mengikuti daftar dosen</span>` : ""}` +
+    (myScore && myScore.nimWarn && state && state.phase === "lobby" ? `<br><span class="warnchip">⚠ NIM Anda tidak ada di daftar peserta mata kuliah ini. Periksa lagi, mungkin salah ketik; perbaiki lewat Ubah data sebelum kuis dimulai.</span>` : "") : "";
   if (state && state.kinds) $("#rulesBody").innerHTML = rulesHtml(state.kinds, rulesOpt());
 }
 

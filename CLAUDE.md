@@ -42,7 +42,8 @@ games (seluruhnya)       terbaca dosen; sesi dengan created < now - 7 hari boleh
 tasks/{tid}/meta         {title, course, mode: latihan|ujian, openAt, deadline, n, total, limit, nim, reveal, toRekap, created, [kinds], [graded], [rekapId]}  terbaca semua yang login
 tasks/{tid}/qs/{i}       {text, options, tf, lim, [multi], [tfr]}   tanpa kunci; terbaca mahasiswa hanya setelah opens/{uid}/{i} ditulis (dan sampai deadline+10 menit, atau setelah deadline bila reveal)
 tasks/{tid}/keys/{i}     {c, expl}                  dosen; Latihan: mahasiswa setelah menjawab soal itu; Ujian+reveal: setelah deadline bila sudah fin
-tasks/{tid}/nims/{nim}   uid (sekali, satu NIM satu pengerjaan)
+tasks/{tid}/nims/{nim}   uid (sekali, satu NIM satu pengerjaan; bila meta.only, NIM harus ada di allow)
+tasks/{tid}/allow/{nim}  true   salinan NIM daftar peserta (terbaca per NIM, bukan daftar); disinkronkan syncAllow() di tasks.js selama tugas belum lewat deadline; meta.listed = ada daftar
 tasks/{tid}/subs/{uid}   {name, nim, pick: {i: posisi}, code, start}   sekali, hanya dalam jendela openAt..deadline
 tasks/{tid}/opens/{uid}/{i} = waktu server (sekali); answers/{uid}/{i} {c, at} sekali, at <= opens + lim*1000 + 2000; fin/{uid}
 tasks/{tid}/results/{uid}, byCode/{code}  {name, nilai, correct, n}   ditulis dosen saat penilaian
@@ -137,6 +138,8 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - *Tutup soal sekarang* (`#btnCloseQ`) dan *Akhiri kuis di sini* (`.endEarly`, memotong `Q` ke soal yang sudah dimainkan).
 - *Gabung / ganti nama mata kuliah* (`#mcBox` di rekap, dua langkah Periksa → Ya, pindahkan): ganti `course` di `rekap/*`, `bank/*`, `tasks/*/meta`, dan pindahkan `roster/{kunci}` (rows + teams digabung; nama daftar tujuan menang bila NIM sama). Pilihan mata kuliah rekap juga memuat mata kuliah yang hanya punya daftar peserta (tabel berisi daftar saja).
 - Daftar peserta: impor .xlsx SIAKAD (`loadSiakad`) atau CSV NIM;Nama. ⚠ NIM tidak terdaftar di lobi, rekap, hasil tugas; rekap menampilkan yang belum pernah ikut.
+- NIM tidak terdaftar: tugas memperingatkan di layar masuk (klik Masuk lagi untuk lanjut) atau menolak bila `meta.only` (*Hanya NIM yang terdaftar*, ditegakkan rules). Kuis live: dosen menulis `scores/{uid}/nimWarn` saat lobi, HP menampilkan peringatan (perbaiki lewat Ubah data).
+- Tugas > Hasil: *Masukkan ke rekap* bila `toRekap` lupa dicentang (langsung dinilai ke rekap bila deadline lewat).
 - Tugas > Hasil: ubah deadline (membuka penilaian ulang bila diperpanjang; rekap entri yang sama diperbarui, gabungan baris dipertahankan), *Lepas NIM / ulang pengerjaan*, daftar belum mengerjakan.
 - Statistik butir per soal disimpan ke `bank/{id}/stats` saat Hasil akhir; label "⚠ n soal perlu ditinjau" (n ≥ 10 peserta).
 - Data sesi > 7 hari dihapus otomatis saat dosen login (sesuai teks privasi).

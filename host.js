@@ -1,7 +1,7 @@
 import { connect, mode, TS } from "./db.js?v=8";
 import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=18";
 import { initRekap, nimOf } from "./rekap.js?v=19";
-import { initTasks } from "./tasks.js?v=10";
+import { initTasks } from "./tasks.js?v=11";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -268,7 +268,7 @@ try {
 const syncTeamBox = () => $("#teamScoreBox").classList.toggle("hidden", $("#teams").value === "0");
 syncTeamBox();
 const requireNimChecked = () => $("#requireNim").checked;
-const sentTeam = {};
+const sentTeam = {}, sentWarn = {};
 const saveSettings = () => {
   syncTeamBox();
   localStorage.setItem("kuislive_settings", JSON.stringify({ limit: Number($("#limit").value), show: $("#showOnPhone").checked,
@@ -328,6 +328,8 @@ function subscribePlayers() {
       // nomor kelompok dikirim ke HP pemiliknya (scores/{uid} hanya terbaca pemilik dan dosen)
       if (teamList && idx < 0) for (const [u, p] of list) { const k = teamOf(p); if (k && sentTeam[u] !== k) { sentTeam[u] = k; db.set(`${G()}/scores/${u}/team`, { k }).catch(() => {}); } }
     } else $("#chips").innerHTML = list.map(([u, p]) => chip(p, u)).join("");
+    // peringatan ke HP: NIM tidak ada di daftar peserta (mungkin salah ketik); mahasiswa bisa ubah data selama lobi
+    if (idx < 0) for (const [u, p] of list) { const w = offRoster(p); if (!!sentWarn[u] !== w) { sentWarn[u] = w; db.set(`${G()}/scores/${u}/nimWarn`, w || null).catch(() => {}); } }
     $("#btnStart").disabled = list.length === 0;
     if (idx < 0) saveSnap();
   });

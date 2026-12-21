@@ -89,8 +89,13 @@
         "nims": {
           "$nim": {
             ".read": "auth != null",
-            ".write": "auth != null && !data.exists() && newData.val() === auth.uid && now >= root.child('tasks/' + $tid + '/meta/openAt').val() && now <= root.child('tasks/' + $tid + '/meta/deadline').val()",
+            ".write": "auth != null && !data.exists() && newData.val() === auth.uid && now >= root.child('tasks/' + $tid + '/meta/openAt').val() && now <= root.child('tasks/' + $tid + '/meta/deadline').val() && (root.child('tasks/' + $tid + '/meta/only').val() !== true || root.child('tasks/' + $tid + '/allow/' + $nim).val() === true)",
             ".validate": "$nim.matches(/^[0-9]{8,15}$/)"
+          }
+        },
+        "allow": {
+          "$nim": {
+            ".read": "auth != null"
           }
         },
         "subs": {

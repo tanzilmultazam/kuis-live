@@ -47,8 +47,22 @@ export function initTasks(db, TS, api) {
           <button class="btn ghost small" data-tk="del" data-id="${tid}">Hapus</button></td></tr>`;
       }).join("") : "";
     if (resTid && !document.activeElement?.closest("#tkRes")) renderRes();
+    syncAllow(rows);
     // penilaian otomatis: tugas yang sudah lewat deadline dan belum dinilai
     for (const [tid, t] of rows) if (!t.meta.graded && now() > t.meta.deadline && !grading.has(tid)) grade(tid);
+  }
+  // Daftar NIM terdaftar disalin ke tasks/{tid}/allow/{nim} (terbaca per NIM saja) agar HP bisa memperingatkan
+  // atau menolak NIM yang salah ketik / tidak terdaftar. Disinkronkan untuk tugas yang belum lewat deadline.
+  const allowSig = {};
+  function syncAllow(rows) {
+    for (const [tid, t] of rows) {
+      const m = t.meta; if (!m || now() > m.deadline || !api.roster) continue;
+      const ro = api.roster(m.course), want = ro ? Object.keys(ro).sort() : [], have = Object.keys(t.allow || {}).sort();
+      const sig = want.join(",");
+      if (sig === have.join(",") || allowSig[tid] === sig) continue;
+      allowSig[tid] = sig;
+      db.update(`tasks/${tid}`, { allow: want.length ? Object.fromEntries(want.map((n) => [n, true])) : null, "meta/listed": want.length ? true : null }).catch(() => { delete allowSig[tid]; });
+    }
   }
   const grading = new Set();
   async function grade(tid) {
@@ -103,6 +117,9 @@ export function initTasks(db, TS, api) {
         <span class="muted">|</span>
         <label>NIM <input id="tkRelNim" inputmode="numeric" placeholder="NIM" style="width:150px"></label>
         <button class="btn ghost small" id="tkRelease" title="Hapus klaim NIM dan pengerjaannya agar mahasiswa bisa mulai lagi">Lepas NIM / ulang pengerjaan</button>
+        <span class="muted">|</span>
+        ${t.meta.toRekap ? `<span class="muted">Masuk rekap ${esc(t.meta.course || "Tanpa mata kuliah")}: ya${t.meta.rekapId ? "" : " (setelah dinilai)"}</span>`
+          : `<button class="btn ghost small" id="tkToRk" title="Masukkan nilai tugas ini ke rekap mata kuliah, juga bila lupa dicentang saat membuat tugas">Masukkan ke rekap ${esc(t.meta.course || "")}</button>`}
       </div>
       <p class="muted" id="tkResMsg"></p>` +
       (g.length ? `<table><tr><th>Nama</th><th>NIM</th><th>Dijawab</th><th>Benar</th><th>Nilai</th><th>Selesai</th></tr>` +
@@ -118,6 +135,13 @@ export function initTasks(db, TS, api) {
       if (dl > now() && t.meta.graded) upd["meta/graded"] = null; // dibuka lagi: nilai dihitung ulang setelah deadline baru
       try { await db.update(`tasks/${resTid}`, upd); msg(`Deadline diubah ke ${fmt(dl)}.` + (upd["meta/graded"] === null ? " Nilai akan dihitung ulang setelah deadline baru." : "")); }
       catch (e) { msg("Gagal: " + (e.code || e.message)); }
+    };
+    if ($("#tkToRk")) $("#tkToRk").onclick = async () => {
+      try {
+        await db.set(`tasks/${resTid}/meta/toRekap`, true);
+        if (now() > t.meta.deadline) { await grade(resTid); msg(`Nilai dimasukkan ke rekap ${t.meta.course}.`); }
+        else msg(`Nilai akan masuk rekap ${t.meta.course} setelah deadline.`);
+      } catch (e) { msg("Gagal: " + (e.code || e.message)); }
     };
     $("#tkRelease").onclick = async () => {
       const nim = $("#tkRelNim").value.trim(); if (!/^\d{8,15}$/.test(nim)) return msg("Tulis NIM 8-15 angka.");
@@ -145,6 +169,7 @@ export function initTasks(db, TS, api) {
     const times = parseQuestions(q.csv).map((x) => x.time).filter(Boolean);
     $("#tkFileTimeBox").classList.toggle("hidden", !times.length); $("#tkFileTime").checked = false;
     $("#tkFileTimeLbl").textContent = times.length ? `Pakai kolom waktu dari file soal (${times.length} soal, ${Math.min(...times)}-${Math.max(...times)} detik)` : "";
+    $("#tkOnly").checked = false; syncOnly();
     $("#tkErr").textContent = ""; $("#tkForm").classList.remove("hidden");
     syncMode(); $("#tkForm").scrollIntoView({ behavior: "smooth", block: "center" });
   }
@@ -156,6 +181,13 @@ export function initTasks(db, TS, api) {
       : "Latihan: kunci dan pembahasan tampil setelah tiap soal dijawab; nilai langsung keluar.";
   };
   $("#tkMode").onchange = syncMode;
+  const syncOnly = () => {
+    const c = $("#tkCourse").value.trim(), ro = api.roster ? api.roster(c) : null;
+    $("#tkOnlyBox").classList.toggle("hidden", !$("#tkNim").checked);
+    $("#tkOnlyInfo").textContent = ro ? `Daftar peserta ${c}: ${Object.keys(ro).length} mahasiswa. NIM di luar daftar ${$("#tkOnly").checked ? "ditolak" : "diberi peringatan (masih bisa lanjut)"}.`
+      : `Belum ada daftar peserta untuk "${c || "(tanpa mata kuliah)"}": NIM tidak bisa dicek. Impor di tab Rekap > Daftar peserta.`;
+  };
+  $("#tkCourse").addEventListener("input", syncOnly); $("#tkNim").addEventListener("change", syncOnly); $("#tkOnly").addEventListener("change", syncOnly);
   $("#tkCancel").onclick = () => { $("#tkForm").classList.add("hidden"); formFor = null; };
   $("#tkCreate").onclick = async () => {
     const q = api.bank()[formFor]; if (!q) return;
@@ -167,7 +199,7 @@ export function initTasks(db, TS, api) {
     if (err) return ($("#tkErr").textContent = err);
     const tid = newId();
     const meta = { title: $("#tkTitle").value.trim(), course: $("#tkCourse").value.trim(), mode: $("#tkMode").value, openAt, deadline, n, total: qs.length,
-      limit, nim: $("#tkNim").checked, reveal: $("#tkMode").value === "ujian" && $("#tkReveal").checked, toRekap: $("#tkToRekap").checked, created: TS,
+      limit, nim: $("#tkNim").checked, ...($("#tkNim").checked && $("#tkOnly").checked ? { only: true } : {}), reveal: $("#tkMode").value === "ujian" && $("#tkReveal").checked, toRekap: $("#tkToRekap").checked, created: TS,
       kinds: Object.fromEntries(Object.keys(kindsOf(qs)).map((k) => [k, true])) };
     const QS = {}, KEYS = {};
     qs.forEach((x, i) => {
@@ -177,7 +209,10 @@ export function initTasks(db, TS, api) {
       KEYS[i] = { c: m ? keyMask(x) : x.tfr ? tfrCode(x) : x.correct, expl: x.expl || "", ...(m ? { multi: true } : {}), ...(x.tfr ? { tfr: true } : {}) };
     });
     try {
-      await db.set(`tasks/${tid}`, { meta, qs: QS, keys: KEYS });
+      const ro = api.roster ? api.roster(meta.course) : null;
+      if (meta.only && !ro) return ($("#tkErr").textContent = `Belum ada daftar peserta untuk "${meta.course || "(tanpa mata kuliah)"}". Impor dulu di tab Rekap, atau matikan Hanya NIM terdaftar.`);
+      if (ro) meta.listed = true;
+      await db.set(`tasks/${tid}`, { meta, qs: QS, keys: KEYS, ...(ro ? { allow: Object.fromEntries(Object.keys(ro).map((n) => [n, true])) } : {}) });
       $("#tkForm").classList.add("hidden"); formFor = null;
       try { await navigator.clipboard.writeText(link(tid)); } catch {}
       $("#tkMsg").textContent = `Tugas dibuat. Link (sudah disalin bila diizinkan browser): ${link(tid)}`;
