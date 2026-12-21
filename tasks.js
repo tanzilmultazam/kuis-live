@@ -141,6 +141,10 @@ export function initTasks(db, TS, api) {
     $("#tkN").value = String(Math.min(10, total)); $("#tkN").max = String(total);
     $("#tkOpen").value = toLocal(Date.now()); $("#tkDeadline").value = toLocal(Date.now() + 7 * 864e5);
     $("#tkLimit").value = String(q.limit || 30);
+    // kolom waktu per soal di file hanya dipakai bila dicentang; bawaan: semua soal memakai Waktu per soal
+    const times = parseQuestions(q.csv).map((x) => x.time).filter(Boolean);
+    $("#tkFileTimeBox").classList.toggle("hidden", !times.length); $("#tkFileTime").checked = false;
+    $("#tkFileTimeLbl").textContent = times.length ? `Pakai kolom waktu dari file soal (${times.length} soal, ${Math.min(...times)}-${Math.max(...times)} detik)` : "";
     $("#tkErr").textContent = ""; $("#tkForm").classList.remove("hidden");
     syncMode(); $("#tkForm").scrollIntoView({ behavior: "smooth", block: "center" });
   }
@@ -157,7 +161,7 @@ export function initTasks(db, TS, api) {
     const q = api.bank()[formFor]; if (!q) return;
     const qs = parseQuestions(q.csv), n = Math.floor(Number($("#tkN").value));
     const openAt = new Date($("#tkOpen").value).getTime(), deadline = new Date($("#tkDeadline").value).getTime();
-    const limit = Number($("#tkLimit").value);
+    const limit = Number($("#tkLimit").value), fileTime = $("#tkFileTime").checked;
     const err = !$("#tkTitle").value.trim() ? "Isi judul." : !(n >= 1 && n <= qs.length) ? `Jumlah soal 1-${qs.length}.`
       : !openAt || !deadline ? "Isi waktu dibuka dan deadline." : deadline <= openAt ? "Deadline harus setelah waktu dibuka." : deadline <= Date.now() ? "Deadline sudah lewat." : "";
     if (err) return ($("#tkErr").textContent = err);
@@ -168,7 +172,7 @@ export function initTasks(db, TS, api) {
     const QS = {}, KEYS = {};
     qs.forEach((x, i) => {
       const m = isMulti(x);
-      QS[i] = { text: x.text, options: x.options, tf: !!x.tf, lim: x.time || limit, ...(m ? { multi: true } : {}) };
+      QS[i] = { text: x.text, options: x.options, tf: !!x.tf, lim: (fileTime && x.time) || limit, ...(m ? { multi: true } : {}) };
       if (x.tfr) QS[i].tfr = true;
       KEYS[i] = { c: m ? keyMask(x) : x.tfr ? tfrCode(x) : x.correct, expl: x.expl || "", ...(m ? { multi: true } : {}), ...(x.tfr ? { tfr: true } : {}) };
     });

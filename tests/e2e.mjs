@@ -54,7 +54,7 @@ async function hostPage(ctx) {
 async function play(h, title, opts = {}) {
   await h.evaluate(() => window.kuisSetTab && window.kuisSetTab("bank"));
   await h.selectOption("#limit", String(opts.limit || 10)); await h.selectOption("#teams", String(opts.teams || 0));
-  for (const id of ["shuffleQ", "shuffleOpt"]) await h.setChecked("#" + id, !!opts[id]);
+  for (const id of ["shuffleQ", "shuffleOpt", "fileTime"]) await h.setChecked("#" + id, !!opts[id]);
   await h.setChecked("#requireNim", opts.nim !== false);
   await h.locator("#bankBody tr", { hasText: title }).first().locator("[data-act=play]").click();
   await h.waitForTimeout(400);
@@ -123,7 +123,7 @@ console.log("2. Kuis individu");
   ok((await readDl(pr)).includes("Kaidah mutu"), "unduh prompt AI");
   await h.setInputFiles("#importFiles", [QUIZ, LONG]); await h.waitForTimeout(400);
   ok(await h.locator(".warnchip").count() === 1, "label ⚠ pola kunci di bank soal");
-  const pin = await play(h, "mini");
+  const pin = await play(h, "mini", { fileTime: true });
   const A = await join(ctx, pin, "Ani Lestari", "242040100001"), Bb = await join(ctx, pin, "Budi Santoso", "242040100002");
   await h.click("#btnStart"); await h.waitForSelector("#s-question:not(.hidden)");
   ok((await h.textContent("#countdown")).trim() === "8", "soal 1 memakai waktu 8 detik dari CSV");
@@ -382,8 +382,15 @@ console.log("9. Tugas mandiri (Latihan/Ujian lewat link)");
 {
   const ctx = await browser.newContext(); const h = await hostPage(ctx);
   await h.click("#btnNew"); await h.fill("#title", "Tugas Uji"); await h.fill("#qCourse", "Uji Tugas");
-  await h.fill("#paste", Array.from({ length: 4 }, (_, i) => `Pernyataan tugas ${i + 1}.;B;Karena memang benar.`).join("\n"));
+  await h.fill("#paste", Array.from({ length: 4 }, (_, i) => `Pernyataan tugas ${i + 1}.;B;Karena memang benar.${i === 0 ? ";20" : ""}`).join("\n"));
   await h.click("#btnSave"); await h.waitForTimeout(200); await h.click("#btnCancel");
+  { // waktu per soal di form tugas berlaku untuk semua soal kecuali kolom waktu file dicentang
+    await tab(h, "bank"); await h.locator("#bankBody tr", { hasText: "Tugas Uji" }).locator("[data-act=task]").click();
+    ok(await h.isVisible("#tkFileTimeBox") && !(await h.isChecked("#tkFileTime")), "form tugas: pilihan kolom waktu file tampil, bawaan mati");
+    await h.selectOption("#tkLimit", "10"); await h.fill("#tkN", "3"); await h.click("#tkCreate"); await h.waitForTimeout(300);
+    const lims = await h.evaluate(() => { const t = JSON.parse(sessionStorage.getItem("kuislive_demo_tree")).tasks; const last = Object.values(t).sort((a, b) => b.meta.created - a.meta.created)[0]; return Object.values(last.qs).map((q) => q.lim); });
+    ok(lims.every((x) => x === 10), "tugas: waktu per soal 10 detik berlaku untuk semua soal (kolom waktu file diabaikan)", JSON.stringify(lims));
+  }
   const mkTask = async (modeV) => {
     await tab(h, "bank"); await h.locator("#bankBody tr", { hasText: "Tugas Uji" }).locator("[data-act=task]").click();
     await h.selectOption("#tkMode", modeV); await h.fill("#tkN", "3"); if (modeV === "ujian") await h.setChecked("#tkReveal", true);

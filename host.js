@@ -1,7 +1,7 @@
 import { connect, mode, TS } from "./db.js?v=8";
 import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=18";
 import { initRekap, nimOf } from "./rekap.js?v=18";
-import { initTasks } from "./tasks.js?v=9";
+import { initTasks } from "./tasks.js?v=10";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -10,7 +10,8 @@ const tasks = initTasks(db, TS, { bank: () => bank, demo: mode === "demo", roste
 if (mode === "demo") { $("#demoBanner").classList.remove("hidden"); window.kuisDemoDb = db; } // pengait uji (hanya mode demo)
 
 let Q = [], limitMs = 15000, showText = false, pin = "", title = "", idx = -1;
-const qLimit = (q) => (q && q.time ? q.time * 1000 : limitMs); // waktu per soal dari CSV, bila ada
+let useFileTime = false; // kolom waktu di file soal dipakai hanya bila dosen mencentang "Pakai kolom waktu dari file soal"
+const qLimit = (q) => (useFileTime && q && q.time ? q.time * 1000 : limitMs);
 let players = {};            // uid -> {name}
 const res = {};              // uid -> {name, score, correct, timeMs, perQ: []}
 let unsubAns = null, tick = null, ending = false, curStart = 0;
@@ -230,7 +231,7 @@ async function startSession(qs, t, course, bankId) {
   Q = pk.picked;
   pickInfo = Q.length < qs.length ? `${Q.length} dari ${qs.length} soal` + (rotate ? `, ${Math.min(pk.fresh, Q.length)} belum pernah keluar` : "") : "";
   pendingUsed = rotate && Q.length < qs.length ? { id: bankId, used: pk.used } : null;
-  limitMs = Number($("#limit").value) * 1000; showText = $("#showOnPhone").checked;
+  limitMs = Number($("#limit").value) * 1000; useFileTime = $("#fileTime").checked; showText = $("#showOnPhone").checked;
   teamList = null;
   if ($("#teams").value === "list") {
     teamList = curCourse ? rekap.teams(curCourse) : null;
@@ -260,7 +261,7 @@ try {
   if (ps.teams != null) $("#teams").value = String(ps.teams);
   if (ps.teamScore) $("#teamScore").value = ps.teamScore;
   if (ps.vehicle) $("#vehicle").value = ps.vehicle;
-  for (const k of ["shuffleQ", "shuffleOpt", "rotate"]) if (typeof ps[k] === "boolean") $("#" + k).checked = ps[k];
+  for (const k of ["shuffleQ", "shuffleOpt", "rotate", "fileTime"]) if (typeof ps[k] === "boolean") $("#" + k).checked = ps[k];
   if (ps.nPick) $("#nPick").value = String(ps.nPick);
   if (ps.auto != null) $("#auto").value = String(ps.auto);
 } catch {}
@@ -272,10 +273,10 @@ const saveSettings = () => {
   syncTeamBox();
   localStorage.setItem("kuislive_settings", JSON.stringify({ limit: Number($("#limit").value), show: $("#showOnPhone").checked,
     teams: $("#teams").value, teamScore: $("#teamScore").value, vehicle: $("#vehicle").value,
-    shuffleQ: $("#shuffleQ").checked, shuffleOpt: $("#shuffleOpt").checked,
+    shuffleQ: $("#shuffleQ").checked, shuffleOpt: $("#shuffleOpt").checked, fileTime: $("#fileTime").checked,
     nPick: Number($("#nPick").value) || 0, rotate: $("#rotate").checked, auto: Number($("#auto").value) || 0 }));
 };
-["#limit", "#showOnPhone", "#teams", "#teamScore", "#vehicle", "#shuffleQ", "#shuffleOpt", "#requireNim", "#nPick", "#rotate", "#auto"].forEach((id) => ($(id).onchange = saveSettings));
+["#limit", "#showOnPhone", "#teams", "#teamScore", "#vehicle", "#shuffleQ", "#shuffleOpt", "#fileTime", "#requireNim", "#nPick", "#rotate", "#auto"].forEach((id) => ($(id).onchange = saveSettings));
 
 renderAuth().then(checkResume);
 
@@ -286,7 +287,7 @@ function joinUrl() {
 
 let sessDesc = "";
 function openLobby() {
-  if (!sessDesc) sessDesc = `${title} (${pickInfo || Q.length + " soal"}, ${Q.some((q) => q.time) ? `${limitMs / 1000} detik/soal (sebagian soal memakai waktu dari CSV)` : `${limitMs / 1000} detik/soal`}, soal ${showText ? "tampil" : "tidak tampil"} di HP` +
+  if (!sessDesc) sessDesc = `${title} (${pickInfo || Q.length + " soal"}, ${useFileTime && Q.some((q) => q.time) ? `${limitMs / 1000} detik/soal (sebagian soal memakai waktu dari file)` : `${limitMs / 1000} detik/soal`}, soal ${showText ? "tampil" : "tidak tampil"} di HP` +
     (nTeams ? `, ${nTeams} kelompok, nilai ${teamScoreMode === "all" ? "hanya bila semua benar" : "rata-rata anggota"}` : ", individu") +
     ($("#shuffleQ").checked ? ", soal diacak" : "") + ($("#shuffleOpt").checked ? ", opsi diacak" : "") + (requireNim ? "" : ", tanpa NIM") + (autoSec ? `, lanjut otomatis ${autoSec} detik` : "") + ")";
   $("#lobbyTitle").textContent = sessDesc;
@@ -610,7 +611,7 @@ const SNAP = "kuislive_session";
 function saveSnap() {
   if (!pin) return;
   try {
-    localStorage.setItem(SNAP, JSON.stringify({ pin, title, Q, idx, scored, res, T, limitMs, showText, nTeams, teamScoreMode, vehicle, teamList,
+    localStorage.setItem(SNAP, JSON.stringify({ pin, title, Q, idx, scored, res, T, limitMs, showText, nTeams, teamScoreMode, vehicle, teamList, useFileTime,
       requireNim, curCourse, sessDesc, csvDone, autoSec, rekapId, curBankId, savedAt: Date.now() }));
   } catch {}
 }
@@ -633,7 +634,7 @@ async function checkResume() {
 }
 
 async function resume(s, st) {
-  ({ pin, title, Q, idx, scored, limitMs, showText, nTeams, teamScoreMode, vehicle, teamList = null, requireNim, curCourse, sessDesc, csvDone } = s);
+  ({ pin, title, Q, idx, scored, limitMs, showText, nTeams, teamScoreMode, vehicle, teamList = null, useFileTime = false, requireNim, curCourse, sessDesc, csvDone } = s);
   rekapId = s.rekapId || null; curBankId = s.curBankId || null;
   autoSec = s.autoSec || 0; autoPaused = false;
   for (const k of Object.keys(res)) delete res[k];

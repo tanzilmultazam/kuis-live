@@ -39,9 +39,10 @@
         </div>
       </div>
       <div class="row settings" id="sessionSettings">
-        <label title="Waktu bawaan tiap soal. Soal yang punya kolom waktu di CSV memakai waktunya sendiri.">Waktu per soal
+        <label title="Waktu tiap soal. Kolom waktu di file soal hanya dipakai bila Pakai kolom waktu dari file dicentang.">Waktu per soal
           <select id="limit"><option>5</option><option>10</option><option selected>15</option><option>20</option><option>30</option></select> detik
         </label>
+        <label class="row" style="gap:8px" title="Bila dicentang, soal yang punya kolom waktu di file soal memakai waktunya sendiri; bila tidak, semua soal memakai Waktu per soal."><input type="checkbox" id="fileTime"> Pakai kolom waktu dari file soal</label>
         <label>Jumlah soal
           <input type="number" id="nPick" min="1" max="500" placeholder="semua" style="width:80px" title="Kosong = semua soal. Diisi, mis. 10 = ambil 10 soal acak dari kuis.">
         </label>
@@ -114,6 +115,7 @@
         <label>Deadline <input type="datetime-local" id="tkDeadline"></label>
         <label>Jumlah soal per mahasiswa <input type="number" id="tkN" min="1" style="width:80px"></label>
         <label>Waktu per soal <select id="tkLimit"><option>10</option><option>15</option><option>20</option><option selected>30</option><option>45</option><option>60</option><option>90</option><option>120</option></select> detik</label>
+        <label class="row hidden" style="gap:8px" id="tkFileTimeBox" title="Bila dicentang, soal yang punya kolom waktu di file memakai waktunya sendiri; soal lain memakai waktu di samping."><input type="checkbox" id="tkFileTime"> <span id="tkFileTimeLbl">Pakai kolom waktu dari file soal</span></label>
       </div>
       <div class="row settings">
         <label class="row" style="gap:8px"><input type="checkbox" id="tkNim" checked> Wajib isi NIM (satu NIM satu kali)</label>
@@ -258,6 +260,6 @@
       <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=30"></script>
+<script type="module" src="host.js?v=31"></script>
 </body>
 </html>
