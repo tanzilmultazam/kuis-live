@@ -135,6 +135,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - Beranda dosen bertab (`#homeTabs`, `setTab()`, `window.kuisSetTab` dipakai uji): Bank soal & kuis live · Tugas mandiri · Rekap nilai, peserta & SIAKAD. Panel memakai `data-tabp`.
 - Rekap tersimpan otomatis di layar Hasil akhir (sekali per sesi, `rekapId` di salinan sesi); *Simpan perubahan* menimpa entri yang sama.
 - *Tutup soal sekarang* (`#btnCloseQ`) dan *Akhiri kuis di sini* (`.endEarly`, memotong `Q` ke soal yang sudah dimainkan).
+- *Gabung / ganti nama mata kuliah* (`#mcBox` di rekap, dua langkah Periksa → Ya, pindahkan): ganti `course` di `rekap/*`, `bank/*`, `tasks/*/meta`, dan pindahkan `roster/{kunci}` (rows + teams digabung; nama daftar tujuan menang bila NIM sama). Pilihan mata kuliah rekap juga memuat mata kuliah yang hanya punya daftar peserta (tabel berisi daftar saja).
 - Daftar peserta: impor .xlsx SIAKAD (`loadSiakad`) atau CSV NIM;Nama. ⚠ NIM tidak terdaftar di lobi, rekap, hasil tugas; rekap menampilkan yang belum pernah ikut.
 - Tugas > Hasil: ubah deadline (membuka penilaian ulang bila diperpanjang; rekap entri yang sama diperbarui, gabungan baris dipertahankan), *Lepas NIM / ulang pengerjaan*, daftar belum mengerjakan.
 - Statistik butir per soal disimpan ke `bank/{id}/stats` saat Hasil akhir; label "⚠ n soal perlu ditinjau" (n ≥ 10 peserta).

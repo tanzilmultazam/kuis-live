@@ -697,6 +697,24 @@ console.log("12. Perbaikan audit");
   ok((await h.textContent("#tkResMsg")).includes("Deadline diubah"), "dosen mengubah deadline tugas");
   ok(/belum mengerjakan: 2 dari 3/i.test(await h.locator("#tkRes").innerText()), "hasil tugas: daftar peserta yang belum mengerjakan", await h.locator("#tkRes").innerText());
 
+  // daftar peserta tampil walau belum ada kuis; gabung / ganti nama mata kuliah
+  await tab(h, "rekap"); await h.evaluate(() => { document.querySelector("#roPanel").open = true; });
+  await h.fill("#roCourse", "Uji Daftar Saja"); await h.dispatchEvent("#roCourse", "input");
+  await h.setInputFiles("#roFile", await fx("roster2.csv", "NIM;Nama\n242040100201;Dedi Daftar\n242040100202;Euis Daftar\n")); await h.waitForTimeout(400);
+  await h.selectOption("#rkCourse", "Uji Daftar Saja"); await h.waitForTimeout(200);
+  ok(await h.isVisible("#rkMatrix") && /Euis Daftar/.test(await h.locator("#rkMatrix").innerText()) && !(await h.isVisible("#rkSessWrap")), "rekap: daftar peserta tampil walau belum ada hasil kuis", await h.textContent("#rkInfo"));
+  await h.selectOption("#rkCourse", "Uji Audit"); await h.waitForTimeout(200);
+  await h.click("#mcBox summary"); await h.fill("#mcTo", "Uji Audit A1"); await h.dispatchEvent("#mcTo", "input");
+  await h.click("#mcGo"); await h.waitForTimeout(300);
+  ok(/rekap kuis.*bank soal.*1 tugas.*3 mahasiswa/.test(await h.textContent("#mcMsg")), "gabung mata kuliah: pratinjau jumlah data", await h.textContent("#mcMsg"));
+  await h.click("#mcGo"); await h.waitForTimeout(500);
+  const T2 = await h.evaluate(() => JSON.parse(sessionStorage.getItem("kuislive_demo_tree")));
+  const okMove = Object.values(T2.rekap).every((r) => r.course !== "Uji Audit") && Object.values(T2.rekap).some((r) => r.course === "Uji Audit A1")
+    && Object.values(T2.bank).some((b) => b.course === "Uji Audit A1") && T2.tasks[tid].meta.course === "Uji Audit A1"
+    && !T2.roster["uji audit"] && Object.keys(T2.roster["uji audit a1"].rows).length === 3 && Object.keys(T2.roster["uji audit a1"].teams).length === 3;
+  ok(okMove && (await h.inputValue("#rkCourse")) === "Uji Audit A1", "gabung mata kuliah: rekap, bank, tugas, daftar peserta + kelompok pindah", await h.textContent("#mcMsg"));
+  ok(/Cici Resmi/.test(await h.locator("#rkMatrix").innerText()), "rekap mata kuliah baru memuat daftar peserta lama");
+
   const pg = await ctx.newPage(); await pg.goto(B + "panduan.html");
   ok((await pg.locator("h2").count()) >= 3 && (await pg.textContent("body")).includes("Lepas NIM"), "halaman panduan tersedia");
   ok(await A.evaluate(() => getComputedStyle(document.querySelector("#pSend")).position === "sticky"), "tombol Kirim menempel di bawah layar HP");

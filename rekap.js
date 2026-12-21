@@ -117,7 +117,8 @@ export function initRekap(db, TS, onChange) {
   const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
   const fmtDate = (s) => s ? new Date(s + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "";
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const courses = () => [...new Set(Object.values(data).map((r) => r.course))].sort((a, b) => a.localeCompare(b, "id"));
+  // mata kuliah: dari rekap dan dari daftar peserta (agar daftar yang baru diimpor tetap tampil walau belum ada kuis)
+  const courses = () => [...new Set([...Object.values(data).map((r) => r.course), ...Object.values(roster).map((r) => r && r.course)].filter(Boolean))].sort((a, b) => a.localeCompare(b, "id"));
   const sessionsOf = (c) => Object.entries(data).filter(([, r]) => r.course === c).map(([id, r]) => ({ id, ...r }))
     .sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.saved || 0) - (b.saved || 0));
   const sk = initSiakad(db, { course: () => $("#rkCourse").value, sessions: () => sessionsOf($("#rkCourse").value), students: () => matchStudents(sessionsOf($("#rkCourse").value)) });
@@ -128,19 +129,20 @@ export function initRekap(db, TS, onChange) {
     if (onChange) onChange();
     const cSel = $("#rkCourse"), cur = cSel.value || lastCourse();
     cSel.innerHTML = cs.length ? cs.map((c) => `<option ${c === cur ? "selected" : ""}>${esc(c)}</option>`).join("") : `<option value="">(belum ada rekap)</option>`;
-    const c = cSel.value, ss = c ? sessionsOf(c) : [];
+    const c = cSel.value, ss = c ? sessionsOf(c) : [], ro = c ? rosterOf(c) : null;
     if (c && !$("#roCourse").value) { $("#roCourse").value = c; syncRo(); }
     sk.render();
-    $("#rkEmpty").classList.toggle("hidden", !!ss.length);
-    $("#rkBody").classList.toggle("hidden", !ss.length);
-    if (!ss.length) return;
+    $("#mcFrom").textContent = c || "-"; $("#mcBox").classList.toggle("hidden", !c);
+    $("#rkEmpty").classList.toggle("hidden", !!(ss.length || ro));
+    $("#rkBody").classList.toggle("hidden", !(ss.length || ro));
+    $("#rkSessWrap").classList.toggle("hidden", !ss.length);
+    if (!ss.length && !ro) return;
     $("#rkSessions").innerHTML = `<tr><th>#</th><th>Tanggal</th><th>Kuis</th><th>Soal</th><th>Peserta</th><th></th></tr>` +
       ss.map((s, i) => `<tr><td>K${i + 1}</td><td>${fmtDate(s.date)}</td><td>${esc(s.title)}</td><td>${s.nQ}</td><td>${Object.keys(s.rows || {}).length}</td>
         <td style="text-align:right"><button class="btn ghost" data-del="${s.id}">Hapus</button></td></tr>`).join("");
-    const ro = rosterOf(c);
     const st = sortStudents(withRoster(matchStudents(ss), ro), ss);
     const nOut = ro ? st.filter((x) => x.nim && !ro[x.nim]).length : 0, nNever = st.filter((x) => x.never).length;
-    $("#rkInfo").textContent = `${st.length} mahasiswa dikenali dari ${ss.length} kuis. Nilai per kuis 0-100; kosong = tidak ikut.` +
+    $("#rkInfo").textContent = (ss.length ? `${st.length} mahasiswa dikenali dari ${ss.length} kuis. Nilai per kuis 0-100; kosong = tidak ikut.` : `Belum ada hasil kuis untuk ${c}; tabel berisi daftar peserta.`) +
       (ro ? ` Daftar peserta: ${Object.keys(ro).length} terdaftar, ${nNever} belum pernah ikut${nOut ? `, ${nOut} NIM tidak terdaftar (⚠)` : ""}.` : " Belum ada daftar peserta untuk mata kuliah ini.");
     const th = (key, label, title = "") => `<th class="sortable" data-sort="${key}" title="${esc(title || "Klik untuk mengurutkan")}">${label}${sortKey === key ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`;
     $("#rkMatrix").innerHTML = `<tr><th></th><th>No</th>${th("name", "Nama")}${th("nim", "NIM")}${ss.map((s, i) => th("k:" + s.id, "K" + (i + 1), `${s.title} · ${fmtDate(s.date)}`)).join("")}${th("att", "Ikut")}${th("avgA", "Rata-rata (yang diikuti)")}${th("avg0", "Rata-rata (absen = 0)")}</tr>` +
@@ -148,6 +150,56 @@ export function initRekap(db, TS, onChange) {
         ss.map((s) => `<td>${x.cells[s.id] ? x.cells[s.id].nilai : ""}</td>`).join("") +
         `<td>${x.attended}/${ss.length}</td><td><b>${x.avgAttended.toFixed(1)}</b></td><td>${x.avgAll.toFixed(1)}</td></tr>`).join("");
   }
+
+  // Gabung / ganti nama mata kuliah: pindahkan rekap, daftar peserta (+kelompok), bank soal, dan tugas ke nama lain.
+  // Contoh: "Kejahatan Teknologi Informasi" -> "Kejahatan Teknologi Informasi A1". Mahasiswa dicocokkan lagi lewat NIM.
+  let mcPlan = null;
+  async function planMerge(from, to) {
+    const bank = (await db.get("bank")) || {}, tasks = (await db.get("tasks")) || {};
+    return {
+      from, to,
+      rekap: Object.keys(data).filter((id) => data[id].course === from),
+      bank: Object.keys(bank).filter((id) => bank[id] && bank[id].course === from),
+      tasks: Object.keys(tasks).filter((id) => tasks[id] && tasks[id].meta && tasks[id].meta.course === from),
+      roster: roster[courseKey(from)] || null,
+    };
+  }
+  $("#mcTo").oninput = () => { mcPlan = null; $("#mcGo").textContent = "Periksa"; $("#mcMsg").textContent = ""; };
+  $("#mcGo").onclick = async () => {
+    const from = $("#rkCourse").value, to = $("#mcTo").value.trim().replace(/\s+/g, " ");
+    if (!from) return;
+    if (!to || to.length > 120) return ($("#mcMsg").textContent = "Tulis nama mata kuliah tujuan (maks. 120 huruf).");
+    if (to === from) return ($("#mcMsg").textContent = "Nama tujuan sama dengan nama sekarang.");
+    if (!mcPlan || mcPlan.from !== from || mcPlan.to !== to) {
+      $("#mcGo").disabled = true;
+      try { mcPlan = await planMerge(from, to); } catch (e) { $("#mcMsg").textContent = "✖ " + (e.code || e.message); return; } finally { $("#mcGo").disabled = false; }
+      const p = mcPlan, exists = courses().includes(to), toRo = roster[courseKey(to)];
+      $("#mcMsg").textContent = `Akan dipindahkan dari "${from}" ke "${to}"${exists ? " (sudah ada, data digabung)" : " (nama baru)"}: ` +
+        `${p.rekap.length} rekap kuis, ${p.bank.length} bank soal, ${p.tasks.length} tugas` +
+        (p.roster ? `, daftar peserta ${Object.keys(p.roster.rows || {}).length} mahasiswa${toRo && courseKey(to) !== courseKey(from) ? ` (digabung dengan ${Object.keys(toRo.rows || {}).length} yang sudah ada; nama di daftar tujuan dipakai bila NIM sama)` : ""}` : "") +
+        `. Klik "Ya, pindahkan" untuk melanjutkan.`;
+      $("#mcGo").textContent = "Ya, pindahkan";
+      return;
+    }
+    const p = mcPlan; mcPlan = null; $("#mcGo").textContent = "Periksa"; $("#mcGo").disabled = true;
+    try {
+      for (const id of p.bank) await db.set(`bank/${id}/course`, to);
+      for (const id of p.tasks) await db.set(`tasks/${id}/meta/course`, to);
+      if (p.roster) {
+        const kf = courseKey(from), kt = courseKey(to), old = kt === kf ? null : roster[kt];
+        const rows = { ...(p.roster.rows || {}), ...((old && old.rows) || {}) }, teams = { ...(p.roster.teams || {}), ...((old && old.teams) || {}) };
+        await db.set(`roster/${kt}`, { course: to, rows, updated: TS, ...(Object.keys(teams).length ? { teams } : {}) });
+        if (kt !== kf) await db.set(`roster/${kf}`, null);
+      }
+      if (p.rekap.length) await db.update("rekap", Object.fromEntries(p.rekap.map((id) => [`${id}/course`, to])));
+      localStorage.setItem("kuislive_course", to);
+      if (localStorage.getItem("kuislive_bankcourse") === from) localStorage.setItem("kuislive_bankcourse", to);
+      $("#rkCourse").value = to; $("#roCourse").value = to; $("#mcTo").value = "";
+      render(); syncRo(); if (onChange) onChange();
+      $("#mcMsg").textContent = `✔ Data "${from}" dipindahkan ke "${to}".`;
+    } catch (e) { $("#mcMsg").textContent = "✖ Gagal sebagian: " + (e.code || e.message) + ". Ulangi; data yang sudah pindah tidak terganggu."; }
+    finally { $("#mcGo").disabled = false; }
+  };
 
   // daftar peserta
   const rosterOf = (c) => { const r = roster[courseKey(c)]; return r && r.rows ? r.rows : null; };

@@ -152,9 +152,17 @@
           <button class="btn ghost small" id="rkSplit" title="Batalkan penggabungan pada baris terpilih">Pisahkan lagi</button>
         </div>
         <div class="scrollx"><table id="rkMatrix"></table></div>
-        <h3 style="margin-top:16px">Kuis yang tersimpan</h3>
-        <table id="rkSessions"></table>
+        <div id="rkSessWrap"><h3 style="margin-top:16px">Kuis yang tersimpan</h3>
+        <table id="rkSessions"></table></div>
       </div>
+      <details style="margin-top:14px" id="mcBox" class="hidden"><summary>Gabung / ganti nama mata kuliah</summary>
+        <p class="muted">Memindahkan semua rekap kuis, daftar peserta (dan kelompok), bank soal, serta tugas mandiri dari mata kuliah <b id="mcFrom"></b> ke nama lain. Bila nama tujuan sudah ada, datanya digabung dan mahasiswa dicocokkan lewat NIM. Contoh: <i>Kejahatan Teknologi Informasi</i> → <i>Kejahatan Teknologi Informasi A1</i>.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <input id="mcTo" list="bankCourseList" placeholder="Nama mata kuliah tujuan" style="min-width:280px">
+          <button class="btn small" id="mcGo">Periksa</button>
+        </div>
+        <p class="muted" id="mcMsg"></p>
+      </details>
       <details style="margin-top:14px" id="roPanel"><summary>Daftar peserta mata kuliah <span class="muted" id="roSummary"></span></summary>
         <p class="muted">Daftar resmi (NIM + nama) dipakai untuk menandai NIM yang tidak terdaftar (⚠) di lobi, rekap, dan hasil tugas, serta menampilkan mahasiswa yang belum pernah ikut. Ambil dari file nilai SIAKAD (.xlsx) atau CSV berisi NIM;Nama per baris. Kelompok tetap per semester: impor CSV NIM;Nama;Kelompok, lalu pilih Mode <b>Kelompok: sesuai daftar mata kuliah</b> saat memulai kuis. Data hanya tersimpan di akun dosen.</p>
         <div class="row" style="gap:8px;flex-wrap:wrap">
@@ -260,6 +268,6 @@
       <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=31"></script>
+<script type="module" src="host.js?v=32"></script>
 </body>
 </html>
