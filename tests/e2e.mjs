@@ -660,6 +660,10 @@ console.log("12. Perbaikan audit");
   const matM = await h.locator("#rkMatrix").innerText();
   ok(!/tidak terdaftar/.test(matM) && /Cici Resmi \(digabung\)/.test(matM) && !/Cici Resmi \(belum pernah ikut\)/.test(matM), "rekap: baris NIM tidak terdaftar bisa digabung ke peserta terdaftar yang belum pernah ikut", matM);
   await rowOf("Cici Resmi").check(); await h.click("#rkSplit"); await h.waitForTimeout(400);
+  await rowOf("Xena Luar").check(); await h.click("#rkDel"); await h.waitForTimeout(200);
+  ok(/Ya, hapus/.test(await h.textContent("#rkDel")) && /Xena Luar/.test(await h.locator("#rkMatrix").innerText()), "hapus mahasiswa: klik pertama hanya meminta konfirmasi");
+  await h.click("#rkDel"); await h.waitForTimeout(400);
+  ok(!/Xena Luar/.test(await h.locator("#rkMatrix").innerText()) && /Ani Resmi/.test(await h.locator("#rkMatrix").innerText()), "hapus mahasiswa: nilai di rekap terhapus, baris lain tetap", await h.textContent("#rkInfo"));
 
   // kelompok tetap dari daftar mata kuliah: pembagi = anggota terdaftar
   await h.evaluate(() => { document.querySelector("#roPanel").open = true; });
@@ -741,6 +745,9 @@ console.log("12. Perbaikan audit");
   ok(/4 mahasiswa \(2 baru ditambahkan\)/.test(await h.textContent("#roMsg")), "impor daftar peserta dari beberapa file sekaligus, ditambahkan ke daftar lama", await h.textContent("#roMsg"));
   await h.uncheck("#roAppend"); await h.setInputFiles("#roFile", await fx("kelas-c.csv", "NIM;Nama\n242040100201;Dedi Daftar\n242040100202;Euis Daftar\n")); await h.waitForTimeout(400);
   ok(/: 2 mahasiswa\./.test(await h.textContent("#roMsg")), "tanpa centang Tambahkan, daftar diganti", await h.textContent("#roMsg")); await h.check("#roAppend");
+  await h.selectOption("#rkCourse", "Uji Daftar Saja"); await h.waitForTimeout(200);
+  await h.locator("#rkMatrix tr", { hasText: "Euis Daftar" }).locator(".rksel").check(); await h.click("#rkDel"); await h.click("#rkDel"); await h.waitForTimeout(400);
+  ok(await h.evaluate(() => { const r = JSON.parse(sessionStorage.getItem("kuislive_demo_tree")).roster["uji daftar saja"]; return Object.keys(r.rows).join() === "242040100201"; }), "hapus mahasiswa dari daftar peserta");
   await h.selectOption("#rkCourse", "Uji Audit"); await h.waitForTimeout(200);
   await h.click("#mcBox summary"); await h.fill("#mcTo", "Uji Audit A1"); await h.dispatchEvent("#mcTo", "input");
   await h.click("#mcGo"); await h.waitForTimeout(300);

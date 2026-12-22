@@ -104,6 +104,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 
 - Gabung/pisah: centang baris lalu *Gabungkan baris terpilih* (mis. NIM salah ketik). Disimpan sebagai `rows/{k}/key` = kunci baris tujuan (ber-NIM, paling sering ikut, seri: terbaru). *Pisahkan lagi* menghapus `key`.
 - *Hapus semua rekap mata kuliah ini*: konfirmasi ketik HAPUS.
+- *Hapus mahasiswa terpilih* (`#rkDel`, dua klik): hapus `rekap/{id}/rows/{k}` semua kuis (refs) + `roster/{kunci}/rows|teams/{nim}`. Baris rekap bisa jadi larik berlubang, jadi pembaca `rows` harus melewati null.
 - Cadangan: *Unduh cadangan* (JSON `{app, version, exported, bank, rekap}`, nama `kuislive-cadangan-*.json`, diabaikan git) dan *Pulihkan dari cadangan* (hanya menambah id yang belum ada, tidak menimpa).
 
 - Disimpan manual dari layar Hasil akhir (mata kuliah + tanggal), atau diimpor dari CSV hasil lama. Dosen bisa menghapus per kuis.

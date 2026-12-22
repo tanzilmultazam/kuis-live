@@ -44,7 +44,7 @@ const displayName = (name) => String(name).replace(/\d{6,}/g, "").replace(/[\/_|
 // sessions: [{id, date, title, nQ, rows}] (urut tanggal). Hasil: daftar mahasiswa dengan nilai per sesi.
 export function matchStudents(sessions) {
   const entries = [];
-  sessions.forEach((s) => Object.entries(s.rows || {}).forEach(([k, r]) => entries.push({ s, k, r, nim: r.nim || nimOf(r.name), np: namePart(r.name) })));
+  sessions.forEach((s) => Object.entries(s.rows || {}).filter(([, r]) => r).forEach(([k, r]) => entries.push({ s, k, r, nim: r.nim || nimOf(r.name), np: namePart(r.name) })));
   const np2nim = {};
   for (const e of entries) if (e.nim && e.np) (np2nim[e.np] = np2nim[e.np] || new Set()).add(e.nim);
   const map = new Map();
@@ -138,7 +138,7 @@ export function initRekap(db, TS, onChange) {
     $("#rkSessWrap").classList.toggle("hidden", !ss.length);
     if (!ss.length && !ro) return;
     $("#rkSessions").innerHTML = `<tr><th>#</th><th>Tanggal</th><th>Kuis</th><th>Soal</th><th>Peserta</th><th></th></tr>` +
-      ss.map((s, i) => `<tr><td>K${i + 1}</td><td>${fmtDate(s.date)}</td><td>${esc(s.title)}</td><td>${s.nQ}</td><td>${Object.keys(s.rows || {}).length}</td>
+      ss.map((s, i) => `<tr><td>K${i + 1}</td><td>${fmtDate(s.date)}</td><td>${esc(s.title)}</td><td>${s.nQ}</td><td>${Object.values(s.rows || {}).filter(Boolean).length}</td>
         <td style="text-align:right"><button class="btn ghost" data-del="${s.id}">Hapus</button></td></tr>`).join("");
     const st = sortStudents(withRoster(matchStudents(ss), ro), ss);
     const nOut = ro ? st.filter((x) => x.nim && !ro[x.nim]).length : 0, nNever = st.filter((x) => x.never).length;
@@ -267,10 +267,40 @@ export function initRekap(db, TS, onChange) {
     const c = e.target.closest(".rksel"); if (!c) return;
     c.checked ? sel.add(c.dataset.k) : sel.delete(c.dataset.k); syncSel();
   };
+  let delArmed = false;
   const syncSel = () => {
+    delArmed = false; $("#rkDel").textContent = "Hapus mahasiswa terpilih";
     $("#rkMergeBar").classList.toggle("hidden", !sel.size);
     $("#rkSelInfo").textContent = `${sel.size} baris dipilih.`;
     $("#rkMerge").disabled = sel.size < 2;
+  };
+  // Hapus mahasiswa: buang nilainya dari semua kuis mata kuliah ini dan dari daftar peserta (+kelompok). Dua klik.
+  $("#rkDel").onclick = async () => {
+    const c = $("#rkCourse").value, xs = selected(); if (!xs.length) return;
+    const ro = rosterOf(c) || {}, nRef = xs.reduce((a, x) => a + x.refs.length, 0), nRo = xs.filter((x) => x.nim && ro[x.nim]).length;
+    if (!delArmed) {
+      delArmed = true; $("#rkDel").textContent = "Ya, hapus";
+      $("#rkSelInfo").textContent = `Hapus ${xs.length} mahasiswa (${xs.map((x) => x.name).join(", ")}): ${nRef} nilai kuis` + (nRo ? ` dan ${nRo} dari daftar peserta` : "") + ". Tidak bisa dibatalkan. Klik Ya, hapus untuk melanjutkan.";
+      return;
+    }
+    const upd = {}, roUpd = {}, k = courseKey(c);
+    for (const x of xs) {
+      for (const [sid, key] of x.refs) upd[`${sid}/rows/${key}`] = null;
+      if (x.nim && ro[x.nim]) { roUpd[`rows/${x.nim}`] = null; roUpd[`teams/${x.nim}`] = null; }
+    }
+    // kuis yang tidak tersisa pesertanya dihapus utuh (rules mewajibkan rows)
+    for (const sid of new Set(xs.flatMap((x) => x.refs.map(([s]) => s)))) {
+      const left = Object.entries((data[sid] && data[sid].rows) || {}).filter(([key, r]) => r && !(`${sid}/rows/${key}` in upd));
+      if (!left.length) { for (const p of Object.keys(upd)) if (p.startsWith(sid + "/")) delete upd[p]; upd[sid] = null; }
+    }
+    sel.clear(); syncSel();
+    try {
+      if (Object.keys(upd).length) await db.update("rekap", upd);
+      if (Object.keys(roUpd).length) {
+        if (Object.keys(ro).length === nRo) await db.set(`roster/${k}`, null); else await db.update(`roster/${k}`, roUpd);
+      }
+      $("#rkInfo").textContent = `${xs.length} mahasiswa dihapus dari rekap ${c}.`;
+    } catch (e) { $("#rkInfo").textContent = "Gagal menghapus: " + (e.code || e.message); }
   };
   // termasuk baris "belum pernah ikut" dari daftar peserta, agar baris NIM salah ketik bisa digabung ke NIM resmi
   const selected = () => { const c = $("#rkCourse").value; return withRoster(matchStudents(sessionsOf(c)), rosterOf(c)).filter((x) => sel.has(x.key)); };
