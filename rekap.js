@@ -2,7 +2,7 @@
 // Data: rekap/{id} = {course, title, date: "YYYY-MM-DD", nQ, saved, rows: [{name, nim, score, correct, nilai, team}]}
 // Hanya akun dosen yang diizinkan (lihat database.rules.json). Nama disimpan persis seperti yang ditulis mahasiswa saat kuis.
 import { $, esc } from "./common.js?v=18";
-import { initSiakad, loadSiakad } from "./siakad.js?v=11";
+import { initSiakad, loadSiakad, setZipText, writeZip } from "./siakad.js?v=11";
 
 /* ---------- Daftar peserta (roster) per mata kuliah ----------
  roster/{kunci mata kuliah} = {course, rows: {nim: nama}, updated, [teams: {nim: nomor kelompok}]}. Hanya dosen. */
@@ -96,6 +96,28 @@ export function parseHasilCsv(text) {
     rows.push({ name: c[iName], nim: nimOf(c[iName]), score: Number(c[iScore]) || 0, correct: Number(String(c[iCor]).replace(",", ".")) || 0, nilai: Number(c[iNil]) || 0, ...(iTeam >= 0 && c[iTeam] ? { team: Number(c[iTeam]) } : {}) });
   }
   return { nQ, rows };
+}
+
+/* ---------- Excel sederhana (tanpa pustaka): satu sheet per tabel, teks inline ---------- */
+export async function buildXlsx(sheets) {
+  const x = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+  const col = (n) => { let s = ""; for (n++; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+  const sheetXml = (rows) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>` +
+    rows.map((r, i) => `<row r="${i + 1}">` + r.map((v, j) => v === "" || v == null ? "" : typeof v === "number" && isFinite(v) ? `<c r="${col(j)}${i + 1}"><v>${v}</v></c>`
+      : `<c r="${col(j)}${i + 1}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`).join("") + "</row>").join("") + `</sheetData></worksheet>`;
+  const files = [
+    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+      sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("") + `</Types>`],
+    ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>` +
+      sheets.map((s, i) => `<sheet name="${x(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("") + `</sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("") + `</Relationships>`],
+    ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s.rows)]),
+  ];
+  const entries = [];
+  for (const [name, text] of files) { const e = { name, nameBytes: new TextEncoder().encode(name), time: 0, date: 33 }; await setZipText(e, text); entries.push(e); }
+  return writeZip(entries);
 }
 
 /* ---------- UI ---------- */
@@ -340,16 +362,34 @@ export function initRekap(db, TS, onChange) {
     if ((typed || "").trim().toUpperCase() !== "HAPUS") return;
     await db.update("rekap", Object.fromEntries(ss.map((s) => [s.id, null])));
   };
-  $("#rkCsv").onclick = () => {
-    const c = $("#rkCourse").value, ss = sessionsOf(c); if (!ss.length) return;
-    const st = sortStudents(matchStudents(ss), ss);
+  // Tabel rekap satu mata kuliah (dipakai CSV dan unduhan semua kelas). Angka mentah; CSV memakai koma desimal.
+  function tableOf(c) {
+    const ss = sessionsOf(c), st = sortStudents(withRoster(matchStudents(ss), rosterOf(c)), ss), r1 = (v) => Math.round(v * 10) / 10;
     const head = ["No", "Nama", "NIM", ...ss.map((s, i) => `K${i + 1} ${s.date} ${s.title}`), "Ikut", "Rata-rata (yang diikuti)", "Rata-rata (absen = 0)", "Total benar", "Total soal diikuti", "Variasi nama tertulis"];
     const rows = st.map((x, i) => [i + 1, x.name, x.nim, ...ss.map((s) => x.cells[s.id] ? x.cells[s.id].nilai : ""), `${x.attended}/${ss.length}`,
-      x.avgAttended.toFixed(1).replace(".", ","), x.avgAll.toFixed(1).replace(".", ","), String(Math.round(x.correct * 100) / 100).replace(".", ","), x.nQ, [...x.names].join(" | ")]);
-    const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
-    a.download = `rekap-${c.replace(/[^\w-]+/g, "_")}-${today()}.csv`; a.click();
+      r1(x.avgAttended), r1(x.avgAll), Math.round(x.correct * 100) / 100, x.nQ, [...x.names].join(" | ")]);
+    return [head, ...rows];
+  }
+  const dl = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); };
+  // Semua mata kuliah dalam satu file Excel, satu sheet per mata kuliah
+  $("#rkAll").onclick = async () => {
+    const cs = courses(); if (!cs.length) return;
+    $("#rkAll").disabled = true;
+    try {
+      const used = new Set(), sheets = cs.map((c) => {
+        let n = c.replace(/[\[\]:*?\/\\]/g, " ").trim().slice(0, 31) || "Mata kuliah", b = n, i = 2;
+        while (used.has(n.toLowerCase())) n = b.slice(0, 28) + " " + i++;
+        used.add(n.toLowerCase()); return { name: n, rows: tableOf(c) };
+      });
+      dl(await buildXlsx(sheets), `rekap-semua-kelas-${today()}.xlsx`);
+      $("#rkInfo").textContent = `Diunduh: ${cs.length} mata kuliah dalam satu file Excel (satu sheet per mata kuliah).`;
+    } catch (e) { $("#rkInfo").textContent = "Gagal membuat file: " + e.message; }
+    finally { $("#rkAll").disabled = false; }
+  };
+  $("#rkCsv").onclick = () => {
+    const c = $("#rkCourse").value; if (!sessionsOf(c).length) return;
+    const csv = tableOf(c).map((r) => r.map((v) => `"${String(typeof v === "number" ? String(v).replace(".", ",") : v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+    dl(new Blob(["\uFEFF" + csv], { type: "text/csv" }), `rekap-${c.replace(/[^\w-]+/g, "_")}-${today()}.csv`);
   };
   $("#rkImpDate").value = today();
   $("#rkImport").onchange = async (e) => {

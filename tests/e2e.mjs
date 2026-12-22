@@ -5,6 +5,7 @@
 import { createServer } from "node:http";
 import { readFile, writeFile, mkdtemp } from "node:fs/promises";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join as pjoin, extname, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -759,6 +760,12 @@ console.log("12. Perbaikan audit");
     && !T2.roster["uji audit"] && Object.keys(T2.roster["uji audit a1"].rows).length === 3 && Object.keys(T2.roster["uji audit a1"].teams).length === 3;
   ok(okMove && (await h.inputValue("#rkCourse")) === "Uji Audit A1", "gabung mata kuliah: rekap, bank, tugas, daftar peserta + kelompok pindah", await h.textContent("#mcMsg"));
   ok(/Cici Resmi/.test(await h.locator("#rkMatrix").innerText()), "rekap mata kuliah baru memuat daftar peserta lama");
+  // unduh semua kelas: satu xlsx, satu sheet per mata kuliah
+  const [dAll] = await Promise.all([h.waitForEvent("download"), h.click("#rkAll")]);
+  const xp = pjoin(T, "semua.xlsx"); await dAll.saveAs(xp);
+  const info = JSON.parse(execFileSync("python3", ["-c", "import openpyxl,json,sys;wb=openpyxl.load_workbook(sys.argv[1]);print(json.dumps({'s':wb.sheetnames,'h':[c.value for c in wb['Uji Audit A1'][1]],'r':[[c.value for c in r] for r in wb['Uji Audit A1'].iter_rows(min_row=2)]}))", xp]).toString());
+  ok(info.s.includes("Uji Audit A1") && info.s.includes("Uji Daftar Saja") && info.s.length >= 2 && info.h[1] === "Nama" && info.r.some((r) => r[1] === "Cici Resmi" && r[2] === "242040100103"),
+    "unduh semua kelas: satu file Excel, sheet per mata kuliah, NIM sebagai teks", JSON.stringify(info).slice(0, 400));
 
   const pg = await ctx.newPage(); await pg.goto(B + "panduan.html");
   ok((await pg.locator("h2").count()) >= 3 && (await pg.textContent("body")).includes("Lepas NIM"), "halaman panduan tersedia");
