@@ -137,7 +137,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - Rekap tersimpan otomatis di layar Hasil akhir (sekali per sesi, `rekapId` di salinan sesi); *Simpan perubahan* menimpa entri yang sama.
 - *Tutup soal sekarang* (`#btnCloseQ`) dan *Akhiri kuis di sini* (`.endEarly`, memotong `Q` ke soal yang sudah dimainkan).
 - *Gabung / ganti nama mata kuliah* (`#mcBox` di rekap, dua langkah Periksa → Ya, pindahkan): ganti `course` di `rekap/*`, `bank/*`, `tasks/*/meta`, dan pindahkan `roster/{kunci}` (rows + teams digabung; nama daftar tujuan menang bila NIM sama). Pilihan mata kuliah rekap juga memuat mata kuliah yang hanya punya daftar peserta (tabel berisi daftar saja).
-- Daftar peserta: impor .xlsx SIAKAD (`loadSiakad`) atau CSV NIM;Nama. ⚠ NIM tidak terdaftar di lobi, rekap, hasil tugas; rekap menampilkan yang belum pernah ikut.
+- Daftar peserta: impor .xlsx SIAKAD (`loadSiakad`) atau CSV NIM;Nama; beberapa file sekaligus digabung; `#roAppend` (bawaan menyala) menambah ke daftar lama, mati = ganti. ⚠ NIM tidak terdaftar di lobi, rekap, hasil tugas; rekap menampilkan yang belum pernah ikut.
 - NIM tidak terdaftar: tugas memperingatkan di layar masuk (klik Masuk lagi untuk lanjut) atau menolak bila `meta.only` (*Hanya NIM yang terdaftar*, ditegakkan rules). Kuis live: dosen menulis `scores/{uid}/nimWarn` saat lobi, HP menampilkan peringatan (perbaiki lewat Ubah data).
 - Tugas > Hasil: *Masukkan ke rekap* bila `toRekap` lupa dicentang (langsung dinilai ke rekap bila deadline lewat).
 - Tugas > Hasil: ubah deadline (membuka penilaian ulang bila diperpanjang; rekap entri yang sama diperbarui, gabungan baris dipertahankan), *Lepas NIM / ulang pengerjaan*, daftar belum mengerjakan.

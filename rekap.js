@@ -219,17 +219,27 @@ export function initRekap(db, TS, onChange) {
     $("#roDel").disabled = !r; $("#roTeamDel").disabled = !t;
   };
   $("#roCourse").oninput = syncRo;
+  // Bisa beberapa file sekaligus (mis. satu kelas terbagi di beberapa file SIAKAD); hasilnya digabung.
+  // "Tambahkan ke daftar yang ada" mempertahankan daftar lama; bila tidak dicentang, daftar diganti.
   $("#roFile").onchange = async (e) => {
-    const f = e.target.files[0], c = $("#roCourse").value.trim(); e.target.value = "";
-    if (!f) return; if (!c) return ($("#roMsg").textContent = "Isi nama mata kuliah dulu, lalu pilih file.");
+    const files = [...e.target.files], c = $("#roCourse").value.trim(); e.target.value = "";
+    if (!files.length) return; if (!c) return ($("#roMsg").textContent = "Isi nama mata kuliah dulu, lalu pilih file.");
+    const rows = {}, out = [];
+    for (const f of files) {
+      try {
+        let r;
+        if (/\.xlsx$/i.test(f.name)) { const S = await loadSiakad(await f.arrayBuffer()); r = Object.fromEntries(S.students.filter((x) => /^\d{8,15}$/.test(x.nim)).map((x) => [x.nim, x.name])); }
+        else r = parseRosterText(await f.text());
+        const n = Object.keys(r).length; if (!n) throw new Error("tidak ada NIM 8-15 angka");
+        Object.assign(rows, r); out.push(`${f.name}: ${n}`);
+      } catch (err) { out.push(`✖ ${f.name}: ${err.message}`); }
+    }
+    if (!Object.keys(rows).length) return ($("#roMsg").textContent = "✖ Tidak ada NIM 8-15 angka di file yang dipilih. " + out.join("; "));
     try {
-      let rows;
-      if (/\.xlsx$/i.test(f.name)) { const S = await loadSiakad(await f.arrayBuffer()); rows = Object.fromEntries(S.students.filter((x) => /^\d{8,15}$/.test(x.nim)).map((x) => [x.nim, x.name])); }
-      else rows = parseRosterText(await f.text());
-      const n = Object.keys(rows).length; if (!n) throw new Error("Tidak ada NIM 8-15 angka di file ini.");
-      const old = roster[courseKey(c)]; // daftar kelompok yang sudah ada dipertahankan
-      await db.set(`roster/${courseKey(c)}`, { course: c, rows, updated: TS, ...(old && old.teams ? { teams: old.teams } : {}) });
-      $("#roMsg").textContent = `✔ ${n} mahasiswa disimpan sebagai daftar peserta ${c}.`;
+      const old = roster[courseKey(c)], add = $("#roAppend").checked && old && old.rows; // daftar kelompok yang sudah ada dipertahankan
+      const all = add ? { ...old.rows, ...rows } : rows, nNew = add ? Object.keys(all).length - Object.keys(old.rows).length : 0;
+      await db.set(`roster/${courseKey(c)}`, { course: c, rows: all, updated: TS, ...(old && old.teams ? { teams: old.teams } : {}) });
+      $("#roMsg").textContent = `✔ Daftar peserta ${c}: ${Object.keys(all).length} mahasiswa` + (add ? ` (${nNew} baru ditambahkan)` : "") + `. ${out.join("; ")}`;
     } catch (err) { $("#roMsg").textContent = "✖ " + (err.code || err.message); }
   };
   $("#roTeamFile").onchange = async (e) => {

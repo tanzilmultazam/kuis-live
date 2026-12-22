@@ -169,7 +169,8 @@
         <p class="muted">Daftar resmi (NIM + nama) dipakai untuk menandai NIM yang tidak terdaftar (⚠) di lobi, rekap, dan hasil tugas, serta menampilkan mahasiswa yang belum pernah ikut. Ambil dari file nilai SIAKAD (.xlsx) atau CSV berisi NIM;Nama per baris. Kelompok tetap per semester: impor CSV NIM;Nama;Kelompok, lalu pilih Mode <b>Kelompok: sesuai daftar mata kuliah</b> saat memulai kuis. Data hanya tersimpan di akun dosen.</p>
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <input id="roCourse" list="bankCourseList" placeholder="Mata kuliah" style="min-width:240px">
-          <label class="btn ghost small" style="cursor:pointer">Impor daftar (.xlsx SIAKAD / .csv)<input type="file" id="roFile" accept=".xlsx,.csv,.txt" hidden></label>
+          <label class="btn ghost small" style="cursor:pointer" title="Boleh pilih beberapa file sekaligus (tahan Ctrl); isinya digabung">Impor daftar (.xlsx SIAKAD / .csv, boleh beberapa file)<input type="file" id="roFile" accept=".xlsx,.csv,.txt" multiple hidden></label>
+          <label class="row" style="gap:6px" title="Bila dicentang, mahasiswa dari file ditambahkan ke daftar yang sudah ada. Bila tidak, daftar lama diganti."><input type="checkbox" id="roAppend" checked> Tambahkan ke daftar yang ada</label>
           <label class="btn ghost small" style="cursor:pointer" title="CSV berisi NIM dan nomor kelompok per baris, mis. 242040100001;Ani Lestari;3">Impor daftar kelompok (.csv NIM;Nama;Kelompok)<input type="file" id="roTeamFile" accept=".csv,.txt" hidden></label>
           <button class="btn ghost small" id="roDel">Hapus daftar mata kuliah ini</button>
           <button class="btn ghost small" id="roTeamDel">Hapus daftar kelompok</button>
@@ -270,6 +271,6 @@
       <h3 id="finalIndHead" class="hidden">Peringkat individu</h3><table id="final"></table></div>
   </section>
 </div>
-<script type="module" src="host.js?v=34"></script>
+<script type="module" src="host.js?v=35"></script>
 </body>
 </html>
