@@ -734,6 +734,9 @@ console.log("12. Perbaikan audit");
   await h.locator(`#tkList [data-tk=res][data-id="${tid2}"]`).click(); await h.waitForTimeout(200);
   await h.click("#tkToRk"); await h.waitForTimeout(500);
   ok(await h.evaluate(() => Object.values(JSON.parse(sessionStorage.getItem("kuislive_demo_tree")).rekap || {}).some((r) => r.title === "Latihan: Tugas Daftar" && r.course === "Uji Audit")), "tombol Masukkan ke rekap setelah hasil keluar", await h.textContent("#tkResMsg"));
+  const [dT] = await Promise.all([h.waitForEvent("download"), h.click("#tkCsv")]);
+  const tcsv = readFileSync(await dT.path(), "utf8");
+  ok(/hasil-tugas-Tugas_Daftar/.test(dT.suggestedFilename()) && /"S1"/.test(tcsv) && /"W1"/.test(tcsv) && /Ani Resmi/.test(tcsv) && /Budi Resmi.*belum mengerjakan/.test(tcsv), "unduh hasil tugas (CSV) dengan nilai per soal dan yang belum mengerjakan", tcsv.slice(0, 300));
 
   // daftar peserta tampil walau belum ada kuis; gabung / ganti nama mata kuliah
   await tab(h, "rekap"); await h.evaluate(() => { document.querySelector("#roPanel").open = true; });

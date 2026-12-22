@@ -27,6 +27,25 @@ export function gradeTask(task) {
   return out.sort((a, b) => b.nilai - a.nilai || a.name.localeCompare(b.name, "id"));
 }
 
+// CSV hasil tugas: ringkasan per mahasiswa + nilai dan waktu per soal (nomor soal asli di bank; kosong = tidak kebagian soal itu)
+export function taskCsv(task, roster) {
+  const m = task.meta, keys = task.keys || {}, g = gradeTask(task), N = m.total || Object.keys(task.qs || {}).length;
+  const nOpt = (i) => { const o = ((task.qs || {})[i] || {}).options; return o ? Object.keys(o).length : 4; };
+  const num = (v) => String(Math.round(v * 1000) / 1000).replace(".", ",");
+  const t = (ms) => ms ? new Date(ms).toLocaleString("id-ID") : "";
+  const head = ["No", "Nama", "NIM", "Dijawab", "Benar", "Nilai", "Selesai", "Mulai", ...Array.from({ length: N }, (_, i) => `S${i + 1}`), ...Array.from({ length: N }, (_, i) => `W${i + 1}`), "Catatan"];
+  const rows = g.map((r, k) => {
+    const s = task.subs[r.uid] || {}, ans = (task.answers || {})[r.uid] || {}, op = (task.opens || {})[r.uid] || {};
+    const mine = new Set(Object.entries(s.pick || {}).filter(([, p]) => Number(p) < m.n).map(([i]) => i));
+    const S = Array.from({ length: N }, (_, i) => !mine.has(String(i)) ? "" : ans[i] ? num(keyFrac(ans[i].c, keys[i], nOpt(i))) : "0");
+    const W = Array.from({ length: N }, (_, i) => mine.has(String(i)) && ans[i] && op[i] ? num((ans[i].at - op[i]) / 1000) : "");
+    const note = [r.extra ? "membuka soal lebih dari jatah" : "", roster && r.nim && !roster[r.nim] ? "NIM tidak terdaftar" : ""].filter(Boolean).join("; ");
+    return [k + 1, r.name, r.nim || "", `${r.answered}/${r.n}`, num(r.correct), r.nilai, r.fin ? "ya" : "", t(s.start), ...S, ...W, note];
+  });
+  if (roster) { const done = new Set(g.map((r) => r.nim)); for (const [nim, nm] of Object.entries(roster)) if (!done.has(nim)) rows.push([rows.length + 1, nm, nim, "", "", "", "", "", ...Array(2 * N).fill(""), "belum mengerjakan"]); }
+  return [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+}
+
 export function initTasks(db, TS, api) {
   let data = {}, unsub = null, formFor = null;
   const link = (tid) => `${location.href.replace(/host\.html.*$/, "").split("?")[0]}tugas.html?t=${tid}${api.demo ? "&demo=1" : ""}`;
@@ -118,6 +137,8 @@ export function initTasks(db, TS, api) {
         <label>NIM <input id="tkRelNim" inputmode="numeric" placeholder="NIM" style="width:150px"></label>
         <button class="btn ghost small" id="tkRelease" title="Hapus klaim NIM dan pengerjaannya agar mahasiswa bisa mulai lagi">Lepas NIM / ulang pengerjaan</button>
         <span class="muted">|</span>
+        <button class="btn small" id="tkCsv" title="Nilai per mahasiswa, nilai dan waktu per soal, serta peserta yang belum mengerjakan">Unduh hasil (CSV)</button>
+        <span class="muted">|</span>
         ${t.meta.toRekap ? `<span class="muted">Masuk rekap ${esc(t.meta.course || "Tanpa mata kuliah")}: ya${t.meta.rekapId ? "" : " (setelah dinilai)"}</span>`
           : `<button class="btn ghost small" id="tkToRk" title="Masukkan nilai tugas ini ke rekap mata kuliah, juga bila lupa dicentang saat membuat tugas">Masukkan ke rekap ${esc(t.meta.course || "")}</button>`}
       </div>
@@ -135,6 +156,11 @@ export function initTasks(db, TS, api) {
       if (dl > now() && t.meta.graded) upd["meta/graded"] = null; // dibuka lagi: nilai dihitung ulang setelah deadline baru
       try { await db.update(`tasks/${resTid}`, upd); msg(`Deadline diubah ke ${fmt(dl)}.` + (upd["meta/graded"] === null ? " Nilai akan dihitung ulang setelah deadline baru." : "")); }
       catch (e) { msg("Gagal: " + (e.code || e.message)); }
+    };
+    $("#tkCsv").onclick = () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["\uFEFF" + taskCsv(t, roster)], { type: "text/csv" }));
+      a.download = `hasil-tugas-${t.meta.title.replace(/[^\w-]+/g, "_")}-${resTid}.csv`; a.click();
     };
     if ($("#tkToRk")) $("#tkToRk").onclick = async () => {
       try {

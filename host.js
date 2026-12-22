@@ -1,7 +1,7 @@
 import { connect, mode, TS } from "./db.js?v=8";
 import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=18";
 import { initRekap, nimOf } from "./rekap.js?v=23";
-import { initTasks } from "./tasks.js?v=11";
+import { initTasks } from "./tasks.js?v=12";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
