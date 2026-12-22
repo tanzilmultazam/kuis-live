@@ -654,6 +654,12 @@ console.log("12. Perbaikan audit");
   await tab(h, "rekap"); await h.selectOption("#rkCourse", "Uji Audit"); await h.waitForTimeout(200);
   const mat = await h.locator("#rkMatrix").innerText();
   ok(/belum pernah ikut/.test(mat) && /Cici Resmi/.test(mat) && /tidak terdaftar/.test(mat), "rekap: peserta yang belum ikut dan NIM tidak terdaftar", mat);
+  // NIM salah ketik digabung ke baris daftar peserta yang belum pernah ikut
+  const rowOf = (t) => h.locator("#rkMatrix tr", { hasText: t }).locator(".rksel");
+  await rowOf("Xena Luar").check(); await rowOf("Cici Resmi").check(); await h.click("#rkMerge"); await h.waitForTimeout(400);
+  const matM = await h.locator("#rkMatrix").innerText();
+  ok(!/tidak terdaftar/.test(matM) && /Cici Resmi \(digabung\)/.test(matM) && !/Cici Resmi \(belum pernah ikut\)/.test(matM), "rekap: baris NIM tidak terdaftar bisa digabung ke peserta terdaftar yang belum pernah ikut", matM);
+  await rowOf("Cici Resmi").check(); await h.click("#rkSplit"); await h.waitForTimeout(400);
 
   // kelompok tetap dari daftar mata kuliah: pembagi = anggota terdaftar
   await h.evaluate(() => { document.querySelector("#roPanel").open = true; });

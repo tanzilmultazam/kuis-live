@@ -262,11 +262,13 @@ export function initRekap(db, TS, onChange) {
     $("#rkSelInfo").textContent = `${sel.size} baris dipilih.`;
     $("#rkMerge").disabled = sel.size < 2;
   };
-  const selected = () => matchStudents(sessionsOf($("#rkCourse").value)).filter((x) => sel.has(x.key));
+  // termasuk baris "belum pernah ikut" dari daftar peserta, agar baris NIM salah ketik bisa digabung ke NIM resmi
+  const selected = () => { const c = $("#rkCourse").value; return withRoster(matchStudents(sessionsOf(c)), rosterOf(c)).filter((x) => sel.has(x.key)); };
   $("#rkMerge").onclick = async () => {
-    const xs = selected(); if (xs.length < 2) return;
-    // target: baris ber-NIM yang paling sering ikut (seri: yang terbaru); baris lain dialihkan ke kunci target
-    const target = xs.slice().sort((a, b) => (!a.nim - !b.nim) || b.attended - a.attended || (b.lastDate > a.lastDate) - (b.lastDate < a.lastDate))[0];
+    const xs = selected(); if (xs.length < 2) return ($("#rkInfo").textContent = "Pilih minimal dua baris untuk digabung.");
+    // target: baris yang NIM-nya ada di daftar peserta, lalu baris ber-NIM yang paling sering ikut (seri: yang terbaru); baris lain dialihkan ke kunci target
+    const ro = rosterOf($("#rkCourse").value) || {};
+    const target = xs.slice().sort((a, b) => (!ro[a.nim] - !ro[b.nim]) || (!a.nim - !b.nim) || b.attended - a.attended || (b.lastDate > a.lastDate) - (b.lastDate < a.lastDate))[0];
     const upd = {};
     for (const x of xs) if (x !== target) for (const [sid, k] of x.refs) upd[`${sid}/rows/${k}/key`] = target.key;
     sel.clear(); syncSel(); // kosongkan dulu: update memicu render ulang
