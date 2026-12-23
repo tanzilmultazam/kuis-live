@@ -1,7 +1,8 @@
 import { connect, mode, TS } from "./db.js?v=8";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum } from "./common.js?v=18";
-import { initRekap, nimOf } from "./rekap.js?v=23";
-import { initTasks } from "./tasks.js?v=12";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum, csvNum } from "./common.js?v=19";
+import { tx, dec, tfLetter, tfWord, isEN, LOCALE, LANGQ } from "./i18n.js?v=1";
+import { initRekap, nimOf } from "./rekap.js?v=24";
+import { initTasks } from "./tasks.js?v=13";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -24,13 +25,13 @@ const G = () => `games/${pin}`;
 /* ---------- Bank soal & editor ---------- */
 let editingId = null, unsubBank = null;
 const B = () => "bank"; // satu bank bersama untuk akun dosen yang diizinkan
-let allowed = false;
+let allowed = false, denied = false; // denied: akun Google yang baru dicoba tidak diizinkan
 const msg = (t) => ($("#setupMsg").textContent = t);
 
 function openEditor(id) {
   editingId = id || null;
   const q = id ? bank[id] : null;
-  $("#editorTitle").textContent = q ? "Edit kuis" : "Kuis baru";
+  $("#editorTitle").textContent = q ? tx("Edit kuis") : tx("Kuis baru");
   $("#title").value = q ? q.title : "";
   $("#qCourse").value = q ? (q.course || "") : (bankCourse !== ALL && bankCourse !== NONE ? bankCourse : "");
   $("#paste").value = q ? q.csv : "";
@@ -42,18 +43,19 @@ function openEditor(id) {
 async function renderAuth() {
   const u = db.user();
   allowed = false;
+  if (u.google) denied = false;
   if (unsubBank) { unsubBank(); unsubBank = null; }
   bank = {};
   if (u.google) {
     try { await db.get(B()); allowed = true; }
     catch {
-      const email = u.email;
+      const email = u.email; denied = true;
       await db.signOut();
-      $("#authInfo").textContent = `Akun ${email} tidak diizinkan memakai layar dosen.`;
+      $("#authInfo").textContent = tx`Akun ${email} tidak diizinkan memakai layar dosen.`;
     }
   }
-  if (allowed) $("#authInfo").textContent = `Masuk sebagai ${u.email}`;
-  else if (!u.google && !$("#authInfo").textContent.includes("tidak diizinkan")) $("#authInfo").textContent = "";
+  if (allowed) $("#authInfo").textContent = tx`Masuk sebagai ${u.email}`;
+  else if (!u.google && !denied) $("#authInfo").textContent = "";
   $("#btnLogin").classList.toggle("hidden", allowed);
   $("#btnLogout").classList.toggle("hidden", !allowed);
   document.querySelectorAll("#btnNew, #importFiles").forEach((el) => (el.closest("label") || el).classList.toggle("hidden", !allowed));
@@ -99,7 +101,7 @@ function renderCourseTabs(all) {
   const names = Object.keys(cnt).filter((c) => c !== NONE).sort((a, b) => a.localeCompare(b, "id"));
   if (bankCourse !== ALL && !cnt[bankCourse]) bankCourse = ALL;
   const tab = (key, label, n) => `<button class="${bankCourse === key ? "sel" : ""}" data-c="${esc(key)}">${esc(label)} <span>${n}</span></button>`;
-  $("#courseTabs").innerHTML = !all.length ? "" : tab(ALL, "Semua", all.length) + names.map((c) => tab(c, c, cnt[c])).join("") + (cnt[NONE] ? tab(NONE, "Tanpa mata kuliah", cnt[NONE]) : "");
+  $("#courseTabs").innerHTML = !all.length ? "" : tab(ALL, tx("Semua"), all.length) + names.map((c) => tab(c, c, cnt[c])).join("") + (cnt[NONE] ? tab(NONE, tx("Tanpa mata kuliah"), cnt[NONE]) : "");
   const known = new Set([...names, ...rekap.courses()]);
   $("#bankCourseList").innerHTML = [...known].map((c) => `<option value="${esc(c)}">`).join("");
 }
@@ -114,12 +116,12 @@ function renderBank() {
   const items = bankCourse === ALL ? all : all.filter(([, q]) => (q.course || NONE) === bankCourse);
   $("#thCourse").classList.toggle("hidden", bankCourse !== ALL);
   $("#bankHint").textContent = !allowed
-    ? "Layar dosen hanya untuk akun yang diizinkan. Silakan masuk dengan Google."
-    : items.length ? "" : "Bank soal masih kosong. Klik + Kuis baru atau Impor file CSV.";
+    ? tx("Layar dosen hanya untuk akun yang diizinkan. Silakan masuk dengan Google.")
+    : items.length ? "" : tx("Bank soal masih kosong. Klik + Kuis baru atau Impor file CSV.");
   $("#bankTable").classList.toggle("hidden", !items.length);
-  $("#bankBody").innerHTML = items.map(([id, q]) => `<tr>
-    <td><b>${esc(q.title)}</b>${biasOf(q.csv) ? ` <span class="warnchip" title="${esc(biasOf(q.csv))}">⚠ pola kunci</span>` : ""}${(() => { const f = flaggedOf(id); return f.length ? ` <span class="warnchip" title="${esc(f.map((x) => `Soal ${x.i + 1}: ${x.s.flag} (p ${x.s.p}, D ${x.s.D}, ${x.s.n} peserta) · ${x.q.text.slice(0, 60)}`).join("\n"))}">⚠ ${f.length} soal perlu ditinjau</span>` : ""; })()}</td>${bankCourse === ALL ? `<td class="muted">${esc(q.course || "-")}</td>` : ""}<td>${q.n || "?"}</td>
-    <td class="muted">${q.updated ? new Date(q.updated).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : ""}</td>
+  $("#bankBody").innerHTML = items.map(([id, q]) => tx`<tr>
+    <td><b>${esc(q.title)}</b>${biasOf(q.csv) ? tx` <span class="warnchip" title="${esc(biasOf(q.csv))}">⚠ pola kunci</span>` : ""}${(() => { const f = flaggedOf(id); return f.length ? tx` <span class="warnchip" title="${esc(f.map((x) => tx`Soal ${x.i + 1}: ${tx(x.s.flag)} (p ${x.s.p}, D ${x.s.D}, ${x.s.n} peserta) · ${x.q.text.slice(0, 60)}`).join("\n"))}">⚠ ${f.length} soal perlu ditinjau</span>` : ""; })()}</td>${bankCourse === ALL ? `<td class="muted">${esc(q.course || "-")}</td>` : ""}<td>${q.n || "?"}</td>
+    <td class="muted">${q.updated ? new Date(q.updated).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" }) : ""}</td>
     <td style="text-align:right;white-space:nowrap">
       <button class="btn" data-act="play" data-id="${id}">Mainkan</button>
       <button class="btn ghost" data-act="task" data-id="${id}" title="Dikerjakan mandiri lewat link sampai deadline">Jadikan tugas</button>
@@ -133,17 +135,17 @@ $("#bankBody").onclick = async (e) => {
   const id = b.dataset.id, q = bank[id]; if (!q) return;
   if (b.dataset.act === "edit") openEditor(id);
   if (b.dataset.act === "task") tasks.openForm(id);
-  if (b.dataset.act === "del" && confirm(`Hapus kuis "${q.title}" dari bank soal?`)) await db.set(`${B()}/${id}`, null);
+  if (b.dataset.act === "del" && confirm(tx`Hapus kuis "${q.title}" dari bank soal?`)) await db.set(`${B()}/${id}`, null);
   if (b.dataset.act === "play") {
     try { await startSession(parseQuestions(q.csv), q.title, q.course || "", id); }
-    catch (err) { alert("Soal tidak valid: " + err.message); }
+    catch (err) { alert(tx("Soal tidak valid: ") + err.message); }
   }
 };
 
 $("#btnLogin").onclick = async () => {
   $("#authInfo").textContent = "";
   try { await db.signInGoogle(); await renderAuth(); }
-  catch (err) { $("#authInfo").textContent = "Gagal masuk: " + (err.code || err.message); }
+  catch (err) { $("#authInfo").textContent = tx("Gagal masuk: ") + (err.code || err.message); }
 };
 $("#btnLogout").onclick = async () => { await db.signOut(); renderAuth(); };
 $("#btnNew").onclick = () => openEditor(null);
@@ -152,10 +154,10 @@ function download(text, name, type) {
   a.href = URL.createObjectURL(new Blob(["\uFEFF" + text], { type }));
   a.download = name; a.click();
 }
-document.querySelectorAll(".btnTemplate").forEach((b) => (b.onclick = (e) => { e.preventDefault(); download(TEMPLATE, "template-soal-kuis-live.csv", "text/csv"); }));
-document.querySelectorAll(".btnPrompt").forEach((b) => (b.onclick = (e) => { e.preventDefault(); download(PROMPT, "prompt-buat-soal-kuis-live.md", "text/markdown"); }));
+document.querySelectorAll(".btnTemplate").forEach((b) => (b.onclick = (e) => { e.preventDefault(); download(TEMPLATE, isEN ? "kuis-live-question-template.csv" : "template-soal-kuis-live.csv", "text/csv"); }));
+document.querySelectorAll(".btnPrompt").forEach((b) => (b.onclick = (e) => { e.preventDefault(); download(PROMPT, isEN ? "kuis-live-question-prompt.md" : "prompt-buat-soal-kuis-live.md", "text/markdown"); }));
 $("#btnGuess").onclick = () => {
-  try { const qs = parseQuestions($("#paste").value); msg(guessTable(guessSim(qs)) || "Uji tebakan hanya untuk pilihan ganda satu jawaban dan alasan B/S (minimal 3 opsi)."); }
+  try { const qs = parseQuestions($("#paste").value); msg(guessTable(guessSim(qs)) || tx("Uji tebakan hanya untuk pilihan ganda satu jawaban dan alasan B/S (minimal 3 opsi).")); }
   catch (err) { msg(err.message); }
 };
 $("#btnCancel").onclick = () => { $("#editor").classList.add("hidden"); editingId = null; };
@@ -180,11 +182,11 @@ async function saveQuiz(id, title, csv, course) {
 
 $("#btnSave").onclick = async () => {
   const t = $("#title").value.trim();
-  if (!t) return msg("Isi judul kuis.");
+  if (!t) return msg(tx("Isi judul kuis."));
   try {
     const id = editingId || newId();
     const { n, warn } = await saveQuiz(id, t, $("#paste").value, $("#qCourse").value.trim());
-    editingId = id; $("#editorTitle").textContent = "Edit kuis"; msg(`Tersimpan: ${n} soal.` + (warn ? "\n" + warn : ""));
+    editingId = id; $("#editorTitle").textContent = tx("Edit kuis"); msg(tx`Tersimpan: ${n} soal.` + (warn ? "\n" + warn : ""));
   } catch (err) { msg(err.message); }
 };
 
@@ -192,17 +194,17 @@ $("#importFiles").onchange = async (e) => {
   if (!allowed) { e.target.value = ""; return; }
   const out = [];
   for (const f of e.target.files) {
-    try { const { n, warn } = await saveQuiz(newId(), titleFromFile(f.name), await f.text(), bankCourse !== ALL && bankCourse !== NONE ? bankCourse : ""); out.push(`✔ ${f.name}: ${n} soal` + (warn ? "\n   " + warn : "")); }
+    try { const { n, warn } = await saveQuiz(newId(), titleFromFile(f.name), await f.text(), bankCourse !== ALL && bankCourse !== NONE ? bankCourse : ""); out.push(tx`✔ ${f.name}: ${n} soal` + (warn ? "\n   " + warn : "")); }
     catch (err) { out.push(`✖ ${f.name}: ${err.message}`); }
   }
   e.target.value = "";
-  alert("Hasil impor:\n" + out.join("\n"));
+  alert(tx("Hasil impor:\n") + out.join("\n"));
 };
 
 $("#btnCreate").onclick = async () => {
   let qs;
   try { qs = parseQuestions($("#paste").value); } catch (err) { return msg(err.message); }
-  await startSession(qs, $("#title").value.trim() || "Kuis", $("#qCourse").value.trim());
+  await startSession(qs, $("#title").value.trim() || tx("Kuis"), $("#qCourse").value.trim());
 };
 
 let curCourse = "", requireNim = true, curBankId = null;
@@ -229,19 +231,19 @@ async function startSession(qs, t, course, bankId) {
   const bq = bankId && bank[bankId];
   const pk = pickQuestions(qs, n, (bq && bq.used) || {}, rotate);
   Q = pk.picked;
-  pickInfo = Q.length < qs.length ? `${Q.length} dari ${qs.length} soal` + (rotate ? `, ${Math.min(pk.fresh, Q.length)} belum pernah keluar` : "") : "";
+  pickInfo = Q.length < qs.length ? tx`${Q.length} dari ${qs.length} soal` + (rotate ? tx`, ${Math.min(pk.fresh, Q.length)} belum pernah keluar` : "") : "";
   pendingUsed = rotate && Q.length < qs.length ? { id: bankId, used: pk.used } : null;
   limitMs = Number($("#limit").value) * 1000; useFileTime = $("#fileTime").checked; showText = $("#showOnPhone").checked;
   teamList = null;
   if ($("#teams").value === "list") {
     teamList = curCourse ? rekap.teams(curCourse) : null;
-    if (!teamList) return msg(curCourse ? `Belum ada daftar kelompok untuk mata kuliah "${curCourse}". Impor di Rekap nilai > Daftar peserta mata kuliah, atau pilih jumlah kelompok biasa.` : "Mode sesuai daftar butuh mata kuliah: isi mata kuliah pada kuis di bank soal.");
-    if (!requireNimChecked()) return msg("Mode kelompok sesuai daftar butuh NIM: nyalakan Wajib isi NIM.");
+    if (!teamList) return msg(curCourse ? tx`Belum ada daftar kelompok untuk mata kuliah "${curCourse}". Impor di Rekap nilai > Daftar peserta mata kuliah, atau pilih jumlah kelompok biasa.` : tx("Mode sesuai daftar butuh mata kuliah: isi mata kuliah pada kuis di bank soal."));
+    if (!requireNimChecked()) return msg(tx("Mode kelompok sesuai daftar butuh NIM: nyalakan Wajib isi NIM."));
   }
   nTeams = teamList ? Math.max(...Object.values(teamList)) : Number($("#teams").value); teamScoreMode = $("#teamScore").value; vehicle = $("#vehicle").value;
   requireNim = $("#requireNim").checked; autoSec = Number($("#auto").value) || 0; autoPaused = false;
   Q = shuffleQuiz(Q, $("#shuffleQ").checked, $("#shuffleOpt").checked);
-  msg("Membuat sesi...");
+  msg(tx("Membuat sesi..."));
   try {
     for (let i = 0; i < 20; i++) {
       pin = String(Math.floor(100000 + Math.random() * 900000));
@@ -249,7 +251,7 @@ async function startSession(qs, t, course, bankId) {
     }
     await db.set(`${G()}/host`, db.uid());
     await db.update(G(), { title, created: TS, state: { phase: "lobby", total: Q.length, kinds: kindsOf(Q), ...(nTeams ? { teams: nTeams, teamScore: teamScoreMode, ...(teamList ? { teamList: true } : {}) } : {}), ...(requireNim ? {} : { nim: false }) } });
-  } catch (err) { msg("Gagal membuat sesi: " + err.message); return; }
+  } catch (err) { msg(tx("Gagal membuat sesi: ") + err.message); return; }
   openLobby();
 }
 
@@ -282,14 +284,14 @@ renderAuth().then(checkResume);
 
 function joinUrl() {
   const base = location.href.replace(/host\.html.*$/, "").split("?")[0];
-  return `${base}index.html?pin=${pin}${mode === "demo" ? "&demo=1" : ""}`;
+  return `${base}index.html?pin=${pin}${mode === "demo" ? "&demo=1" : ""}${LANGQ}`;
 }
 
 let sessDesc = "";
 function openLobby() {
-  if (!sessDesc) sessDesc = `${title} (${pickInfo || Q.length + " soal"}, ${useFileTime && Q.some((q) => q.time) ? `${limitMs / 1000} detik/soal (sebagian soal memakai waktu dari file)` : `${limitMs / 1000} detik/soal`}, soal ${showText ? "tampil" : "tidak tampil"} di HP` +
-    (nTeams ? `, ${nTeams} kelompok, nilai ${teamScoreMode === "all" ? "hanya bila semua benar" : "rata-rata anggota"}` : ", individu") +
-    ($("#shuffleQ").checked ? ", soal diacak" : "") + ($("#shuffleOpt").checked ? ", opsi diacak" : "") + (requireNim ? "" : ", tanpa NIM") + (autoSec ? `, lanjut otomatis ${autoSec} detik` : "") + ")";
+  if (!sessDesc) sessDesc = tx`${title} (${pickInfo || Q.length + tx(" soal")}, ${useFileTime && Q.some((q) => q.time) ? tx`${limitMs / 1000} detik/soal (sebagian soal memakai waktu dari file)` : tx`${limitMs / 1000} detik/soal`}, soal ${showText ? tx("tampil") : tx("tidak tampil")} di HP` +
+    (nTeams ? tx`, ${nTeams} kelompok, nilai ${teamScoreMode === "all" ? tx("hanya bila semua benar") : tx("rata-rata anggota")}` : tx(", individu")) +
+    ($("#shuffleQ").checked ? tx(", soal diacak") : "") + ($("#shuffleOpt").checked ? tx(", opsi diacak") : "") + (requireNim ? "" : tx(", tanpa NIM")) + (autoSec ? tx`, lanjut otomatis ${autoSec} detik` : "") + ")";
   $("#lobbyTitle").textContent = sessDesc;
   $("#pin").textContent = pin;
   const url = joinUrl();
@@ -301,7 +303,7 @@ function openLobby() {
 }
 // ⚠ bila mata kuliah sesi punya daftar peserta dan NIM tidak ada di daftar
 const offRoster = (p) => { const ro = curCourse && rekap.roster(curCourse), n = nimOf(p.name); return !!(ro && n && !ro[n]); };
-const chip = (p, u) => `<span class="chip${offRoster(p) ? " warn" : ""}" ${offRoster(p) ? 'title="NIM tidak ada di daftar peserta mata kuliah"' : ""}>${offRoster(p) ? "⚠ " : ""}${esc(p.name)}${idx < 0 ? ` <button class="kick" data-u="${u}" title="Keluarkan dari sesi">✕</button>` : ""}</span>`;
+const chip = (p, u) => `<span class="chip${offRoster(p) ? " warn" : ""}" ${offRoster(p) ? tx('title="NIM tidak ada di daftar peserta mata kuliah"') : ""}>${offRoster(p) ? "⚠ " : ""}${esc(p.name)}${idx < 0 ? tx` <button class="kick" data-u="${u}" title="Keluarkan dari sesi">✕</button>` : ""}</span>`;
 $("#chips").onclick = async (e) => {
   const b = e.target.closest(".kick"); if (!b || idx >= 0) return;
   const u = b.dataset.u, p = players[u]; if (!p) return;
@@ -323,8 +325,8 @@ function subscribePlayers() {
     if (nTeams) {
       const groups = Array.from({ length: nTeams }, (_, i) => list.filter(([, p]) => teamOf(p) === i + 1));
       const none = teamList ? list.filter(([, p]) => !teamOf(p)) : [];
-      $("#chips").innerHTML = groups.map((g, i) => `<div class="teamgrp"><h4>Kelompok ${i + 1} (${g.length}${teamList ? `/${listSize(i + 1)} hadir` : ""})</h4>${g.map(([u, p]) => chip(p, u)).join(" ") || '<span class="muted">belum ada</span>'}</div>`).join("") +
-        (none.length ? `<div class="teamgrp"><h4>⚠ Tidak ada di daftar kelompok (${none.length}, dinilai individu)</h4>${none.map(([u, p]) => chip(p, u)).join(" ")}</div>` : "");
+      $("#chips").innerHTML = groups.map((g, i) => tx`<div class="teamgrp"><h4>Kelompok ${i + 1} (${g.length}${teamList ? tx`/${listSize(i + 1)} hadir` : ""})</h4>${g.map(([u, p]) => chip(p, u)).join(" ") || tx('<span class="muted">belum ada</span>')}</div>`).join("") +
+        (none.length ? tx`<div class="teamgrp"><h4>⚠ Tidak ada di daftar kelompok (${none.length}, dinilai individu)</h4>${none.map(([u, p]) => chip(p, u)).join(" ")}</div>` : "");
       // nomor kelompok dikirim ke HP pemiliknya (scores/{uid} hanya terbaca pemilik dan dosen)
       if (teamList && idx < 0) for (const [u, p] of list) { const k = teamOf(p); if (k && sentTeam[u] !== k) { sentTeam[u] = k; db.set(`${G()}/scores/${u}/team`, { k }).catch(() => {}); } }
     } else $("#chips").innerHTML = list.map(([u, p]) => chip(p, u)).join("");
@@ -349,8 +351,8 @@ function autoStop() {
 function autoSchedule(btn) {
   autoStop(); if (!autoSec) return;
   autoBtn = btn; autoLabel = btn.textContent; autoLeft = autoSec;
-  document.querySelectorAll(".autoPause").forEach((b) => { b.classList.remove("hidden"); b.textContent = autoPaused ? "Lanjutkan otomatis" : "Jeda otomatis"; });
-  const paint = () => { btn.textContent = autoPaused ? `${autoLabel} (dijeda)` : `${autoLabel} (${autoLeft})`; };
+  document.querySelectorAll(".autoPause").forEach((b) => { b.classList.remove("hidden"); b.textContent = autoPaused ? tx("Lanjutkan otomatis") : tx("Jeda otomatis"); });
+  const paint = () => { btn.textContent = autoPaused ? tx`${autoLabel} (dijeda)` : `${autoLabel} (${autoLeft})`; };
   paint();
   autoT = setInterval(() => {
     if (autoPaused) return paint();
@@ -360,7 +362,7 @@ function autoSchedule(btn) {
 }
 document.querySelectorAll(".autoPause").forEach((b) => (b.onclick = () => {
   autoPaused = !autoPaused;
-  document.querySelectorAll(".autoPause").forEach((x) => (x.textContent = autoPaused ? "Lanjutkan otomatis" : "Jeda otomatis"));
+  document.querySelectorAll(".autoPause").forEach((x) => (x.textContent = autoPaused ? tx("Lanjutkan otomatis") : tx("Jeda otomatis")));
 }));
 
 $("#btnStart").onclick = () => {
@@ -371,12 +373,12 @@ $("#btnNext").onclick = () => { autoStop(); nextQuestion(); };
 
 function showQuestion() {
   const q = Q[idx];
-  $("#qNum").textContent = `Soal ${idx + 1} dari ${Q.length}`;
+  $("#qNum").textContent = tx`Soal ${idx + 1} dari ${Q.length}`;
   $("#qText").textContent = q.text;
   $("#qMulti").classList.toggle("hidden", !isMulti(q) && !q.tfr);
-  $("#qMulti").textContent = q.tfr ? "Benar/Salah + alasan: pilih BENAR atau SALAH di HP, lalu pilih alasannya (A-D), kemudian Kirim. Alasan salah = jawaban gugur."
-    : "Jawaban bisa lebih dari satu: pilih semua yang benar, lalu tekan Kirim.";
-  $("#qOpts").innerHTML = q.options.map((o, i) => `<div class="opt c${i}"><span class="shape">${SHAPES[i]}</span>${esc(o)}</div>`).join("");
+  $("#qMulti").textContent = q.tfr ? tx("Benar/Salah + alasan: pilih BENAR atau SALAH di HP, lalu pilih alasannya (A-D), kemudian Kirim. Alasan salah = jawaban gugur.")
+    : tx("Jawaban bisa lebih dari satu: pilih semua yang benar, lalu tekan Kirim.");
+  $("#qOpts").innerHTML = q.options.map((o, i) => `<div class="opt c${i}"><span class="shape">${SHAPES[i]}</span>${esc(q.tf ? tfWord(o) : o)}</div>`).join("");
   $("#nAns").textContent = "0"; $("#countdown").textContent = qLimit(q) / 1000;
   $("#timerBar").style.width = "100%";
   show("s-question");
@@ -455,10 +457,10 @@ async function endQuestion() {
   await db.update(G(), { scores: scoreUpd, state: { phase: "reveal", idx, qKey, total: Q.length, correct: q.correct, nOpt: q.options.length } });
   scored = idx; saveSnap();
 
-  $("#rNum").textContent = `Soal ${idx + 1} dari ${Q.length}`;
-  $("#rText").textContent = q.text + (q.tfr ? `  →  ${q.tfKey ? "SALAH" : "BENAR"}, alasan:` : "");
+  $("#rNum").textContent = tx`Soal ${idx + 1} dari ${Q.length}`;
+  $("#rText").textContent = q.text + (q.tfr ? tx`  →  ${tfWord(q.tfKey ? "SALAH" : "BENAR")}, alasan:` : "");
   const ks = keysOf(q);
-  $("#rOpts").innerHTML = q.options.map((o, i) => `<div class="opt c${i} ${ks.includes(i) ? "" : "dim"}"><span class="shape">${ks.includes(i) ? "✔" : SHAPES[i]}</span>${esc(o)}</div>`).join("");
+  $("#rOpts").innerHTML = q.options.map((o, i) => `<div class="opt c${i} ${ks.includes(i) ? "" : "dim"}"><span class="shape">${ks.includes(i) ? "✔" : SHAPES[i]}</span>${esc(q.tf ? tfWord(o) : o)}</div>`).join("");
   const mx = Math.max(1, ...dist);
   $("#rBar").innerHTML = dist.map((n, i) => `<div class="c${i}" style="height:${28 + n / mx * 140}px">${n}</div>`).join("");
   $("#rExpl").textContent = q.expl || "";
@@ -502,12 +504,12 @@ $("#btnToRace").onclick = () => {
   let top, label, prevOf, info;
   if (nTeams) {
     const tr = teamRanking(); top = tr.slice(0, 20);
-    label = (t) => `Kelompok ${t.k} (${t.members}${t.listed ? "/" + t.listed : ""} org) · ${t.score}`; prevOf = (t) => T[t.k];
-    info = `Setelah soal ${idx + 1} dari ${Q.length} · ${tr.length} kelompok`;
+    label = (t) => tx`Kelompok ${t.k} (${t.members}${t.listed ? "/" + t.listed : ""} org) · ${t.score}`; prevOf = (t) => T[t.k];
+    info = tx`Setelah soal ${idx + 1} dari ${Q.length} · ${tr.length} kelompok`;
   } else {
     const ranked = ranking(); top = ranked.slice(0, 10);
     label = (r) => `${r.name} · ${r.score}`; prevOf = (r) => res[r.uid];
-    info = `Setelah soal ${idx + 1} dari ${Q.length} · 10 teratas dari ${ranked.length}`;
+    info = tx`Setelah soal ${idx + 1} dari ${Q.length} · 10 teratas dari ${ranked.length}`;
     ranked.slice(10).forEach((r) => { res[r.uid]._prev = pos(r.score); }); // posisi untuk yang di luar 10 besar
   }
   $("#raceInfo").textContent = info;
@@ -519,7 +521,7 @@ $("#btnToRace").onclick = () => {
       prevOf(r)._prev = pos(r.score);
     });
   }));
-  $("#btnNext").textContent = idx + 1 >= Q.length ? "Lihat hasil akhir" : "Soal berikutnya";
+  $("#btnNext").textContent = idx + 1 >= Q.length ? tx("Lihat hasil akhir") : tx("Soal berikutnya");
   db.update(`${G()}/state`, { phase: "race" });
   show("s-race");
   autoSchedule($("#btnNext"));
@@ -534,14 +536,14 @@ async function finish() {
   renderAnalysis();
   saveItemStats();
   const tr = teamRanking();
-  const podiumOf = nTeams ? tr.map((t) => ({ name: `Kelompok ${t.k}`, score: t.score, sub: `${t.correct}/${Q.length} soal semua benar · ${t.members}${t.listed ? "/" + t.listed : ""} org` }))
-    : ranked.map((r) => ({ name: r.name, score: r.score, sub: `${fmtNum(r.correct)}/${Q.length} benar` }));
+  const podiumOf = nTeams ? tr.map((t) => ({ name: tx`Kelompok ${t.k}`, score: t.score, sub: tx`${t.correct}/${Q.length} soal semua benar · ${t.members}${t.listed ? "/" + t.listed : ""} org` }))
+    : ranked.map((r) => ({ name: r.name, score: r.score, sub: tx`${fmtNum(r.correct)}/${Q.length} benar` }));
   const p = [podiumOf[1], podiumOf[0], podiumOf[2]];
-  $("#podium").innerHTML = p.map((r, i) => r ? `<div class="p${[2, 1, 3][i]}"><div style="font-size:2rem">${["🥈", "🥇", "🥉"][i]}</div><b>${esc(r.name)}</b><div>${r.score} poin</div><div class="muted">${esc(r.sub)}</div></div>` : "").join("");
+  $("#podium").innerHTML = p.map((r, i) => r ? tx`<div class="p${[2, 1, 3][i]}"><div style="font-size:2rem">${["🥈", "🥇", "🥉"][i]}</div><b>${esc(r.name)}</b><div>${r.score} poin</div><div class="muted">${esc(r.sub)}</div></div>` : "").join("");
   ["#finalTeamHead", "#finalTeam", "#finalIndHead"].forEach((id) => $(id).classList.toggle("hidden", !nTeams));
-  $("#finalTeam").innerHTML = `<tr><th>#</th><th>Kelompok</th><th>Skor</th><th>Soal semua benar</th><th>Anggota</th></tr>` +
-    tr.map((t, i) => `<tr><td>${i + 1}</td><td>Kelompok ${t.k}</td><td>${t.score}</td><td>${t.correct}/${Q.length}</td><td>${esc(memberNames(t.k).join(", "))}</td></tr>`).join("");
-  $("#final").innerHTML = `<tr><th>#</th><th>Nama / NIM</th>${nTeams ? "<th>Kelompok</th>" : ""}<th>Skor</th><th>Benar</th><th>Nilai (0-100)</th></tr>` +
+  $("#finalTeam").innerHTML = tx`<tr><th>#</th><th>Kelompok</th><th>Skor</th><th>Soal semua benar</th><th>Anggota</th></tr>` +
+    tr.map((t, i) => tx`<tr><td>${i + 1}</td><td>Kelompok ${t.k}</td><td>${t.score}</td><td>${t.correct}/${Q.length}</td><td>${esc(memberNames(t.k).join(", "))}</td></tr>`).join("");
+  $("#final").innerHTML = tx`<tr><th>#</th><th>Nama / NIM</th>${nTeams ? tx("<th>Kelompok</th>") : ""}<th>Skor</th><th>Benar</th><th>Nilai (0-100)</th></tr>` +
     ranked.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td>${nTeams ? `<td>${r.team || "-"}</td>` : ""}<td>${r.score}</td><td>${fmtNum(r.correct)}/${Q.length}</td><td>${Math.round(r.correct / Q.length * 100)}</td></tr>`).join("");
   $("#saveBox").classList.toggle("hidden", !allowed);
   rekap.prefillSave(curCourse, rekapId);
@@ -553,20 +555,22 @@ async function finish() {
   }
 }
 
+// huruf B/S internal tampil T/F dalam bahasa Inggris; huruf opsi A-D tidak berubah
+const showAns = (q, a) => (q.tf || q.tfr ? tfLetter(a) : a);
 $("#btnCsv").onclick = () => {
   const ranked = ranking();
-  const K = nTeams ? ["Kelompok"] : [], KE = nTeams ? [""] : [];
-  const head = ["Peringkat", "Nama/NIM", ...K, "Skor", "Jumlah benar", "Nilai 0-100", ...Q.map((_, i) => "S" + (i + 1)),
-    ...Q.map((_, i) => "J" + (i + 1)), ...Q.map((_, i) => "W" + (i + 1) + " (detik)")];
-  const rows = ranked.map((r, i) => [i + 1, r.name, ...(nTeams ? [r.team || ""] : []), r.score, fmtNum(r.correct), Math.round(r.correct / Q.length * 100), ...Q.map((_, j) => fmtNum(r.perQ[j] ?? 0)),
-    ...Q.map((_, j) => (r.ans && r.ans[j]) || "-"), ...Q.map((_, j) => (r.sec && r.sec[j]) || "")]);
-  const keyRow = ["", "KUNCI", ...KE, "", "", "", ...Q.map(() => ""), ...Q.map((q) => keyLabel(q)), ...Q.map(() => "")];
-  const teamRows = nTeams ? [[], ["Peringkat kelompok", "Kelompok", "Skor kelompok", "Soal semua benar", "Jumlah anggota", "Anggota", ...Q.map((_, i) => "S" + (i + 1))],
+  const K = nTeams ? [tx("Kelompok")] : [], KE = nTeams ? [""] : [];
+  const head = [tx("Peringkat"), tx("Nama/NIM"), ...K, tx("Skor"), tx("Jumlah benar"), tx("Nilai 0-100"), ...Q.map((_, i) => "S" + (i + 1)),
+    ...Q.map((_, i) => "J" + (i + 1)), ...Q.map((_, i) => "W" + (i + 1) + tx(" (detik)"))];
+  const rows = ranked.map((r, i) => [i + 1, r.name, ...(nTeams ? [r.team || ""] : []), r.score, csvNum(r.correct), Math.round(r.correct / Q.length * 100), ...Q.map((_, j) => csvNum(r.perQ[j] ?? 0)),
+    ...Q.map((_, j) => showAns(Q[j], (r.ans && r.ans[j]) || "-")), ...Q.map((_, j) => (r.sec && r.sec[j]) || "")]);
+  const keyRow = ["", tx("KUNCI"), ...KE, "", "", "", ...Q.map(() => ""), ...Q.map((q) => showAns(q, keyLabel(q))), ...Q.map(() => "")];
+  const teamRows = nTeams ? [[], [tx("Peringkat kelompok"), tx("Kelompok"), tx("Skor kelompok"), tx("Soal semua benar"), tx("Jumlah anggota"), tx("Anggota"), ...Q.map((_, i) => "S" + (i + 1))],
     ...teamRanking().map((t, i) => [i + 1, t.k, t.score, t.correct, t.members, memberNames(t.k).join(", "), ...Q.map((_, j) => t.perQ[j] ?? 0)])] : [];
   const csv = [head, ...rows, keyRow, ...teamRows].map((row) => row.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
-  a.download = `hasil-${title.replace(/[^\w-]+/g, "_")}-${pin}.csv`; a.click();
+  a.download = `${isEN ? "results" : "hasil"}-${title.replace(/[^\w-]+/g, "_")}-${pin}.csv`; a.click();
   csvDone = true;
 };
 
@@ -576,19 +580,19 @@ $("#btnSaveRekap").onclick = async () => { const id = await rekap.save(title, Q.
 // Tutup soal sebelum waktu habis / akhiri kuis di tengah jalan
 $("#btnCloseQ").onclick = () => endQuestion();
 document.querySelectorAll(".endEarly").forEach((b) => (b.onclick = () => {
-  if (idx < Q.length - 1 && !confirm(`Akhiri kuis setelah soal ${idx + 1} dari ${Q.length}? Nilai dihitung dari ${idx + 1} soal yang sudah dimainkan.`)) return;
+  if (idx < Q.length - 1 && !confirm(tx`Akhiri kuis setelah soal ${idx + 1} dari ${Q.length}? Nilai dihitung dari ${idx + 1} soal yang sudah dimainkan.`)) return;
   autoStop(); Q = Q.slice(0, idx + 1); finish();
 }));
 
 $("#btnClose").onclick = async () => {
-  if (!confirm("Hapus data sesi ini dari database online? Unduh CSV terlebih dahulu bila belum.")) return;
+  if (!confirm(tx("Hapus data sesi ini dari database online? Unduh CSV terlebih dahulu bila belum."))) return;
   await db.set(G(), null); closed = true;
-  $("#btnClose").disabled = true; $("#btnClose").textContent = "Sesi ditutup";
+  $("#btnClose").disabled = true; $("#btnClose").textContent = tx("Sesi ditutup");
 };
 
 /* ---------- Kembali ke beranda ---------- */
 async function goHome(askCsv) {
-  if (askCsv && !csvDone && !confirm("Hasil kuis ini belum diunduh (CSV). Tetap kembali ke beranda? Hasil akan hilang.")) return;
+  if (askCsv && !csvDone && !confirm(tx("Hasil kuis ini belum diunduh (CSV). Tetap kembali ke beranda? Hasil akan hilang."))) return;
   clearInterval(tick);
   if (unsubAns) { unsubAns(); unsubAns = null; }
   if (unsubPlayers) { unsubPlayers(); unsubPlayers = null; }
@@ -597,7 +601,7 @@ async function goHome(askCsv) {
   clearSnap(); $("#analysis").classList.add("hidden");
   for (const k of Object.keys(res)) delete res[k];
   for (const k of Object.keys(T)) delete T[k];
-  $("#btnClose").disabled = false; $("#btnClose").textContent = "Tutup sesi & hapus data online";
+  $("#btnClose").disabled = false; $("#btnClose").textContent = tx("Tutup sesi & hapus data online");
   $("#chips").innerHTML = ""; $("#nPlayers").textContent = "0"; $("#btnStart").disabled = true;
   msg("");
   show("s-setup");
@@ -625,8 +629,8 @@ async function checkResume() {
   let host = null, st = null;
   try { host = await db.get(`games/${s.pin}/host`); st = await db.get(`games/${s.pin}/state`); } catch {}
   if (!host || host !== db.uid() || !st) return clearSnap(); // sesi sudah ditutup atau milik akun lain
-  const where = st.phase === "lobby" ? "di lobi" : st.phase === "end" ? "sudah selesai" : `soal ${Math.min(s.Q.length, (st.idx ?? s.idx) + 1)} dari ${s.Q.length}`;
-  $("#resumeInfo").textContent = `Ada sesi yang terputus: "${s.title}", PIN ${s.pin}, ${where}, ${Object.keys(s.res || {}).length} peserta.`;
+  const where = st.phase === "lobby" ? tx("di lobi") : st.phase === "end" ? tx("sudah selesai") : tx`soal ${Math.min(s.Q.length, (st.idx ?? s.idx) + 1)} dari ${s.Q.length}`;
+  $("#resumeInfo").textContent = tx`Ada sesi yang terputus: "${s.title}", PIN ${s.pin}, ${where}, ${Object.keys(s.res || {}).length} peserta.`;
   $("#resumeBox").classList.remove("hidden");
   $("#btnResume").onclick = () => { $("#resumeBox").classList.add("hidden"); resume(s, st); };
   $("#btnDiscard").onclick = async () => {
@@ -691,13 +695,13 @@ function itemStats() {
     const p = pOf(rs, j), D = pOf(up, j) - pOf(lo, j), key = keyLabel(q), keyToks = toks(key);
     const flags = [];
     if (n) {
-      if (D < 0) flags.push("D negatif: cek kunci");
-      else if (D < 0.2) flags.push("daya beda rendah");
-      if (p > 0.9) flags.push("terlalu mudah");
-      if (p < 0.25) flags.push("terlalu sulit / cek kunci");
-      if (q.tfr && tfOnly) flags.push(`${tfOnly} peserta tepat B/S tetapi alasan salah`);
+      if (D < 0) flags.push(tx("D negatif: cek kunci"));
+      else if (D < 0.2) flags.push(tx("daya beda rendah"));
+      if (p > 0.9) flags.push(tx("terlalu mudah"));
+      if (p < 0.25) flags.push(tx("terlalu sulit / cek kunci"));
+      if (q.tfr && tfOnly) flags.push(tx`${tfOnly} peserta tepat B/S tetapi alasan salah`);
       const dead = labels.filter((l) => !keyToks.includes(l) && !(q.tfr && (l === "Benar" || l === "Salah")) && cnt[l] / n < 0.05);
-      if (!q.tf && dead.length) flags.push(`pengecoh ${dead.join(", ")} hampir tak dipilih`);
+      if (!q.tf && dead.length) flags.push(tx`pengecoh ${dead.join(", ")} hampir tak dipilih`);
     }
     return { j, q, labels, cnt, p, D, key, keyToks, flags, n };
   });
@@ -716,24 +720,24 @@ async function saveItemStats() {
 }
 function renderAnalysis() {
   const st = itemStats(), n = Object.keys(res).length;
-  $("#anNote").textContent = `${n} peserta. p = proporsi benar (0,3-0,7 ideal); D = daya beda (≥0,3 baik, 0,2-0,3 cukup, <0,2 perlu perbaikan, negatif = cek kunci). Soal lebih dari satu jawaban: p memakai nilai sebagian, sebaran menghitung tiap huruf yang dipilih.` +
-    (n < 20 ? " Peserta kurang dari 20: angka D belum stabil, baca sebagai petunjuk awal." : "");
-  const f2 = (x) => x.toFixed(2).replace(".", ",");
-  $("#anTable").innerHTML = `<tr><th>#</th><th>Soal</th><th>Kunci</th><th>p</th><th>D</th><th>Sebaran jawaban</th><th>Catatan</th></tr>` +
-    st.map((x) => `<tr><td>${x.j + 1}</td><td class="antext" title="${esc(x.q.text)}">${esc(x.q.text)}</td><td>${x.key}</td><td>${f2(x.p)}</td><td>${f2(x.D)}</td>
-      <td style="white-space:nowrap">${[...x.labels, "-"].map((l) => `<span class="${l !== "-" && x.keyToks.includes(l) ? "okc" : ""}">${l === "-" ? "kosong" : l}:${x.cnt[l] || 0}</span>`).join(" ")}</td>
+  $("#anNote").textContent = tx`${n} peserta. p = proporsi benar (0,3-0,7 ideal); D = daya beda (≥0,3 baik, 0,2-0,3 cukup, <0,2 perlu perbaikan, negatif = cek kunci). Soal lebih dari satu jawaban: p memakai nilai sebagian, sebaran menghitung tiap huruf yang dipilih.` +
+    (n < 20 ? tx(" Peserta kurang dari 20: angka D belum stabil, baca sebagai petunjuk awal.") : "");
+  const f2 = (x) => dec(x.toFixed(2));
+  $("#anTable").innerHTML = tx`<tr><th>#</th><th>Soal</th><th>Kunci</th><th>p</th><th>D</th><th>Sebaran jawaban</th><th>Catatan</th></tr>` +
+    st.map((x) => `<tr><td>${x.j + 1}</td><td class="antext" title="${esc(x.q.text)}">${esc(x.q.text)}</td><td>${showAns(x.q, x.key)}</td><td>${f2(x.p)}</td><td>${f2(x.D)}</td>
+      <td style="white-space:nowrap">${[...x.labels, "-"].map((l) => `<span class="${l !== "-" && x.keyToks.includes(l) ? "okc" : ""}">${l === "-" ? tx("kosong") : x.q.tf ? tfLetter(l) : tfWord(l)}:${x.cnt[l] || 0}</span>`).join(" ")}</td>
       <td>${x.flags.map((f) => `<span class="warnchip">${esc(f)}</span>`).join(" ")}</td></tr>`).join("");
 }
 $("#btnAnalysis").onclick = () => $("#analysis").classList.toggle("hidden");
 $("#btnAnCsv").onclick = () => {
   const st = itemStats();
-  const head = ["No", "Soal", "Kunci", "p (kesukaran)", "D (daya beda)", "A", "B", "C", "D", "Benar (B/S)", "Salah (B/S)", "Kosong", "Catatan"];
-  const rows = st.map((x) => [x.j + 1, x.q.text, x.key, x.p.toFixed(2).replace(".", ","), x.D.toFixed(2).replace(".", ","),
+  const head = ["No", tx("Soal"), tx("Kunci"), tx("p (kesukaran)"), tx("D (daya beda)"), "A", "B", "C", "D", tx("Benar (B/S)"), tx("Salah (B/S)"), tx("Kosong"), tx("Catatan")];
+  const rows = st.map((x) => [x.j + 1, x.q.text, showAns(x.q, x.key), x.p.toFixed(2).replace(".", ","), x.D.toFixed(2).replace(".", ","),
     ...(x.q.tf ? ["", "", "", "", x.cnt.B, x.cnt.S] : ["A", "B", "C", "D"].map((l) => x.cnt[l] ?? "").concat(x.q.tfr ? [x.cnt.Benar, x.cnt.Salah] : ["", ""])), x.cnt["-"], x.flags.join("; ")]);
   const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
-  a.download = `analisis-${title.replace(/[^\w-]+/g, "_")}-${pin}.csv`; a.click();
+  a.download = `${isEN ? "item-analysis" : "analisis"}-${title.replace(/[^\w-]+/g, "_")}-${pin}.csv`; a.click();
 };
 
 /* ---------- Cadangan: bank soal + rekap nilai dalam satu file JSON ----------
@@ -743,18 +747,18 @@ $("#btnBackup").onclick = async () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
   const d = new Date(); a.download = `kuislive-cadangan-${new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)}.json`; a.click();
-  $("#backupMsg").textContent = `Tersimpan: ${Object.keys(data.bank).length} kuis, ${Object.keys(data.rekap).length} rekap. Simpan file ini di tempat aman (berisi kunci jawaban dan data mahasiswa).`;
+  $("#backupMsg").textContent = tx`Tersimpan: ${Object.keys(data.bank).length} kuis, ${Object.keys(data.rekap).length} rekap. Simpan file ini di tempat aman (berisi kunci jawaban dan data mahasiswa).`;
 };
 $("#restoreFile").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
     const d = JSON.parse(await f.text());
-    if (d.app !== "kuis-live" || typeof d.bank !== "object" || typeof d.rekap !== "object") throw new Error("Bukan file cadangan Kuis Live.");
+    if (d.app !== "kuis-live" || typeof d.bank !== "object" || typeof d.rekap !== "object") throw new Error(tx("Bukan file cadangan Kuis Live."));
     const nb = Object.keys(d.bank).filter((id) => !bank[id]), nr = Object.keys(d.rekap);
     // tambahkan yang belum ada; kuis dengan id sama tidak ditimpa
     if (nb.length) await db.update("bank", Object.fromEntries(nb.map((id) => [id, d.bank[id]])));
     const cur = (await db.get("rekap")) || {}, newR = nr.filter((id) => !cur[id]);
     if (newR.length) await db.update("rekap", Object.fromEntries(newR.map((id) => [id, d.rekap[id]])));
-    $("#backupMsg").textContent = `Dipulihkan: ${nb.length} kuis dan ${newR.length} rekap baru (yang sudah ada tidak ditimpa).`;
-  } catch (err) { $("#backupMsg").textContent = "Gagal memulihkan: " + (err.code || err.message); }
+    $("#backupMsg").textContent = tx`Dipulihkan: ${nb.length} kuis dan ${newR.length} rekap baru (yang sudah ada tidak ditimpa).`;
+  } catch (err) { $("#backupMsg").textContent = tx("Gagal memulihkan: ") + (err.code || err.message); }
 };
