@@ -571,6 +571,7 @@ console.log("11. B/S + alasan");
   const tf = async (p, t) => { await p.waitForSelector("#p-q:not(.hidden) .tfb"); await p.click(`.tfb[data-t="${t}"]`); };
   await tf(A, 0); await tf(A, 1); await tf(Bq, 1); await tf(C, 0); // A mengubah pilihan sebelum langkah 2; D tidak memilih
   ok(await A.locator("#pBtns [data-i]").count() === 0 && !(await A.isVisible("#pSend")), "HP langkah 1: hanya BENAR/SALAH");
+  ok(await A.locator(".tfb.picked").count() === 1 && await A.locator(".tfb.picked").getAttribute("data-t") === "1", "HP langkah 1: tombol yang dipilih tersorot (juga saat tulisan sendiri langsung memicu gambar ulang)");
   const st1 = await h.evaluate((p) => window.kuisDemoDb.get(`games/${p}/state`), pin);
   ok(st1.step === 1 && !st1.options, "langkah 1: teks alasan belum dikirim ke HP", JSON.stringify(st1));
   const tfs = await h.evaluate((p) => window.kuisDemoDb.get(`games/${p}/tf/q0`), pin);
