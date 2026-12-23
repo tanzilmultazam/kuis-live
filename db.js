@@ -21,7 +21,7 @@ async function makeDemo(owner) {
   let tree = owner ? JSON.parse(sessionStorage.getItem("kuislive_demo_tree") || "{}") : {}; // tab dosen = "server", bertahan saat refresh
   const load = () => tree;
   const applyOps = (ops) => { for (const [p, v] of ops) setAt(tree, p, resolveTS(v)); sessionStorage.setItem("kuislive_demo_tree", JSON.stringify(tree)); ch.postMessage({ t: "tree", tree }); fire(); };
-  const write = (ops) => { if (owner) applyOps(ops); else ch.postMessage({ t: "w", ops }); };
+  const write = (ops) => { if (owner) applyOps(ops); else { ch.postMessage({ t: "w", ops }); for (const [p, v] of ops) setAt(tree, p, resolveTS(v)); fire(); } }; // seperti Firebase: tulisan sendiri langsung terlihat
   const resolveTS = (v) => {
     if (v && typeof v === "object") {
       if (v[".sv"] === "timestamp") return Date.now();

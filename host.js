@@ -1,4 +1,4 @@
-import { connect, mode, TS } from "./db.js?v=9";
+import { connect, mode, TS } from "./db.js?v=10";
 import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum, csvNum } from "./common.js?v=22";
 import { tx, dec, tfLetter, tfWord, isEN, LOCALE, LANGQ } from "./i18n.js?v=4";
 import { initRekap, nimOf } from "./rekap.js?v=27";

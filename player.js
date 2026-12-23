@@ -1,4 +1,4 @@
-import { connect, mode, TS } from "./db.js?v=9";
+import { connect, mode, TS } from "./db.js?v=10";
 import { $, esc, show, SHAPES, rulesHtml, fmtNum } from "./common.js?v=22";
 import { tx, tfWord } from "./i18n.js?v=4";
 
@@ -162,7 +162,10 @@ function render() {
       $("#pSend").classList.toggle("hidden", !s.multi); $("#pSend").disabled = true;
       box.querySelectorAll("button").forEach((b) => { b.disabled = noTf; });
       box.querySelectorAll("button").forEach((b) => (b.onclick = step1
-        ? () => { db.set(`${G}/tf/${s.qKey}/${uid}`, Number(b.dataset.t)).catch(() => { $("#status").textContent = tx("Gagal kirim (waktu habis?)"); }); box.querySelectorAll("button").forEach((x) => x.classList.toggle("picked", x === b)); }
+        ? () => { // sorot dulu: Firebase memanggil watchTf seketika saat set(), dan itu menggambar ulang tombol
+          box.querySelectorAll("button").forEach((x) => x.classList.toggle("picked", x === b));
+          db.set(`${G}/tf/${s.qKey}/${uid}`, Number(b.dataset.t)).catch(() => { $("#status").textContent = tx("Gagal kirim (waktu habis?)"); });
+        }
         : s.tfr
         ? () => answer(s.qKey, tfPick * 4 + Number(b.dataset.i)) // kode = B/S × 4 + alasan
         : s.multi
