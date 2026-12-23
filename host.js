@@ -1,8 +1,8 @@
 import { connect, mode, TS } from "./db.js?v=9";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum, csvNum } from "./common.js?v=21";
-import { tx, dec, tfLetter, tfWord, isEN, LOCALE, LANGQ } from "./i18n.js?v=3";
-import { initRekap, nimOf } from "./rekap.js?v=26";
-import { initTasks } from "./tasks.js?v=15";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum, csvNum } from "./common.js?v=22";
+import { tx, dec, tfLetter, tfWord, isEN, LOCALE, LANGQ } from "./i18n.js?v=4";
+import { initRekap, nimOf } from "./rekap.js?v=27";
+import { initTasks } from "./tasks.js?v=16";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());

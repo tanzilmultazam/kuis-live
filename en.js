@@ -642,7 +642,7 @@ export const TEMPLATE = `# KUIS LIVE QUESTION TEMPLATE
 #     Example with key AC: A+C = 1; A only = 0.5; A+C+B = 0.5; A+B = 0.
 #     Needs at least 3 options and at least one distractor (the key cannot include every option).
 #   - The time column (seconds, 5-300) may be left blank: the question then uses the session setting.
-#     Example: case questions 30, short True/False questions 10.
+#     Example: 10 for all short questions; case questions need 20-30.
 #   - 2-4 options are allowed; leave unused option columns blank, the key stays in column 6.
 #   - Put text containing a semicolon in double quotes: "text; continued".
 #   - True/False and multiple choice may be mixed in one file.
@@ -674,30 +674,54 @@ export const TEMPLATE = `# KUIS LIVE QUESTION TEMPLATE
 #
 # EXAMPLES (remove the leading # to use them):
 # A hash function encrypts the contents of a transaction.;F;False. Hashing protects integrity, not confidentiality.;10
-# Finality in Proof of Work is;Absolute as soon as one block is mined;Probabilistic and stronger with each new block;Determined by a majority vote of validators;Settled once core developers approve the block;B;The chance of reversal falls as blocks are added.;20
-# A smart contract deployed on Ethereum can be changed by its developer at any time.;F;Code on the blockchain is immutable, so changes need a proxy pattern designed in advance;Developers hold a built-in admin key for every contract;Validator nodes can reject old contract versions;Contract code is stored on the developer's server;A;Contract bytecode cannot be changed after deployment.;30
-# Properties of a cryptographic hash function include;Collision resistance;Reversible with a private key;A small input change alters much of the output;Output length follows the input length;AC;Hashes resist collisions and show the avalanche effect, but are irreversible and of fixed length.;25
+# Finality in Proof of Work is;Absolute as soon as one block is mined;Probabilistic and stronger with each new block;Determined by a majority vote of validators;Settled once core developers approve the block;B;The chance of reversal falls as blocks are added.;10
+# A smart contract deployed on Ethereum can be changed by its developer at any time.;F;Code on the blockchain is immutable, so changes need a proxy pattern designed in advance;Developers hold a built-in admin key for every contract;Validator nodes can reject old contract versions;Contract code is stored on the developer's server;A;Contract bytecode cannot be changed after deployment.;10
+# Properties of a cryptographic hash function include;Collision resistance;Reversible with a private key;A small input change alters much of the output;Output length follows the input length;AC;Hashes resist collisions and show the avalanche effect, but are irreversible and of fixed length.;10
 question;A;B;C;D;key;explanation;time
 `;
 
 /* ---------- Prompt AI (bahasa Inggris) ---------- */
-export const PROMPT = `# Prompt for writing Kuis Live questions in another chat
+export const PROMPT = `# Task: write Kuis Live questions from the attached material
 
-Copy the text below into a new chat and attach the source chapter or material.
+Complete the whole task now. Do not ask questions back, and do not give only a sample or a plan. If a question template file is also uploaded, use it only as a format reference; where it differs, follow this file. If no material is attached, ask only for the material.
 
----
+## Settings (the lecturer may change the numbers before sending)
 
-Write post-test questions for the Kuis Live app from the attached material: [NUMBER] questions of type [True/False | True/False + reason | multiple choice with 4 options | multiple choice with more than one answer | mixed], at [comprehension/case application] level, for [undergraduate law students].
+| Question type | Number |
+|---|---|
+| 1. True/False | 5 |
+| 2. Multiple choice, one answer | 5 |
+| 3. Multiple choice, more than one answer | 5 |
+| 4. True/False + reason | 5 |
 
-Output format: one CSV code block, separated by semicolons, with no other text inside the block. The first line is the header \`question;A;B;C;D;key;explanation;time\`.
-- True/False: \`statement;T or F;explanation;time\`
-- Multiple choice: \`question;option A;option B;option C;option D;key A-D;explanation;time\`
-- True/False + reason: \`statement;T or F;reason A;reason B;reason C;reason D;reason key A-D;explanation;time\`. The correct reason explains why the statement is true or false; distractors are mistaken reasons or support the wrong T/F answer. Include plausible-sounding distractors so that students who only guess T/F do not score.
-- Multiple choice with more than one answer: same format, with all key letters in the key column without spaces (e.g. \`AC\` or \`ABD\`). At least one distractor is required. The question must say that more than one answer may be correct, without giving the number.
-- Time is in seconds (5–300): about 10 for short True/False, 20 for ordinary multiple choice, 30 for case questions. It may be left blank.
+- Time: 10 seconds for EVERY question, whatever its type.
+- Level: comprehension and application, for undergraduate law students.
+
+## Mandatory requirements
+
+1. Write ALL FOUR question types in exactly the numbers in the table. Skip a type set to 0. Do not replace one type with another. If the material seems too thin, test the same concept from a different angle and say so after the CSV block.
+2. The time column in every row contains the time from the settings. Do not adjust it for difficulty.
+3. Questions must be readable in that time. For 10 seconds: at most 15 words in the question and 5 words in each option or reason, with no case scenario. For 20 seconds or more, the limits are 25 and 8 words, and a short scenario is allowed.
+
+## Output format
+
+One CSV code block, separated by semicolons, with no other text inside the block, in order of type 1 to 4. One example row per type (copy the format, not the content):
+
+\`\`\`csv
+question;A;B;C;D;key;explanation;time
+A hash function encrypts the contents of a transaction.;F;Hashing protects integrity, not confidentiality.;10
+Finality in Proof of Work is;Immediate and absolute;Probabilistic and gradual;Decided by majority vote;Approved by core developers;B;The chance of reversal falls as blocks are added.;10
+Properties of a cryptographic hash (may be several);Collision resistant;Easily reversible;Shows avalanche effect;Variable output length;AC;Hashes are irreversible and of fixed length.;10
+Smart contract code is easily changed after deployment.;F;Its code is immutable;Validators reject old versions;Users hold the key;Developers own the server;A;Bytecode does not change after deployment.;10
+\`\`\`
+
+- True/False: \`statement;T or F;explanation;time\` (4 columns)
+- Multiple choice: \`question;option A;option B;option C;option D;key A-D;explanation;time\` (8 columns)
+- Multiple choice with more than one answer: same format, with 2 or 3 key letters without spaces (e.g. \`AC\` or \`ABD\`) and at least one distractor. The question must say that more than one answer may be correct, without giving the number.
+- True/False + reason: \`statement;T or F;reason A;reason B;reason C;reason D;reason key A-D;explanation;time\` (9 columns). The correct reason explains why the statement is true or false; distractors are mistaken but plausible reasons, or support the wrong T/F answer.
 - Put text containing a semicolon in double quotes.
 
-Anti-guessing quality rules (mandatory). They apply to multiple-choice options and to the reasons in T/F + reason questions:
+## Anti-guessing quality rules (mandatory). They apply to multiple-choice options and to the reasons in T/F + reason questions:
 1. Similar length: character counts within ±20% and word counts within 2 of each other.
 2. Deliberately rotate the length rank of the key: across the set it should be the shortest, second shortest, second longest, and longest option in about a quarter of the questions each (e.g. 20 questions: 5-5-5-5). Do the same for word-count rank.
 3. Word overlap: content words from the question (terms, key phrases, names of institutions) must not appear only in the key. If a term is needed in the options, use it in at least two distractors too; otherwise paraphrase the question.
@@ -706,13 +730,17 @@ Anti-guessing quality rules (mandatory). They apply to multiple-choice options a
 6. Randomise key positions (A, B, C, D about 25% each). Do not use artificial rules such as "no more than three of the same letter in a row" or an A-B-C-D rotation, because they create a pattern. For multiple-answer questions, vary the number of keys (2 or 3) and their combination; the keys must not systematically be the longest options.
 7. True/False (including T/F + reason): balance T and F; spread the reason key evenly.
 8. Explanations of 1–2 sentences that cite the source chapter/section/article. Do not invent article numbers; write "needs verification" when unsure.
-9. Case questions start with a short scenario (at most 2 sentences) that can be read in 15–20 seconds.
+9. Case questions only when the time is 20 seconds or more, starting with a short scenario (at most 2 sentences).
 10. Every question stands alone: no references to other questions ("the previous question", "the case above"), because the app may draw questions at random and shuffle them.
 11. For a large set (a bank for rotation or self-paced assignments), spread difficulty evenly and avoid two questions that test exactly the same fact.
 
-Self-audit before answering: after the CSV block, show a table with, for each question: number, key, character counts A/B/C/D, word counts A/B/C/D, length rank of the key (1 = shortest), and content words from the question found in the key and in the distractors. Below it, calculate for the whole set the percentage of questions in which the key is the longest option, the shortest option, the option with the most words, and the option with the fewest words, and the percentage in which the key is the only option containing a word from the question. The target for the first four is about 25% with 4 options; the last must not exceed the percentage of questions in which a distractor is the only option containing a word from the question. If anything is far off, correct the questions first and then show the final result.
+## Check before answering
+
+First, count the rows of each type and check the time column. If they do not match the settings exactly, correct them first. Show this count immediately after the CSV block.
+
+Then show a table with, for each question: number, key, character counts A/B/C/D, word counts A/B/C/D, length rank of the key (1 = shortest), and content words from the question found in the key and in the distractors. Below it, calculate for the whole set the percentage of questions in which the key is the longest option, the shortest option, the option with the most words, and the option with the fewest words, and the percentage in which the key is the only option containing a word from the question. The target for the first four is about 25% with 4 options; the last must not exceed the percentage of questions in which a distractor is the only option containing a word from the question. If anything is far off, correct the questions first and then show the final result.
 
 ---
 
-Afterwards: save as \`.csv\` (UTF-8) and click **Import CSV files** on the lecturer screen. Click **Guessing test** in the editor; if a cue is marked ⚠, ask the AI to correct the questions listed. The word-overlap and absolute-word checks in the app were built for Indonesian, so for English questions rely on the self-audit above for those two rules.
+Note for the lecturer (not an instruction for the AI): save as \`.csv\` (UTF-8) and click **Import CSV files** on the lecturer screen. Click **Guessing test** in the editor; if a cue is marked ⚠, ask the AI to correct the questions listed. The word-overlap and absolute-word checks in the app were built for Indonesian, so for English questions rely on the self-audit above for those two rules. During a quiz, the time follows the **Time per question** setting on the lecturer screen; the time column in the file is used only if **Use the time column from the question file** is ticked.
 `;

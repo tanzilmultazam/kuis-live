@@ -4,8 +4,8 @@
 //       tasks/{tid}/keys/{i} {c, expl}                  (Latihan: terbaca setelah menjawab; Ujian: hanya dosen, atau setelah deadline bila reveal)
 //       subs/{uid} {name, nim, pick: {i: posisi}, code, start}, opens/{uid}/{i} = waktu server, answers/{uid}/{i} {c, at}, fin/{uid}
 //       results/{uid} dan byCode/{code} = {name, nilai, correct, n} ditulis dosen saat penilaian (otomatis setelah deadline).
-import { $, esc, parseQuestions, kindsOf, isMulti, keyMask, tfrCode, keyFrac, fmtNum } from "./common.js?v=21";
-import { tx, isEN, LOCALE, LANGQ } from "./i18n.js?v=3";
+import { $, esc, parseQuestions, kindsOf, isMulti, keyMask, tfrCode, keyFrac, fmtNum } from "./common.js?v=22";
+import { tx, isEN, LOCALE, LANGQ } from "./i18n.js?v=4";
 
 const pad = (n) => String(n).padStart(2, "0");
 const toLocal = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
