@@ -2,7 +2,7 @@ import { connect, mode, TS } from "./db.js?v=9";
 import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum, csvNum } from "./common.js?v=22";
 import { tx, dec, tfLetter, tfWord, isEN, LOCALE, LANGQ } from "./i18n.js?v=4";
 import { initRekap, nimOf } from "./rekap.js?v=27";
-import { initTasks } from "./tasks.js?v=16";
+import { initTasks } from "./tasks.js?v=17";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -16,7 +16,7 @@ let useFileTime = false; // kolom waktu di file soal dipakai hanya bila dosen me
 const qLimit = (q) => (useFileTime && q && q.time ? q.time * 1000 : limitMs);
 let players = {};            // uid -> {name}
 const res = {};              // uid -> {name, score, correct, timeMs, perQ: []}
-let unsubAns = null, tick = null, ending = false, curStart = 0, curStep = 0; // curStep: ms dari awal soal sampai alasan tampil (B/S + alasan)
+let unsubAns = null, unsubTf = null, tick = null, ending = false, curStart = 0, curStep = 0; // curStep: ms dari awal soal sampai alasan tampil (B/S + alasan)
 let unsubPlayers = null, csvDone = false, closed = false, rekapId = null; // rekapId: rekap yang tersimpan otomatis untuk sesi ini
 let nTeams = 0, teamScoreMode = "avg", vehicle = "horse";
 const T = {};                // nomor kelompok -> {score, correct, perQ: [], members}
@@ -395,25 +395,29 @@ async function nextQuestion() {
   showQuestion();
   await db.set(`${G()}/state`, {
     phase: "question", idx, qKey, total: Q.length, limitMs: qLimit(q) * (q.tfr ? 2 : 1), nOpt: q.options.length,
-    labels: q.tf ? ["BENAR", "SALAH"] : LETTERS.slice(0, q.options.length), startAt: TS, ...(isMulti(q) ? { multi: true } : {}), ...(q.tfr ? { tfr: true, step: 1, tfMs: qLimit(q) } : {}),
+    labels: q.tf ? ["BENAR", "SALAH"] : LETTERS.slice(0, q.options.length), startAt: TS, ...(isMulti(q) ? { multi: true } : {}), ...(q.tfr ? { tfr: true, tfLock: true, step: 1, tfMs: qLimit(q) } : {}),
     ...(showText ? { text: q.text, options: q.tf || q.tfr ? null : q.options } : {}),
   });
   curStart = await db.get(`${G()}/state/startAt`);
   saveSnap();
   watchQuestion(qKey);
 }
-// B/S + alasan, langkah 2: pilihan BENAR/SALAH di HP terkunci, alasan baru ditampilkan (teksnya pun baru dikirim sekarang)
+// B/S + alasan, langkah 2: begitu step = 2 rules menolak perubahan tf/{qKey}/{uid} (BENAR/SALAH terkunci di server);
+// alasan baru ditampilkan dan teksnya baru dikirim sekarang
 async function openReasons() {
   const q = Q[idx]; if (!curStart || curStep || ending) return;
+  if (unsubTf) { unsubTf(); unsubTf = null; }
   curStep = Math.max(1, Date.now() + db.serverOffset() - curStart);
   showQuestion();
   await db.update(`${G()}/state`, { step: 2, tfMs: curStep, limitMs: curStep + qLimit(q), ...(showText ? { options: q.options } : {}) });
 }
 function watchQuestion(qKey) {
   if (unsubAns) unsubAns();
+  if (unsubTf) { unsubTf(); unsubTf = null; }
+  if (Q[idx].tfr && !curStep) unsubTf = db.on(`${G()}/tf/${qKey}`, (v) => { if (!curStep) $("#nAns").textContent = v ? Object.keys(v).length : 0; }); // langkah 1: jumlah yang sudah memilih
   unsubAns = db.on(`${G()}/answers/${qKey}`, (v) => {
     const n = v ? Object.keys(v).length : 0;
-    $("#nAns").textContent = n;
+    if (!Q[idx].tfr || curStep) $("#nAns").textContent = n;
     if (n > 0 && n >= Object.keys(players).length) endQuestion();
   });
   clearInterval(tick);

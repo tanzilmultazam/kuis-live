@@ -14,3 +14,13 @@ Cakupan: parser soal (kolom waktu, jenis campuran), peringatan mutu, pencocokan 
 Agar lebih cepat, bagian `e2e.mjs` bisa dijalankan paralel: `BAGIAN=1,2,3 node tests/e2e.mjs` (tanpa `BAGIAN` = semua).
 
 Jalankan keduanya sebelum setiap push ke `main`. Keluaran diakhiri `N lulus, 0 gagal`; kode keluar 1 bila ada yang gagal.
+
+## Uji rules
+
+`node tests/rules.mjs` menjalankan `database.rules.json` di emulator Realtime Database resmi (butuh Java) dan mencoba akses yang boleh maupun curang, terutama penguncian BENAR/SALAH pada soal B/S + alasan. Mode demo tidak memeriksa rules, jadi uji ini wajib bila rules berubah. Unduh emulator sekali saja:
+
+```bash
+mkdir -p ~/.cache/firebase/emulators && curl -o ~/.cache/firebase/emulators/firebase-database-emulator-v4.11.2.jar https://storage.googleapis.com/firebase-preview-drop/emulator/firebase-database-emulator-v4.11.2.jar
+```
+
+Lokasi lain: `EMULATOR_JAR=/lokasi/berkas.jar node tests/rules.mjs`.

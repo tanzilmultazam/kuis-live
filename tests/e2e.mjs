@@ -573,6 +573,8 @@ console.log("11. B/S + alasan");
   ok(await A.locator("#pBtns [data-i]").count() === 0 && !(await A.isVisible("#pSend")), "HP langkah 1: hanya BENAR/SALAH");
   const st1 = await h.evaluate((p) => window.kuisDemoDb.get(`games/${p}/state`), pin);
   ok(st1.step === 1 && !st1.options, "langkah 1: teks alasan belum dikirim ke HP", JSON.stringify(st1));
+  const tfs = await h.evaluate((p) => window.kuisDemoDb.get(`games/${p}/tf/q0`), pin);
+  ok(st1.tfLock === true && Object.values(tfs).sort().join() === "0,1,1" && (await h.textContent("#nAns")).trim() === "3", "pilihan B/S tersimpan di server; layar dosen menghitung yang sudah memilih", JSON.stringify(tfs));
   await A.reload(); await A.waitForTimeout(300); await A.click("#btnJoin"); await A.waitForSelector("#p-q:not(.hidden) .tfb");
   ok(await A.locator(".tfb.picked").getAttribute("data-t") === "1", "HP dimuat ulang: pilihan langkah 1 bertahan");
   // tanpa klik: langkah 2 terbuka sendiri saat waktu langkah 1 habis
@@ -613,7 +615,11 @@ console.log("11. B/S + alasan");
   ok(await p.locator("#qBtns .tfb").count() === 2 && await p.locator("#qBtns [data-c]").count() === 0 && await p.isDisabled("#qSend"), "tugas langkah 1: hanya BENAR/SALAH, Lanjut nonaktif");
   const lims = await h.evaluate(async (t) => [await window.kuisDemoDb.get(`tasks/${t}/qs/0/lim`), await window.kuisDemoDb.get(`tasks/${t}/meta/limit`)], new URL(url).searchParams.get("t"));
   ok(lims[1] > 0 && lims[0] === 2 * lims[1] && Number(await p.textContent("#qCount")) > lims[1], "tugas: waktu dua kali untuk dua langkah", JSON.stringify(lims));
-  await p.click('#qBtns .tfb[data-t="1"]'); await p.click("#qSend");
+  const T = new URL(url).searchParams.get("t"), dbGet = (x) => h.evaluate((k) => window.kuisDemoDb.get(k), `tasks/${T}/${x}`);
+  const q0 = await dbGet("qs/0");
+  ok(q0.lock === true && !q0.options && Object.values(await dbGet("rs/0"))[0] === "Kode immutable", "tugas: teks alasan terpisah dari soal", JSON.stringify(q0));
+  await p.click('#qBtns .tfb[data-t="1"]'); await p.click("#qSend"); await p.waitForSelector("#qBtns [data-c]");
+  ok(Object.values(Object.values(await dbGet("tf"))[0])[0] === 1, "tugas: B/S terkunci di server lewat Lanjut");
   ok(await p.locator("#qBtns .tfb").count() === 0 && await p.locator("#qBtns [data-c]").count() === 4, "tugas langkah 2: hanya alasan, B/S terkunci");
   await p.reload(); await p.waitForSelector("#qBtns [data-c]");
   ok(/SALAH/.test(await p.textContent("#qMulti")), "tugas dimuat ulang: B/S tetap terkunci");
@@ -624,6 +630,13 @@ console.log("11. B/S + alasan");
   ok(/alasannya salah/.test(fb) && /SALAH, alasan: Kode immutable/.test(fb), "tugas: umpan balik gugur + kunci", fb);
   await p.click("#btnNextQ"); await p.waitForSelector("#t-done:not(.hidden)");
   ok((await p.textContent("#doneHead")).trim() === "0", "tugas: nilai 0 bila alasan salah");
+  // tugas yang dibuat sebelum penguncian server (options di qs, tanpa lock) tetap bisa dikerjakan
+  await h.evaluate(async (t) => { const d = window.kuisDemoDb, o = await d.get(`tasks/${t}/rs/0`); await d.update(`tasks/${t}/qs/0`, { options: o, lock: null }); await d.set(`tasks/${t}/rs`, null); }, T);
+  const o = await ctx.newPage(); o.on("pageerror", (e) => errors.push("tugas lama: " + e.message)); await o.goto(url); await o.waitForTimeout(400);
+  await o.fill("#nameIn", "Eka Alasan"); await o.fill("#nimIn", "242040100096"); await o.click("#btnJoin"); await o.waitForSelector("#t-ready:not(.hidden)"); await o.click("#btnOpen");
+  await o.waitForSelector("#qBtns .tfb"); await o.click('#qBtns .tfb[data-t="1"]'); await o.click("#qSend"); await o.waitForSelector("#qBtns [data-c]");
+  await o.locator("#qBtns [data-c]", { hasText: "immutable" }).click(); await o.waitForSelector("#t-fb:not(.hidden)"); await o.click("#btnNextQ"); await o.waitForSelector("#t-done:not(.hidden)");
+  ok((await o.textContent("#doneHead")).trim() === "100", "tugas lama tanpa penguncian server tetap berjalan");
   await ctx.close();
 }
 
