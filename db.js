@@ -1,7 +1,7 @@
 // Adapter basis data. Dua mode:
 //  - Firebase Realtime Database (mode normal)
 //  - Demo lokal (?demo=1): semua tab di satu browser saling terhubung, tanpa internet/akun.
-import { firebaseConfig } from "./config.js?v=6";
+import { firebaseConfig, appCheckSiteKey, appCheckHosts } from "./config.js?v=7";
 
 export const TS = { ".sv": "timestamp" };
 const isDemo = new URLSearchParams(location.search).has("demo") ||
@@ -71,6 +71,14 @@ async function makeFirebase() {
   const authM = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
   const dbM = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`);
   const app = appM.initializeApp(firebaseConfig);
+  // App Check: hanya di domain yang terdaftar pada kunci reCAPTCHA. Kegagalan tidak menghentikan aplikasi
+  // (selama belum diwajibkan, permintaan tanpa token tetap dilayani).
+  if (appCheckSiteKey && appCheckHosts.includes(location.hostname)) {
+    try {
+      const acM = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app-check.js`);
+      acM.initializeAppCheck(app, { provider: new acM.ReCaptchaEnterpriseProvider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
+    } catch (e) { console.warn("App Check tidak aktif:", e); }
+  }
   const auth = authM.getAuth(app);
   // Pakai sesi login yang tersimpan (mis. Google dosen); bila tidak ada, masuk anonim.
   await new Promise((r) => { const un = authM.onAuthStateChanged(auth, () => { un(); r(); }); });

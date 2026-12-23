@@ -155,7 +155,14 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 - Tugas > Hasil: ubah deadline (membuka penilaian ulang bila diperpanjang; rekap entri yang sama diperbarui, gabungan baris dipertahankan), *Lepas NIM / ulang pengerjaan*, daftar belum mengerjakan.
 - Statistik butir per soal disimpan ke `bank/{id}/stats` saat Hasil akhir; label "⚠ n soal perlu ditinjau" (n ≥ 10 peserta).
 - Data sesi > 7 hari dihapus otomatis saat dosen login (sesuai teks privasi).
-- Belum: Firebase App Check (perlu verifikasi syarat paket), gambar pada soal, berbagi ke dosen lain.
+- Belum: gambar pada soal, berbagi ke dosen lain.
+
+## Firebase App Check
+
+- Penyedia reCAPTCHA Enterprise (Fraud Defense), kunci situs publik `appCheckSiteKey` di `config.js`, domain terdaftar hanya `tanzilmultazam.github.io` (`appCheckHosts`). Di localhost/demo App Check tidak dimuat. TTL token 6 jam. Kuota gratis 10.000 penilaian/bulan.
+- `db.js` memanggil `initializeAppCheck` setelah `initializeApp`; kegagalan (mis. pemblokir iklan) hanya peringatan di konsol.
+- Status: mode pantau (Realtime Database dan Authentication **Unenforced**). Wajibkan hanya setelah metrik App Check menunjukkan hampir semua permintaan terverifikasi. Bila domain hosting berubah, tambahkan domain di kunci reCAPTCHA (Google Cloud > Security > Fraud Defense) dan di `appCheckHosts`.
+- Teks privasi di `index.html`/`tugas.html` menyebut reCAPTCHA.
 
 ## Privasi
 

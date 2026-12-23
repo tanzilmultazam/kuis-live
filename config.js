@@ -10,3 +10,8 @@ export const firebaseConfig = {
   messagingSenderId: "34212323131",
   appId: "1:34212323131:web:47cb1a629a79c43a79a11e"
 };
+
+// Firebase App Check (reCAPTCHA Enterprise, kunci situs publik untuk tanzilmultazam.github.io).
+// Saat ini mode pantau: Realtime Database belum mewajibkan token (Console > App Check > APIs).
+export const appCheckSiteKey = "6LfajU4uAAAAAFibx8SpNtlfoTwLSpE3UzIHsuYm";
+export const appCheckHosts = ["tanzilmultazam.github.io"];

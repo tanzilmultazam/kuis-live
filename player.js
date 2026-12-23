@@ -1,6 +1,6 @@
-import { connect, mode, TS } from "./db.js?v=8";
-import { $, esc, show, SHAPES, rulesHtml, fmtNum } from "./common.js?v=20";
-import { tx, tfWord } from "./i18n.js?v=2";
+import { connect, mode, TS } from "./db.js?v=9";
+import { $, esc, show, SHAPES, rulesHtml, fmtNum } from "./common.js?v=21";
+import { tx, tfWord } from "./i18n.js?v=3";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
