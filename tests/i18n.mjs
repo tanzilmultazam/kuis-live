@@ -57,16 +57,27 @@ function calls(src) {
 {
   const p = await browser.newPage(); await p.goto(B + "index.html?demo=1&lang=en");
   const all = ["common", "host", "player", "tugas", "tasks", "rekap", "siakad"].flatMap((f) => calls(readFileSync(pjoin(ROOT, f + ".js"), "utf8")));
-  const miss = await p.evaluate(async (all) => { const m = await import("./i18n.js?v=3"); m.missing.clear(); for (const s of all) m.tx(s.length > 1 ? s : s[0], ...s.slice(1).map(() => "x")); return [...m.missing]; }, all);
+  const miss = await p.evaluate(async (all) => { const m = await import("./i18n.js?v=4"); m.missing.clear(); for (const s of all) m.tx(s.length > 1 ? s : s[0], ...s.slice(1).map(() => "x")); return [...m.missing]; }, all);
   ok(all.length > 400 && !miss.length, `semua ${all.length} teks di kode punya terjemahan`, JSON.stringify(miss));
-  const V = JSON.parse(JSON.stringify(await p.evaluate(async () => { const m = await import("./en.js?v=3"); return m.EN; })));
+  const V = JSON.parse(JSON.stringify(await p.evaluate(async () => { const m = await import("./en.js?v=4"); return m.EN; })));
   const ph = (s) => [...s.matchAll(/\{\d\}/g)].map((x) => x[0]).sort().join();
   ok(Object.entries(V).every(([k, v]) => ph(k) === ph(v)), "tempat nilai {0}, {1} sama di kedua bahasa");
   for (const f of ["index.html", "tugas.html", "host.html"]) {
     await p.goto(B + f + "?demo=1&lang=en"); await p.waitForTimeout(500);
-    const mm = await p.evaluate(async () => [...(await import("./i18n.js?v=3")).missing]);
+    const mm = await p.evaluate(async () => [...(await import("./i18n.js?v=4")).missing]);
     ok(!mm.length, `HTML ${f} lengkap`, JSON.stringify(mm));
   }
+  await p.close();
+}
+
+// Contoh CSV di prompt AI harus terbaca aplikasi: empat jenis soal, 10 detik, sesuai batas kata yang diminta prompt itu sendiri
+for (const lang of ["id", "en"]) {
+  const p = await browser.newPage(); await p.goto(B + "index.html?demo=1&lang=" + lang);
+  const r = await p.evaluate(async () => {
+    const c = await import("./common.js?v=22"), qs = c.parseQuestions(c.PROMPT.match(/```csv\n([\s\S]*?)```/)[1]), n = (s) => s.split(/\s+/).length;
+    return { k: c.kindsOf(qs), t: qs.every((q) => q.time === 10), len: qs.every((q) => n(q.text) <= 15 && q.options.every((o) => n(o) <= 5)), bahasa: c.PROMPT.slice(0, 7) };
+  });
+  ok(JSON.stringify(r.k) === '{"tf":1,"mc":1,"multi":1,"tfr":1}' && r.t && r.len && r.bahasa === (lang === "id" ? "# Tugas" : "# Task:"), `contoh di prompt AI (${lang}): empat jenis soal, 10 detik`, JSON.stringify(r));
   await p.close();
 }
 
@@ -76,7 +87,7 @@ console.log("2. Bawaan Indonesia dan tombol ID | EN");
   const ctx = await browser.newContext({ locale: "en-US" }), p = await ctx.newPage(), reqs = []; p.on("request", (r) => reqs.push(r.url()));
   await p.goto(B + "index.html?demo=1"); await p.waitForSelector(".langswitch");
   ok((await p.textContent("#btnJoin")) === "Masuk" && !reqs.some((u) => u.includes("en.js")), "tanpa pilihan: Indonesia, kamus Inggris tidak dimuat");
-  ok(await p.evaluate(async () => { const c = await import("./common.js?v=21"), t = c.rulesHtml({ multi: true }); return /Setiap pilihan salah menghapus satu pilihan benar/.test(t) && !/tidak menguntungkan/.test(t) && Math.abs(c.keyFrac(15, { c: 7, multi: true }, 4) - 2 / 3) < 1e-9; }), "aturan PG multi sesuai rumus (3 kunci dari 4 opsi, pilih semua = 0,67)");
+  ok(await p.evaluate(async () => { const c = await import("./common.js?v=22"), t = c.rulesHtml({ multi: true }); return /Setiap pilihan salah menghapus satu pilihan benar/.test(t) && !/tidak menguntungkan/.test(t) && Math.abs(c.keyFrac(15, { c: 7, multi: true }, 4) - 2 / 3) < 1e-9; }), "aturan PG multi sesuai rumus (3 kunci dari 4 opsi, pilih semua = 0,67)");
   await p.click('[data-lang="en"]'); await p.waitForFunction(() => document.querySelector("#btnJoin")?.textContent === "Join");
   ok((await p.getAttribute("html", "lang")) === "en" && (await p.getAttribute('a[href*="#mahasiswa"]', "href")) === "guide.html#mahasiswa", "tombol EN: antarmuka dan panduan Inggris");
   await clean(p, "masuk mahasiswa");
@@ -125,7 +136,14 @@ let csvEN = "";
       await c.waitForFunction((n) => document.querySelector("#pNum").textContent === `Question ${n}/4` && !document.querySelector("#p-q").classList.contains("hidden"), k + 1);
       if (c === a) { await shot(a, "phone-q" + (k + 1)); await shot(h, "host-q" + (k + 1)); await clean(a, `HP soal ${k + 1}`); await clean(h, `proyektor soal ${k + 1}`); }
       if (c === a && k === 0) { ok(/TRUE[\s\S]*FALSE/.test(await a.innerText("#pBtns")) && /True[\s\S]*False/.test(await h.innerText("#qOpts")), "tombol dan opsi TRUE/FALSE"); ok((await tree(h)).games[pin].state.labels.join() === "BENAR,SALAH", "label di basis data tetap bentuk Indonesia"); }
+      if (k === 3) { await c.click(sels[0]); continue; } // B/S + alasan: alasan dipilih di langkah 2
       for (const s of sels) await c.click(s); if (k > 1) await c.click("#pSend");
+    }
+    if (k === 3) {
+      await h.click("#btnCloseQ"); for (const c of [a, b]) await c.waitForSelector("#pBtns [data-i]");
+      await shot(a, "phone-q4b"); await shot(h, "host-q4b"); await clean(a, "HP soal 4 langkah 2"); await clean(h, "proyektor soal 4 langkah 2");
+      ok(/Step 2 of 2: you chose FALSE/.test(await a.textContent("#pMulti")), "langkah 2 dalam bahasa Inggris");
+      await a.click(both[0][1]); await b.click(both[1][1]);
     }
     await h.waitForSelector("#s-reveal:not(.hidden)", { timeout: 20000 }); await h.waitForTimeout(200);
     await shot(h, "host-reveal" + (k + 1)); await clean(h, `kunci soal ${k + 1}`); await clean(a, `hasil HP ${k + 1}`); await clean(b, `hasil HP ${k + 1} (keliru)`);
@@ -156,7 +174,7 @@ let csvEN = "";
     await s.fill("#nameIn", "Ani Lestari"); await s.fill("#nimIn", modeV === "ujian" ? "242040100011" : "242040100010"); await s.click("#btnJoin");
     for (let k = 0; k < 4; k++) {
       await s.waitForSelector("#t-ready:not(.hidden)"); if (!k) await clean(s, "layar buka soal"); await s.click("#btnOpen"); await s.waitForSelector("#t-q:not(.hidden)"); await clean(s, "soal tugas");
-      if (await s.isVisible("#qBtns .tfb")) await s.click("#qBtns .tb1"); await s.click('#qBtns [data-c="1"]'); if (await s.isVisible("#qSend")) await s.click("#qSend"); await s.waitForTimeout(300);
+      if (await s.isVisible("#qBtns .tfb")) { await s.click("#qBtns .tb1"); await s.click("#qSend"); } await s.click('#qBtns [data-c="1"]'); if (await s.isVisible("#qSend")) await s.click("#qSend"); await s.waitForTimeout(300);
       if (modeV === "latihan") { await clean(s, "umpan balik"); await s.click("#btnNextQ"); }
     }
     await s.waitForSelector("#t-done:not(.hidden)"); await shot(s, "phone-task-" + modeV); await clean(s, "selesai tugas " + modeV);
@@ -177,9 +195,9 @@ let csvEN = "";
   const R = Object.values((await tree(h)).rekap).filter((r) => r.course === "Impor"); ok(R.length === 2 && R.some((r) => r.title === "Hash Basics" && r.rows[0].nilai === 100) && R.some((r) => r.title === "Lama" && r.rows[0].correct === 1.5), "isi impor sama persis", JSON.stringify(R));
   await h.selectOption("#rkCourse", "Impor"); await h.click("#rkDelAll"); await h.waitForTimeout(300);
   ok(!Object.values((await tree(h)).rekap).some((r) => r.course === "Impor") && /Type DELETE/.test(dlg.at(-1)), "hapus semua: ketik DELETE");
-  for (const [sel, first] of [[".btnTemplate", "# KUIS LIVE QUESTION TEMPLATE"], [".btnPrompt", "# Prompt for writing"]]) {
+  for (const [sel, first] of [[".btnTemplate", "# KUIS LIVE QUESTION TEMPLATE"], [".btnPrompt", "# Task: write Kuis Live questions"]]) {
     await h.evaluate(() => window.kuisSetTab("bank")); const [x] = await Promise.all([h.waitForEvent("download"), h.locator(sel).first().click()]); const t = await readDl(x); ok(t.startsWith(first), "unduhan Inggris " + sel);
-    if (sel === ".btnTemplate") ok(await h.evaluate(async (t) => { const c = await import("./common.js?v=21"); const ex = t.split("\n"); const i = ex.findIndex((l) => l.startsWith("# EXAMPLES")); return c.parseQuestions([ex.find((l) => l.startsWith("question;")), ...ex.slice(i + 1).filter((l) => /^# .*;/.test(l)).map((l) => l.slice(2))].join("\n")).length; }, t) === 4, "contoh di template Inggris terbaca");
+    if (sel === ".btnTemplate") ok(await h.evaluate(async (t) => { const c = await import("./common.js?v=22"); const ex = t.split("\n"); const i = ex.findIndex((l) => l.startsWith("# EXAMPLES")); return c.parseQuestions([ex.find((l) => l.startsWith("question;")), ...ex.slice(i + 1).filter((l) => /^# .*;/.test(l)).map((l) => l.slice(2))].join("\n")).length; }, t) === 4, "contoh di template Inggris terbaca");
   }
   await ctx.close();
 }

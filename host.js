@@ -1,8 +1,8 @@
 import { connect, mode, TS } from "./db.js?v=9";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum, csvNum } from "./common.js?v=21";
-import { tx, dec, tfLetter, tfWord, isEN, LOCALE, LANGQ } from "./i18n.js?v=3";
-import { initRekap, nimOf } from "./rekap.js?v=26";
-import { initTasks } from "./tasks.js?v=15";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum, csvNum } from "./common.js?v=22";
+import { tx, dec, tfLetter, tfWord, isEN, LOCALE, LANGQ } from "./i18n.js?v=4";
+import { initRekap, nimOf } from "./rekap.js?v=27";
+import { initTasks } from "./tasks.js?v=16";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => renderBank());
@@ -12,10 +12,11 @@ if (mode === "demo") { $("#demoBanner").classList.remove("hidden"); window.kuisD
 
 let Q = [], limitMs = 15000, showText = false, pin = "", title = "", idx = -1;
 let useFileTime = false; // kolom waktu di file soal dipakai hanya bila dosen mencentang "Pakai kolom waktu dari file soal"
+// B/S + alasan berjalan dua langkah (BENAR/SALAH, lalu alasan); qLimit berlaku untuk tiap langkah
 const qLimit = (q) => (useFileTime && q && q.time ? q.time * 1000 : limitMs);
 let players = {};            // uid -> {name}
 const res = {};              // uid -> {name, score, correct, timeMs, perQ: []}
-let unsubAns = null, tick = null, ending = false, curStart = 0;
+let unsubAns = null, tick = null, ending = false, curStart = 0, curStep = 0; // curStep: ms dari awal soal sampai alasan tampil (B/S + alasan)
 let unsubPlayers = null, csvDone = false, closed = false, rekapId = null; // rekapId: rekap yang tersimpan otomatis untuk sesi ini
 let nTeams = 0, teamScoreMode = "avg", vehicle = "horse";
 const T = {};                // nomor kelompok -> {score, correct, perQ: [], members}
@@ -376,9 +377,12 @@ function showQuestion() {
   $("#qNum").textContent = tx`Soal ${idx + 1} dari ${Q.length}`;
   $("#qText").textContent = q.text;
   $("#qMulti").classList.toggle("hidden", !isMulti(q) && !q.tfr);
-  $("#qMulti").textContent = q.tfr ? tx("Benar/Salah + alasan: pilih BENAR atau SALAH di HP, lalu pilih alasannya (A-D), kemudian Kirim. Alasan salah = jawaban gugur.")
+  const step1 = q.tfr && !curStep; // alasan belum tampil
+  $("#qMulti").textContent = step1 ? tx("Langkah 1 dari 2: pilih BENAR atau SALAH di HP. Pilihan alasan muncul setelah ini.")
+    : q.tfr ? tx("Langkah 2 dari 2: pilih alasannya (A-D) di HP. Alasan salah = jawaban gugur.")
     : tx("Jawaban bisa lebih dari satu: pilih semua yang benar, lalu tekan Kirim.");
-  $("#qOpts").innerHTML = q.options.map((o, i) => `<div class="opt c${i}"><span class="shape">${SHAPES[i]}</span>${esc(q.tf ? tfWord(o) : o)}</div>`).join("");
+  $("#btnCloseQ").textContent = step1 ? tx("Lanjut ke alasan") : tx("Tutup soal sekarang");
+  $("#qOpts").innerHTML = step1 ? "" : q.options.map((o, i) => `<div class="opt c${i}"><span class="shape">${SHAPES[i]}</span>${esc(q.tf ? tfWord(o) : o)}</div>`).join("");
   $("#nAns").textContent = "0"; $("#countdown").textContent = qLimit(q) / 1000;
   $("#timerBar").style.width = "100%";
   show("s-question");
@@ -387,16 +391,23 @@ async function nextQuestion() {
   idx++;
   if (idx >= Q.length) return finish();
   const q = Q[idx], qKey = "q" + idx;
-  ending = false; curStart = 0;
+  ending = false; curStart = 0; curStep = 0;
   showQuestion();
   await db.set(`${G()}/state`, {
-    phase: "question", idx, qKey, total: Q.length, limitMs: qLimit(q), nOpt: q.options.length,
-    labels: q.tf ? ["BENAR", "SALAH"] : LETTERS.slice(0, q.options.length), startAt: TS, ...(isMulti(q) ? { multi: true } : {}), ...(q.tfr ? { tfr: true } : {}),
-    ...(showText ? { text: q.text, options: q.tf ? null : q.options } : {}),
+    phase: "question", idx, qKey, total: Q.length, limitMs: qLimit(q) * (q.tfr ? 2 : 1), nOpt: q.options.length,
+    labels: q.tf ? ["BENAR", "SALAH"] : LETTERS.slice(0, q.options.length), startAt: TS, ...(isMulti(q) ? { multi: true } : {}), ...(q.tfr ? { tfr: true, step: 1, tfMs: qLimit(q) } : {}),
+    ...(showText ? { text: q.text, options: q.tf || q.tfr ? null : q.options } : {}),
   });
   curStart = await db.get(`${G()}/state/startAt`);
   saveSnap();
   watchQuestion(qKey);
+}
+// B/S + alasan, langkah 2: pilihan BENAR/SALAH di HP terkunci, alasan baru ditampilkan (teksnya pun baru dikirim sekarang)
+async function openReasons() {
+  const q = Q[idx]; if (!curStart || curStep || ending) return;
+  curStep = Math.max(1, Date.now() + db.serverOffset() - curStart);
+  showQuestion();
+  await db.update(`${G()}/state`, { step: 2, tfMs: curStep, limitMs: curStep + qLimit(q), ...(showText ? { options: q.options } : {}) });
 }
 function watchQuestion(qKey) {
   if (unsubAns) unsubAns();
@@ -408,10 +419,10 @@ function watchQuestion(qKey) {
   clearInterval(tick);
   tick = setInterval(() => {
     const serverNow = Date.now() + db.serverOffset();
-    const lim = qLimit(Q[idx]), left = Math.max(0, curStart + lim - serverNow);
+    const lim = qLimit(Q[idx]), left = Math.max(0, curStart + curStep + lim - serverNow);
     $("#countdown").textContent = Math.ceil(left / 1000);
     $("#timerBar").style.width = (left / lim * 100) + "%";
-    if (left <= 0) endQuestion();
+    if (left <= 0) Q[idx].tfr && !curStep ? openReasons() : endQuestion();
   }, 100);
 }
 
@@ -432,7 +443,7 @@ async function endQuestion() {
     r.ans[idx] = "-"; r.sec[idx] = "";
     let frac = 0;
     if (a && Number.isInteger(a.c)) {
-      const el = a.at - curStart;
+      const el = a.at - curStart - curStep; // B/S + alasan: dihitung sejak alasan tampil
       if (el <= qLimit(q) + 500) {
         answered = true;
         q.options.forEach((_, i) => { if (isMulti(q) ? a.c & (1 << i) : q.tfr ? (a.c & 3) === i : a.c === i) dist[i]++; });
@@ -578,7 +589,7 @@ const rekapRows = () => ranking().map((r) => ({ name: r.name, score: r.score, co
 $("#btnSaveRekap").onclick = async () => { const id = await rekap.save(title, Q.length, rekapRows()); if (id) { rekapId = id; saveSnap(); } };
 
 // Tutup soal sebelum waktu habis / akhiri kuis di tengah jalan
-$("#btnCloseQ").onclick = () => endQuestion();
+$("#btnCloseQ").onclick = () => (Q[idx] && Q[idx].tfr && !curStep ? openReasons() : endQuestion());
 document.querySelectorAll(".endEarly").forEach((b) => (b.onclick = () => {
   if (idx < Q.length - 1 && !confirm(tx`Akhiri kuis setelah soal ${idx + 1} dari ${Q.length}? Nilai dihitung dari ${idx + 1} soal yang sudah dimainkan.`)) return;
   autoStop(); Q = Q.slice(0, idx + 1); finish();
@@ -653,7 +664,7 @@ async function resume(s, st) {
   if (st.phase === "end" || idx >= Q.length) { idx = Q.length - 1; return finish(); }
   idx = st.idx;
   if (st.phase === "question") {
-    curStart = st.startAt; showQuestion(); watchQuestion("q" + idx); return;
+    curStart = st.startAt; curStep = st.step === 2 ? st.tfMs : 0; showQuestion(); watchQuestion("q" + idx); return;
   }
   // reveal / race
   if (scored !== idx) return endQuestion(); // terputus sebelum skor soal ini tersimpan

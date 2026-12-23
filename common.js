@@ -1,4 +1,4 @@
-import { tx, dec, isEN, TEMPLATE_EN, PROMPT_EN } from "./i18n.js?v=3";
+import { tx, dec, isEN, TEMPLATE_EN, PROMPT_EN } from "./i18n.js?v=4";
 
 export const SHAPES = ["▲", "◆", "●", "■"];
 export const LETTERS = ["A", "B", "C", "D"];
@@ -77,7 +77,7 @@ export function rulesHtml(kinds = {}, opt = {}) {
   const n = (x) => (typeof x === "number" ? tx` (${x} soal)` : "");
   const types = [
     kinds.tf && tx`<li><b>Benar/Salah</b>${n(kinds.tf)}: pilih BENAR atau SALAH.</li>`,
-    kinds.tfr && tx`<li><b>Benar/Salah + alasan</b>${n(kinds.tfr)}: pilih BENAR atau SALAH, lalu pilih alasannya, kemudian tekan <b>Kirim</b>.</li>`,
+    kinds.tfr && tx`<li><b>Benar/Salah + alasan</b>${n(kinds.tfr)}: dua langkah. Pilih BENAR atau SALAH dulu; setelah itu pilihan terkunci dan alasan baru muncul untuk dipilih.</li>`,
     kinds.mc && tx`<li><b>Pilihan ganda satu jawaban</b>${n(kinds.mc)}: pilih satu opsi.</li>`,
     kinds.multi && tx`<li><b>Pilihan ganda lebih dari satu jawaban</b>${n(kinds.multi)}: pilih semua opsi yang benar, lalu tekan <b>Kirim</b>. Jumlah jawaban benar tidak diberitahukan.</li>`,
   ].filter(Boolean);
@@ -89,7 +89,7 @@ export function rulesHtml(kinds = {}, opt = {}) {
     tx("Waktu tiap soal berjalan sejak soal dibuka. Soal yang tidak dijawab sampai waktu habis bernilai 0."),
     opt.mode === "ujian" ? tx("Ujian: nilai keluar setelah deadline, tanpa kunci saat mengerjakan.") : opt.mode === "latihan" ? tx("Latihan: kunci dan pembahasan tampil setelah tiap soal dijawab; nilai langsung keluar.") : "",
   ].filter(Boolean);
-  if (kinds.tfr) score.push(tx("Soal Benar/Salah + alasan: nilai penuh hanya bila BENAR/SALAH dan alasannya sama-sama tepat. Bila alasan salah, jawaban BENAR/SALAH ikut gugur (nilai 0).") + (opt.live ? tx(" Poin kecepatan hanya diberikan bila keduanya tepat.") : ""));
+  if (kinds.tfr) score.push(tx("Soal Benar/Salah + alasan: nilai penuh hanya bila BENAR/SALAH dan alasannya sama-sama tepat. Bila alasan salah, jawaban BENAR/SALAH ikut gugur (nilai 0).") + (opt.live ? tx(" Poin kecepatan hanya diberikan bila keduanya tepat, dihitung sejak alasan muncul. BENAR/SALAH yang tidak dipilih di langkah 1 = tidak menjawab.") : tx(" Waktu yang tertera dipakai bersama untuk kedua langkah.")));
   if (kinds.multi) score.push(tx("Soal lebih dari satu jawaban: nilai soal = (jawaban benar yang dipilih − pilihan salah yang dipilih) ÷ jumlah jawaban benar, minimal 0. Contoh kunci A dan C: pilih A+C = 1; A saja = 0,5; A+C+B = 0,5; A+B = 0. Setiap pilihan salah menghapus satu pilihan benar.") + (opt.live ? tx(" Poin kecepatan dikalikan nilai soal itu.") : ""));
   const team = opt.live && opt.teams ? [
     tx`Kuis berkelompok (${opt.teams} kelompok)${opt.myTeam ? tx`; Anda di <b>Kelompok ${opt.myTeam}</b>` : ""}.${opt.teamList ? tx(" Kelompok mengikuti daftar dosen untuk semester ini (dicocokkan lewat NIM).") : ""} Setiap anggota menjawab sendiri dari HP masing-masing.`,
@@ -287,7 +287,7 @@ export const TEMPLATE = isEN ? TEMPLATE_EN : `# TEMPLATE SOAL KUIS LIVE
 #     Contoh kunci AC: pilih A+C = 1; pilih A saja = 0,5; pilih A+C+B = 0,5; pilih A+B = 0.
 #     Butuh minimal 3 opsi dan minimal satu pengecoh (kunci tidak boleh semua opsi).
 #   - Kolom waktu (detik, 5-300) boleh dikosongkan: soal itu memakai waktu dari pengaturan sesi.
-#     Contoh: soal kasus 30, soal Benar/Salah pendek 10.
+#     Contoh: 10 untuk semua soal pendek; soal kasus butuh 20-30.
 #   - Boleh 2-4 opsi; kosongkan kolom opsi yang tidak dipakai, kolom kunci tetap di posisi ke-6.
 #   - Teks yang mengandung titik koma diapit tanda kutip ganda: "teks; lanjutan".
 #   - Benar/Salah dan pilihan ganda boleh dicampur dalam satu file.
@@ -321,30 +321,54 @@ export const TEMPLATE = isEN ? TEMPLATE_EN : `# TEMPLATE SOAL KUIS LIVE
 #
 # CONTOH (hapus tanda # di depan untuk memakainya):
 # Fungsi hash mengenkripsi isi transaksi.;S;Salah. Hash menjaga integritas, bukan kerahasiaan.;10
-# Finalitas pada Proof of Work bersifat;Langsung final setelah satu blok ditambang;Probabilistik dan makin kuat seiring blok baru;Ditentukan oleh suara mayoritas validator;Final setelah disahkan oleh pengembang inti;B;Peluang pembatalan menurun seiring bertambahnya blok.;20
-# Smart contract yang sudah di-deploy di Ethereum dapat diubah pengembangnya kapan saja.;S;Kode di blockchain bersifat immutable, perubahan butuh pola proxy yang dirancang sejak awal;Pengembang memegang kunci admin bawaan pada setiap kontrak;Node validator dapat menolak versi kontrak lama;Kode kontrak tersimpan di server pengembang;A;Bytecode kontrak tidak bisa diubah setelah deploy.;30
-# Sifat yang dijaga fungsi hash kriptografis adalah;Tahan tabrakan;Dapat dibalik dengan kunci privat;Keluaran berubah besar bila masukan berubah sedikit;Panjang keluaran mengikuti panjang masukan;AC;Hash tahan tabrakan dan berefek longsoran, tetapi tidak dapat dibalik dan panjangnya tetap.;25
+# Finalitas pada Proof of Work bersifat;Langsung final setelah satu blok ditambang;Probabilistik dan makin kuat seiring blok baru;Ditentukan oleh suara mayoritas validator;Final setelah disahkan oleh pengembang inti;B;Peluang pembatalan menurun seiring bertambahnya blok.;10
+# Smart contract yang sudah di-deploy di Ethereum dapat diubah pengembangnya kapan saja.;S;Kode di blockchain bersifat immutable, perubahan butuh pola proxy yang dirancang sejak awal;Pengembang memegang kunci admin bawaan pada setiap kontrak;Node validator dapat menolak versi kontrak lama;Kode kontrak tersimpan di server pengembang;A;Bytecode kontrak tidak bisa diubah setelah deploy.;10
+# Sifat yang dijaga fungsi hash kriptografis adalah;Tahan tabrakan;Dapat dibalik dengan kunci privat;Keluaran berubah besar bila masukan berubah sedikit;Panjang keluaran mengikuti panjang masukan;AC;Hash tahan tabrakan dan berefek longsoran, tetapi tidak dapat dibalik dan panjangnya tetap.;10
 soal;A;B;C;D;kunci;penjelasan;waktu
 `;
 
 /* ---------- Prompt AI untuk membuat soal (unduh sebagai .md) ---------- */
-export const PROMPT = isEN ? PROMPT_EN : `# Prompt untuk membuat soal Kuis Live di chat lain
+export const PROMPT = isEN ? PROMPT_EN : `# Tugas: buat soal Kuis Live dari materi terlampir
 
-Salin teks di bawah ke chat baru, lalu lampirkan bab/materi sumbernya.
+Kerjakan langsung sampai selesai. Jangan bertanya balik dan jangan hanya memberi contoh atau rencana. Bila berkas template soal ikut diunggah, pakai hanya sebagai rujukan format; bila berbeda, ikuti berkas ini. Bila materi belum terlampir, minta materinya saja.
 
----
+## Pengaturan (dosen boleh mengubah angka sebelum mengirim)
 
-Buatkan soal post-test untuk aplikasi Kuis Live dari materi terlampir: [JUMLAH] soal [Benar/Salah | Benar/Salah + alasan | pilihan ganda 4 opsi | pilihan ganda lebih dari satu jawaban | campuran], tingkat [pemahaman/penerapan kasus], untuk mahasiswa S1 Ilmu Hukum.
+| Jenis soal | Jumlah |
+|---|---|
+| 1. Benar/Salah | 5 |
+| 2. Pilihan ganda, satu jawaban | 5 |
+| 3. Pilihan ganda, lebih dari satu jawaban | 5 |
+| 4. Benar/Salah + alasan | 5 |
 
-Format keluaran: satu blok kode CSV, pemisah titik koma, tanpa teks lain di dalam blok. Baris pertama adalah judul kolom.
-- Benar/Salah: \`pernyataan;B atau S;penjelasan;waktu\`
-- Pilihan ganda: \`soal;opsi A;opsi B;opsi C;opsi D;kunci A-D;penjelasan;waktu\`
-- Benar/Salah + alasan: \`pernyataan;B atau S;alasan A;alasan B;alasan C;alasan D;kunci alasan A-D;penjelasan;waktu\`. Alasan yang benar menjelaskan mengapa pernyataan itu B atau S; pengecoh berupa alasan yang keliru atau mendukung jawaban B/S yang salah. Sertakan alasan pengecoh yang "terdengar benar" agar mahasiswa yang hanya menebak B/S gugur.
-- Pilihan ganda lebih dari satu jawaban: format sama, kolom kunci berisi semua huruf kunci tanpa spasi (mis. \`AC\` atau \`ABD\`). Wajib minimal satu pengecoh. Kalimat soal memberi tahu bahwa jawaban bisa lebih dari satu, tanpa menyebut jumlahnya.
-- Kolom waktu dalam detik (5–300): sekitar 10 untuk Benar/Salah pendek, 20 untuk pilihan ganda biasa, 30 untuk soal kasus. Boleh dikosongkan.
+- Waktu: 10 detik untuk SEMUA soal, apa pun jenisnya. (Benar/Salah + alasan tampil dua langkah di aplikasi, masing-masing 10 detik; kolom waktunya tetap 10.)
+- Tingkat: pemahaman dan penerapan, untuk mahasiswa S1 Ilmu Hukum.
+
+## Syarat wajib
+
+1. Buat KEEMPAT jenis soal dengan jumlah persis seperti tabel. Jenis berjumlah 0 dilewati. Jangan mengganti satu jenis dengan jenis lain. Bila materi terasa kurang, uji konsep yang sama dari sisi berbeda dan sebutkan hal itu setelah blok CSV.
+2. Kolom waktu di setiap baris berisi angka waktu dari pengaturan. Jangan menyesuaikannya dengan tingkat kesulitan.
+3. Soal harus terbaca dalam waktu itu. Untuk 10 detik: kalimat soal maksimal 15 kata, tiap opsi atau alasan maksimal 5 kata, tanpa skenario kasus. Untuk 20 detik atau lebih, batasnya 25 kata dan 8 kata, dan skenario singkat boleh dipakai.
+
+## Format keluaran
+
+Satu blok kode CSV, pemisah titik koma, tanpa teks lain di dalam blok, urut jenis 1 sampai 4. Contoh satu baris untuk tiap jenis (tiru formatnya, jangan salin isinya):
+
+\`\`\`csv
+soal;A;B;C;D;kunci;penjelasan;waktu
+Fungsi hash mengenkripsi isi transaksi.;S;Hash menjaga integritas, bukan kerahasiaan.;10
+Finalitas pada Proof of Work bersifat;Langsung dan mutlak;Probabilistik dan bertahap;Ditentukan suara mayoritas;Disahkan pengembang inti;B;Peluang pembatalan menurun seiring bertambahnya blok.;10
+Sifat fungsi hash kriptografis (bisa lebih dari satu);Tahan tabrakan;Dapat dibalik;Berefek longsoran;Panjang keluaran berubah;AC;Hash tidak dapat dibalik dan panjangnya tetap.;10
+Kode smart contract mudah diubah setelah di-deploy.;S;Kodenya bersifat immutable;Validator menolak versi lama;Kuncinya dipegang pengguna;Servernya milik pengembang;A;Bytecode tidak berubah setelah deploy.;10
+\`\`\`
+
+- Benar/Salah: \`pernyataan;B atau S;penjelasan;waktu\` (4 kolom)
+- Pilihan ganda: \`soal;opsi A;opsi B;opsi C;opsi D;kunci A-D;penjelasan;waktu\` (8 kolom)
+- Pilihan ganda lebih dari satu jawaban: format sama, kolom kunci berisi 2 atau 3 huruf tanpa spasi (mis. \`AC\` atau \`ABD\`), minimal satu pengecoh. Kalimat soal memberi tahu bahwa jawaban bisa lebih dari satu, tanpa menyebut jumlahnya.
+- Benar/Salah + alasan: \`pernyataan;B atau S;alasan A;alasan B;alasan C;alasan D;kunci alasan A-D;penjelasan;waktu\` (9 kolom). Alasan yang benar menjelaskan mengapa pernyataan itu B atau S; pengecoh berupa alasan yang keliru tetapi terdengar benar, atau mendukung jawaban B/S yang salah.
 - Teks yang mengandung titik koma diapit tanda kutip ganda.
 
-Kaidah mutu anti-tebakan (wajib). Berlaku untuk opsi pilihan ganda dan alasan pada B/S + alasan:
+## Kaidah mutu anti-tebakan (wajib). Berlaku untuk opsi pilihan ganda dan alasan pada B/S + alasan:
 1. Panjang setara: selisih jumlah karakter antaropsi maksimal ±20% dan selisih jumlah kata maksimal 2.
 2. Peringkat panjang kunci dirotasi secara sengaja: dalam satu set, kunci menjadi opsi terpendek, kedua terpendek, kedua terpanjang, dan terpanjang masing-masing pada sekitar seperempat soal (mis. 20 soal: 5-5-5-5). Lakukan hal yang sama untuk peringkat jumlah kata.
 3. Kesamaan kata soal-kunci: kata isi dari kalimat soal (istilah, frasa kunci, nama lembaga) tidak boleh muncul hanya di kunci. Bila istilah itu perlu muncul di opsi, munculkan juga di minimal dua pengecoh; bila tidak bisa, parafrasekan kalimat soal. Contoh buruk: soal "undang-undang induk transaksi elektronik" dengan kunci "UU Informasi dan Transaksi Elektronik". Perbaikan: tanyakan fungsinya ("UU yang mengakui informasi elektronik sebagai alat bukti hukum yang sah") dan buat pengecoh yang juga menyebut ranah elektronik/digital.
@@ -353,13 +377,17 @@ Kaidah mutu anti-tebakan (wajib). Berlaku untuk opsi pilihan ganda dan alasan pa
 6. Posisi kunci diacak murni (A, B, C, D masing-masing sekitar 25%). Jangan memakai aturan buatan seperti "huruf yang sama maksimal tiga kali berturut-turut" atau rotasi A-B-C-D, karena aturan itu sendiri membentuk pola. Pada soal lebih dari satu jawaban, variasikan jumlah kunci (2 atau 3) dan kombinasinya; kunci tidak boleh secara sistematis menjadi opsi-opsi terpanjang.
 7. Benar/Salah (termasuk B/S + alasan): jumlah B dan S seimbang; posisi kunci alasan tersebar merata.
 8. Penjelasan 1–2 kalimat, menyebut bab/subbab/pasal sumber. Jangan mengarang nomor pasal; tulis "perlu verifikasi" bila ragu.
-9. Soal kasus diawali skenario singkat (maksimal 2 kalimat) agar terbaca dalam 15–20 detik.
+9. Soal kasus hanya bila waktu 20 detik atau lebih, diawali skenario singkat (maksimal 2 kalimat).
 10. Setiap soal berdiri sendiri: tidak merujuk soal lain ("soal sebelumnya", "kasus di atas"), karena aplikasi dapat mengambil soal secara acak dan mengacak urutannya.
 11. Bila jumlah soal besar (bank untuk rotasi atau tugas mandiri), sebar tingkat kesulitan merata dan hindari dua soal yang menguji fakta yang sama persis.
 
-Swa-audit sebelum menjawab: setelah blok CSV, tampilkan tabel per soal: nomor, kunci, jumlah karakter A/B/C/D, jumlah kata A/B/C/D, peringkat panjang kunci (1 = terpendek), dan kata isi soal yang muncul di kunci serta di pengecoh. Di bawahnya hitung untuk seluruh set: persentase kunci = opsi terpanjang, terpendek, kata terbanyak, kata tersedikit, dan persentase soal yang kuncinya satu-satunya opsi berisi kata dari soal. Target empat angka pertama sekitar 25% untuk soal 4 opsi; angka terakhir tidak boleh lebih tinggi daripada persentase soal yang pengecohnya menjadi satu-satunya opsi berisi kata dari soal (bila kata soal tidak pernah muncul di opsi, mahasiswa justru bisa menyingkirkan opsi yang mengulang kata soal). Bila ada yang menyimpang jauh, perbaiki soalnya dulu, baru tampilkan hasil akhir.
+## Periksa sebelum menjawab
+
+Pertama, hitung jumlah baris tiap jenis dan nilai kolom waktunya. Bila tidak persis sama dengan pengaturan, perbaiki dulu. Tampilkan hasil hitungan ini tepat setelah blok CSV.
+
+Lalu tampilkan tabel per soal: nomor, kunci, jumlah karakter A/B/C/D, jumlah kata A/B/C/D, peringkat panjang kunci (1 = terpendek), dan kata isi soal yang muncul di kunci serta di pengecoh. Di bawahnya hitung untuk seluruh set: persentase kunci = opsi terpanjang, terpendek, kata terbanyak, kata tersedikit, dan persentase soal yang kuncinya satu-satunya opsi berisi kata dari soal. Target empat angka pertama sekitar 25% untuk soal 4 opsi; angka terakhir tidak boleh lebih tinggi daripada persentase soal yang pengecohnya menjadi satu-satunya opsi berisi kata dari soal (bila kata soal tidak pernah muncul di opsi, mahasiswa justru bisa menyingkirkan opsi yang mengulang kata soal). Bila ada yang menyimpang jauh, perbaiki soalnya dulu, baru tampilkan hasil akhir.
 
 ---
 
-Setelah itu: simpan sebagai \`.csv\` (UTF-8), lalu di layar dosen klik **Impor file CSV**. Klik **Uji tebakan** di editor; bila ada ciri bertanda ⚠, minta AI memperbaiki soal yang disebut (menyetarakan panjang, mengganti kata yang hanya ada di kunci, atau menambah kata mutlak pada kunci).
+Catatan untuk dosen (bukan instruksi untuk AI): simpan sebagai \`.csv\` (UTF-8), lalu di layar dosen klik **Impor file CSV**. Klik **Uji tebakan** di editor; bila ada ciri bertanda ⚠, minta AI memperbaiki soal yang disebut (menyetarakan panjang, mengganti kata yang hanya ada di kunci, atau menambah kata mutlak pada kunci). Waktu saat kuis mengikuti pengaturan **Waktu per soal** di layar dosen; kolom waktu di file dipakai hanya bila **Pakai kolom waktu dari file soal** dicentang.
 `;
