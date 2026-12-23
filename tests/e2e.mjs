@@ -29,6 +29,8 @@ await new Promise((r) => server.listen(0, r));
 const B = `http://localhost:${server.address().port}/`;
 
 /* ---------- alat uji ---------- */
+// Sebagian bagian saja (untuk dijalankan paralel): BAGIAN=1,2,3 node tests/e2e.mjs
+const only = (process.env.BAGIAN || "").split(",").filter(Boolean).map(Number), run = (n) => !only.length || only.includes(n);
 let pass = 0, fail = 0;
 const ok = (cond, name, extra = "") => { if (cond) { pass++; console.log("  ✔", name); } else { fail++; console.log("  ✖", name, extra); } };
 const T = await mkdtemp(pjoin(tmpdir(), "kuislive-"));
@@ -77,8 +79,9 @@ const tab = (h, t) => h.evaluate((x) => window.kuisSetTab(x), t); // tab beranda
 const next = async (h) => { await h.click("#btnToRace"); await h.click("#btnNext"); };
 
 /* ---------- 1. Unit: parser, peringatan mutu, pencocokan rekap ---------- */
+if (run(1)) {
 console.log("1. Fungsi murni");
-{
+
   const p = await browser.newPage(); await p.goto(B + "index.html?demo=1");
   ok(/disimpan|digunakan/i.test(await p.locator("details.privacy").textContent()), "pemberitahuan privasi di layar masuk mahasiswa");
   const r = await p.evaluate(async () => {
@@ -115,8 +118,9 @@ console.log("1. Fungsi murni");
 }
 
 /* ---------- 2. Kuis individu + waktu per soal + CSV + analisis ---------- */
+if (run(2)) {
 console.log("2. Kuis individu");
-{
+
   const ctx = await browser.newContext({ acceptDownloads: true }); const h = await hostPage(ctx);
   const [tpl] = await Promise.all([h.waitForEvent("download"), h.click("button.btnTemplate")]);
   ok((await readDl(tpl)).includes("KAIDAH MUTU SOAL"), "unduh template soal");
@@ -142,8 +146,9 @@ console.log("2. Kuis individu");
 }
 
 /* ---------- 3. Mode kelompok + ubah data + keluar + NIM ganda + keluarkan peserta ---------- */
+if (run(3)) {
 console.log("3. Kelompok, data peserta, NIM ganda");
-{
+
   const ctx = await browser.newContext({ acceptDownloads: true }); const h = await hostPage(ctx);
   await h.setInputFiles("#importFiles", [QUIZ]); await h.waitForTimeout(300);
   await h.selectOption("#vehicle", "car");
@@ -178,8 +183,9 @@ console.log("3. Kelompok, data peserta, NIM ganda");
 }
 
 /* ---------- 4. Pemulihan sesi + acak + tanpa NIM ---------- */
+if (run(4)) {
 console.log("4. Pemulihan sesi, acak, tanpa NIM");
-{
+
   const ctx = await browser.newContext(); const h = await hostPage(ctx);
   await h.setInputFiles("#importFiles", [QUIZ]); await h.waitForTimeout(300);
   const pin = await play(h, "mini", { nim: false, shuffleOpt: true });
@@ -204,8 +210,9 @@ console.log("4. Pemulihan sesi, acak, tanpa NIM");
 }
 
 /* ---------- 5. Kategori mata kuliah, rekap, gabung, cadangan ---------- */
+if (run(5)) {
 console.log("5. Mata kuliah, rekap nilai, cadangan");
-{
+
   const ctx = await browser.newContext({ acceptDownloads: true }); const h = await hostPage(ctx);
   for (const [t, c] of [["Forensik 1", "Digital Forensik"], ["Kontrak 1", "Hukum Kontrak"]]) {
     await h.click("#btnNew"); await h.fill("#title", t); await h.fill("#qCourse", c); await h.fill("#paste", "Pernyataan.;B"); await h.click("#btnSave"); await h.waitForTimeout(200); await h.click("#btnCancel");
@@ -279,8 +286,8 @@ ws = openpyxl.load_workbook(sys.argv[1], data_only=True).active
 f = openpyxl.load_workbook(sys.argv[1]).active
 print(json.dumps({"prot": ws.protection.sheet, "rows": [[ws[f"{c}{r}"].value for c in "ACDEFHJK"] for r in (8, 9, 10)], "formula": f["J8"].value}))
 `;
-console.log("6. Isi file nilai SIAKAD");
-for (const variant of ["biasa", "rumus bersama"]) {
+if (run(6)) console.log("6. Isi file nilai SIAKAD");
+for (const variant of run(6) ? ["biasa", "rumus bersama"] : []) {
   if (variant !== "biasa") console.log("  -- file dengan rumus bersama (disimpan ulang di Excel)");
   const { spawnSync } = await import("node:child_process");
   const xin = pjoin(T, `Nilai_UAS_UJI_${variant.replace(" ", "_")}.xlsx`), py = await fx("mk.py", PY), chk = await fx("chk.py", CHECK);
@@ -328,8 +335,9 @@ for (const variant of ["biasa", "rumus bersama"]) {
 }
 
 /* ---------- 7. Jumlah soal tampil + rotasi ---------- */
+if (run(7)) {
 console.log("7. Jumlah soal tampil dan rotasi");
-{
+
   const ctx = await browser.newContext(); const h = await hostPage(ctx);
   const six = Array.from({ length: 6 }, (_, i) => `Pernyataan nomor ${i + 1}.;${i % 2 ? "B" : "S"}`).join("\n");
   await h.click("#btnNew"); await h.fill("#title", "Rotasi 6"); await h.fill("#paste", six); await h.click("#btnSave"); await h.waitForTimeout(200); await h.click("#btnCancel");
@@ -355,8 +363,9 @@ console.log("7. Jumlah soal tampil dan rotasi");
 }
 
 /* ---------- 8. Lanjut otomatis ---------- */
+if (run(8)) {
 console.log("8. Lanjut otomatis (kuis live)");
-{
+
   const ctx = await browser.newContext(); const h = await hostPage(ctx);
   await h.click("#btnNew"); await h.fill("#title", "Otomatis"); await h.fill("#paste", "Pernyataan satu.;B\nPernyataan dua.;S"); await h.click("#btnSave"); await h.waitForTimeout(200); await h.click("#btnCancel");
   await h.selectOption("#auto", "5");
@@ -379,8 +388,9 @@ console.log("8. Lanjut otomatis (kuis live)");
 }
 
 /* ---------- 9. Tugas mandiri ---------- */
+if (run(9)) {
 console.log("9. Tugas mandiri (Latihan/Ujian lewat link)");
-{
+
   const ctx = await browser.newContext(); const h = await hostPage(ctx);
   await h.click("#btnNew"); await h.fill("#title", "Tugas Uji"); await h.fill("#qCourse", "Uji Tugas");
   await h.fill("#paste", Array.from({ length: 4 }, (_, i) => `Pernyataan tugas ${i + 1}.;B;Karena memang benar.${i === 0 ? ";20" : ""}`).join("\n"));
@@ -449,8 +459,9 @@ console.log("9. Tugas mandiri (Latihan/Ujian lewat link)");
 }
 
 /* ---------- 10. Pilihan ganda lebih dari satu jawaban ---------- */
+if (run(10)) {
 console.log("10. PG lebih dari satu jawaban");
-{
+
   const p0 = await browser.newPage(); await p0.goto(B + "index.html?demo=1");
   const u = await p0.evaluate(async () => {
     const c = await import("./common.js?test");
@@ -529,8 +540,9 @@ console.log("10. PG lebih dari satu jawaban");
 }
 
 /* ---------- 11. Benar/Salah + alasan ---------- */
+if (run(11)) {
 console.log("11. B/S + alasan");
-{
+
   const p0 = await browser.newPage(); await p0.goto(B + "index.html?demo=1");
   const u = await p0.evaluate(async () => {
     const c = await import("./common.js?test");
@@ -603,8 +615,9 @@ console.log("11. B/S + alasan");
 }
 
 /* ---------- 12. Perbaikan audit: keamanan, rekap otomatis, akhiri kuis, daftar peserta, tugas, panduan ---------- */
+if (run(12)) {
 console.log("12. Perbaikan audit");
-{
+
   const R = JSON.parse(readFileSync(pjoin(ROOT, "database.rules.json"), "utf8")).rules;
   ok(!R.games.$pin.scores[".read"] && /auth.uid === \$uid/.test(R.games.$pin.scores.$uid[".read"]), "rules: skor hanya terbaca pemiliknya dan dosen");
   ok(!R.games.$pin.nims[".read"] && R.games.$pin.nims.$nim[".read"], "rules: daftar NIM sesi tidak bisa dibaca sekaligus");

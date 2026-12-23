@@ -1,3 +1,5 @@
+import { tx, dec, isEN, TEMPLATE_EN, PROMPT_EN } from "./i18n.js?v=1";
+
 export const SHAPES = ["▲", "◆", "●", "■"];
 export const LETTERS = ["A", "B", "C", "D"];
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -31,7 +33,7 @@ export function pickQuestions(qs, n, used = {}, rotate = true) {
   return { picked: pick.sort((a, b) => a.i - b.i).map((x) => x.q), used: rotate ? newUsed : used, fresh: freshN };
 }
 const kindOf = (q) => (q.tfr ? "tfr" : q.tf ? "tf" : isMulti(q) ? "multi" : "mc");
-const KIND_NAME = { tf: "Benar/Salah", tfr: "B/S + alasan", mc: "PG satu jawaban", multi: "PG lebih dari satu jawaban" };
+const KIND_NAME = { tf: tx("Benar/Salah"), tfr: tx("B/S + alasan"), mc: tx("PG satu jawaban"), multi: tx("PG lebih dari satu jawaban") };
 export const kindsText = (qs) => Object.entries(kindsOf(qs)).map(([k, v]) => `${KIND_NAME[k]} ${v}`).join(", ");
 
 /* ---------- PG lebih dari satu jawaban ----------
@@ -65,39 +67,40 @@ export const tfrCode = (q) => q.tfKey * 4 + q.correct;
 export const tfrLabel = (c) => (Number.isInteger(c) && c >= 0 && c < 8 ? `${["B", "S"][c >> 2]}-${LETTERS[c & 3]}` : "-");
 export const answerLabel = (q, c) => q.tfr ? tfrLabel(c) : q.tf ? ["B", "S"][c] ?? "-" : isMulti(q) ? maskLetters(c, q.options.length) || "-" : LETTERS[c] ?? "-";
 export const keyLabel = (q) => q.tfr ? tfrLabel(tfrCode(q)) : q.tf ? ["B", "S"][q.correct] : keysOf(q).map((i) => LETTERS[i]).join("");
-export const fmtNum = (x) => String(Math.round(x * 100) / 100).replace(".", ",");
+export const fmtNum = (x) => dec(Math.round(x * 100) / 100);
+export const csvNum = (x) => String(Math.round(x * 100) / 100).replace(".", ","); // CSV: selalu koma desimal
 
 /* ---------- Keterangan jenis soal + cara penilaian untuk mahasiswa ----------
  kinds = {tf, mc, multi}: jumlah soal per jenis (kuis live) atau true (tugas: jenis yang mungkin muncul). */
 export const kindsOf = (qs) => qs.reduce((k, q) => { const t = kindOf(q); k[t] = (k[t] || 0) + 1; return k; }, {});
 export function rulesHtml(kinds = {}, opt = {}) {
-  const n = (x) => (typeof x === "number" ? ` (${x} soal)` : "");
+  const n = (x) => (typeof x === "number" ? tx` (${x} soal)` : "");
   const types = [
-    kinds.tf && `<li><b>Benar/Salah</b>${n(kinds.tf)}: pilih BENAR atau SALAH.</li>`,
-    kinds.tfr && `<li><b>Benar/Salah + alasan</b>${n(kinds.tfr)}: pilih BENAR atau SALAH, lalu pilih alasannya, kemudian tekan <b>Kirim</b>.</li>`,
-    kinds.mc && `<li><b>Pilihan ganda satu jawaban</b>${n(kinds.mc)}: pilih satu opsi.</li>`,
-    kinds.multi && `<li><b>Pilihan ganda lebih dari satu jawaban</b>${n(kinds.multi)}: pilih semua opsi yang benar, lalu tekan <b>Kirim</b>. Jumlah jawaban benar tidak diberitahukan.</li>`,
+    kinds.tf && tx`<li><b>Benar/Salah</b>${n(kinds.tf)}: pilih BENAR atau SALAH.</li>`,
+    kinds.tfr && tx`<li><b>Benar/Salah + alasan</b>${n(kinds.tfr)}: pilih BENAR atau SALAH, lalu pilih alasannya, kemudian tekan <b>Kirim</b>.</li>`,
+    kinds.mc && tx`<li><b>Pilihan ganda satu jawaban</b>${n(kinds.mc)}: pilih satu opsi.</li>`,
+    kinds.multi && tx`<li><b>Pilihan ganda lebih dari satu jawaban</b>${n(kinds.multi)}: pilih semua opsi yang benar, lalu tekan <b>Kirim</b>. Jumlah jawaban benar tidak diberitahukan.</li>`,
   ].filter(Boolean);
   const score = opt.live ? [
-    "Jawaban benar mendapat 500-1000 poin: makin cepat makin tinggi. Salah atau tidak menjawab = 0 poin. Poin menentukan peringkat.",
-    "Nilai 0-100 dihitung dari jumlah jawaban benar dibagi jumlah soal.",
+    tx("Jawaban benar mendapat 500-1000 poin: makin cepat makin tinggi. Salah atau tidak menjawab = 0 poin. Poin menentukan peringkat."),
+    tx("Nilai 0-100 dihitung dari jumlah jawaban benar dibagi jumlah soal."),
   ] : [
-    `Setiap soal bernilai sama. Nilai = jumlah jawaban benar ÷ ${opt.n ? opt.n : "jumlah"} soal × 100.`,
-    "Waktu tiap soal berjalan sejak soal dibuka. Soal yang tidak dijawab sampai waktu habis bernilai 0.",
-    opt.mode === "ujian" ? "Ujian: nilai keluar setelah deadline, tanpa kunci saat mengerjakan." : opt.mode === "latihan" ? "Latihan: kunci dan pembahasan tampil setelah tiap soal dijawab; nilai langsung keluar." : "",
+    tx`Setiap soal bernilai sama. Nilai = jumlah jawaban benar ÷ ${opt.n ? opt.n : tx("jumlah")} soal × 100.`,
+    tx("Waktu tiap soal berjalan sejak soal dibuka. Soal yang tidak dijawab sampai waktu habis bernilai 0."),
+    opt.mode === "ujian" ? tx("Ujian: nilai keluar setelah deadline, tanpa kunci saat mengerjakan.") : opt.mode === "latihan" ? tx("Latihan: kunci dan pembahasan tampil setelah tiap soal dijawab; nilai langsung keluar.") : "",
   ].filter(Boolean);
-  if (kinds.tfr) score.push("Soal Benar/Salah + alasan: nilai penuh hanya bila BENAR/SALAH dan alasannya sama-sama tepat. Bila alasan salah, jawaban BENAR/SALAH ikut gugur (nilai 0)." + (opt.live ? " Poin kecepatan hanya diberikan bila keduanya tepat." : ""));
-  if (kinds.multi) score.push("Soal lebih dari satu jawaban: nilai soal = (jawaban benar yang dipilih − pilihan salah yang dipilih) ÷ jumlah jawaban benar, minimal 0. Contoh kunci A dan C: pilih A+C = 1; A saja = 0,5; A+C+B = 0,5; A+B = 0. Memilih semua opsi tidak menguntungkan." + (opt.live ? " Poin kecepatan dikalikan nilai soal itu." : ""));
+  if (kinds.tfr) score.push(tx("Soal Benar/Salah + alasan: nilai penuh hanya bila BENAR/SALAH dan alasannya sama-sama tepat. Bila alasan salah, jawaban BENAR/SALAH ikut gugur (nilai 0).") + (opt.live ? tx(" Poin kecepatan hanya diberikan bila keduanya tepat.") : ""));
+  if (kinds.multi) score.push(tx("Soal lebih dari satu jawaban: nilai soal = (jawaban benar yang dipilih − pilihan salah yang dipilih) ÷ jumlah jawaban benar, minimal 0. Contoh kunci A dan C: pilih A+C = 1; A saja = 0,5; A+C+B = 0,5; A+B = 0. Memilih semua opsi tidak menguntungkan.") + (opt.live ? tx(" Poin kecepatan dikalikan nilai soal itu.") : ""));
   const team = opt.live && opt.teams ? [
-    `Kuis berkelompok (${opt.teams} kelompok)${opt.myTeam ? `; Anda di <b>Kelompok ${opt.myTeam}</b>` : ""}.${opt.teamList ? " Kelompok mengikuti daftar dosen untuk semester ini (dicocokkan lewat NIM)." : ""} Setiap anggota menjawab sendiri dari HP masing-masing.`,
+    tx`Kuis berkelompok (${opt.teams} kelompok)${opt.myTeam ? tx`; Anda di <b>Kelompok ${opt.myTeam}</b>` : ""}.${opt.teamList ? tx(" Kelompok mengikuti daftar dosen untuk semester ini (dicocokkan lewat NIM).") : ""} Setiap anggota menjawab sendiri dari HP masing-masing.`,
     opt.teamScore === "all"
-      ? `Poin kelompok per soal diberikan hanya bila <b>semua anggota yang hadir menjawab benar</b>, sebesar jumlah poin anggota dibagi ${opt.teamList ? "jumlah anggota terdaftar" : "jumlah anggota"}. Satu anggota salah atau tidak menjawab = 0 untuk kelompok pada soal itu.`
-      : `Poin kelompok per soal = jumlah poin anggota dibagi <b>${opt.teamList ? "jumlah anggota terdaftar di daftar kelompok" : "jumlah anggota"}</b>. Anggota yang salah, tidak menjawab${opt.teamList ? ", atau tidak hadir" : ""} dihitung 0 dan menurunkan poin kelompok.`,
-    "Pacuan dan peringkat akhir menampilkan kelompok. Nilai 0-100 Anda tetap dihitung dari jawaban Anda sendiri.",
+      ? tx`Poin kelompok per soal diberikan hanya bila <b>semua anggota yang hadir menjawab benar</b>, sebesar jumlah poin anggota dibagi ${opt.teamList ? tx("jumlah anggota terdaftar") : tx("jumlah anggota")}. Satu anggota salah atau tidak menjawab = 0 untuk kelompok pada soal itu.`
+      : tx`Poin kelompok per soal = jumlah poin anggota dibagi <b>${opt.teamList ? tx("jumlah anggota terdaftar di daftar kelompok") : tx("jumlah anggota")}</b>. Anggota yang salah, tidak menjawab${opt.teamList ? tx(", atau tidak hadir") : ""} dihitung 0 dan menurunkan poin kelompok.`,
+    tx("Pacuan dan peringkat akhir menampilkan kelompok. Nilai 0-100 Anda tetap dihitung dari jawaban Anda sendiri."),
   ] : [];
-  return (types.length ? `<p><b>Jenis soal${opt.live ? "" : " yang bisa muncul"}:</b></p><ul>${types.join("")}</ul>` : "") +
-    `<p><b>Cara penilaian:</b></p><ul>${score.map((x) => `<li>${x}</li>`).join("")}</ul>` +
-    (team.length ? `<p><b>Kelompok:</b></p><ul>${team.map((x) => `<li>${x}</li>`).join("")}</ul>` : "");
+  return (types.length ? tx`<p><b>Jenis soal${opt.live ? "" : tx(" yang bisa muncul")}:</b></p><ul>${types.join("")}</ul>` : "") +
+    tx`<p><b>Cara penilaian:</b></p><ul>${score.map((x) => `<li>${x}</li>`).join("")}</ul>` +
+    (team.length ? tx`<p><b>Kelompok:</b></p><ul>${team.map((x) => `<li>${x}</li>`).join("")}</ul>` : "");
 }
 
 export function points(elapsedMs, limitMs) {
@@ -124,7 +127,7 @@ const TF = { B: 0, BENAR: 0, T: 0, TRUE: 0, S: 1, SALAH: 1, F: 1, FALSE: 1 };
 
 // Kolom waktu opsional (detik): kosong = ikut pengaturan sesi; false = tidak valid
 function parseTime(v) {
-  v = String(v ?? "").trim().replace(/\s*(detik|dtk|s)$/i, "");
+  v = String(v ?? "").trim().replace(/\s*(detik|dtk|seconds?|secs?|s)$/i, "");
   if (!v) return 0;
   const n = Number(v);
   return Number.isInteger(n) && n >= 5 && n <= 300 ? n : false;
@@ -132,40 +135,40 @@ function parseTime(v) {
 
 export function parseQuestions(text) {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith("#"));
-  if (!lines.length) throw new Error("Tidak ada soal.");
+  if (!lines.length) throw new Error(tx("Tidak ada soal."));
   const d = lines.some((l) => l.includes("\t")) ? "\t" : lines.some((l) => l.includes(";")) ? ";" : ",";
   const qs = [], errs = [];
   lines.forEach((line, i) => {
     const c = splitLine(line, d);
-    if (i === 0 && /^(soal|pernyataan|question)$/i.test(c[0])) return;
+    if (i === 0 && /^(soal|pernyataan|question|statement)$/i.test(c[0])) return;
     const k2 = (c[1] || "").toUpperCase();
     // Benar/Salah + alasan: pernyataan ; B/S ; alasan A ; alasan B ; alasan C ; alasan D ; kunci alasan ; penjelasan ; waktu
     if (k2 in TF && /^[A-D]$/i.test(c[6] || "") && !/^[A-D]+$/i.test(c[5] || "")) {
       const rs = c.slice(2, 6).filter((x) => x !== ""), ri = LETTERS.indexOf(c[6].toUpperCase());
-      if (!c[0] || rs.length < 2 || ri >= rs.length) { errs.push(`Baris ${i + 1}: B/S + alasan butuh minimal 2 alasan dan kunci alasan yang ada`); return; }
+      if (!c[0] || rs.length < 2 || ri >= rs.length) { errs.push(tx`Baris ${i + 1}: B/S + alasan butuh minimal 2 alasan dan kunci alasan yang ada`); return; }
       const t = parseTime(c[8]);
-      if (t === false) { errs.push(`Baris ${i + 1}: waktu harus angka 5-300 (detik)`); return; }
+      if (t === false) { errs.push(tx`Baris ${i + 1}: waktu harus angka 5-300 (detik)`); return; }
       qs.push({ text: c[0], options: rs, correct: ri, tfKey: TF[k2], tfr: true, expl: c[7] || "", tf: false, ...(t ? { time: t } : {}) });
       return;
     }
     if (c.length <= 4 && k2 in TF) {
       const t = parseTime(c[3]);
-      if (t === false) { errs.push(`Baris ${i + 1}: waktu harus angka 5-300 (detik)`); return; }
+      if (t === false) { errs.push(tx`Baris ${i + 1}: waktu harus angka 5-300 (detik)`); return; }
       qs.push({ text: c[0], options: ["Benar", "Salah"], correct: TF[k2], expl: c[2] || "", tf: true, ...(t ? { time: t } : {}) });
       return;
     }
     const opts = c.slice(1, 5).filter((x) => x !== "");
-    const key = (c[5] || "").toUpperCase().replace(/[\s,;&+/]|DAN/g, "");
+    const key = (c[5] || "").toUpperCase().replace(/[\s,;&+/]|DAN|AND/g, "");
     const ks = [...new Set(key.split(""))].map((x) => LETTERS.indexOf(x)).sort();
-    if (!c[0] || opts.length < 2 || !ks.length || ks.some((x) => x < 0 || x >= opts.length)) { errs.push(`Baris ${i + 1}: format tidak dikenali`); return; }
-    if (ks.length > 1 && opts.length < 3) { errs.push(`Baris ${i + 1}: soal lebih dari satu jawaban butuh minimal 3 opsi`); return; }
-    if (ks.length > 1 && ks.length >= opts.length) { errs.push(`Baris ${i + 1}: kunci tidak boleh semua opsi (sisakan minimal satu pengecoh)`); return; }
+    if (!c[0] || opts.length < 2 || !ks.length || ks.some((x) => x < 0 || x >= opts.length)) { errs.push(tx`Baris ${i + 1}: format tidak dikenali`); return; }
+    if (ks.length > 1 && opts.length < 3) { errs.push(tx`Baris ${i + 1}: soal lebih dari satu jawaban butuh minimal 3 opsi`); return; }
+    if (ks.length > 1 && ks.length >= opts.length) { errs.push(tx`Baris ${i + 1}: kunci tidak boleh semua opsi (sisakan minimal satu pengecoh)`); return; }
     const t = parseTime(c[7]);
-    if (t === false) { errs.push(`Baris ${i + 1}: waktu harus angka 5-300 (detik)`); return; }
+    if (t === false) { errs.push(tx`Baris ${i + 1}: waktu harus angka 5-300 (detik)`); return; }
     qs.push({ text: c[0], options: opts, correct: ks.length > 1 ? ks : ks[0], expl: c[6] || "", tf: false, ...(t ? { time: t } : {}) });
   });
   if (errs.length) throw new Error(errs.slice(0, 5).join("\n"));
-  if (!qs.length) throw new Error("Tidak ada soal yang valid.");
+  if (!qs.length) throw new Error(tx("Tidak ada soal yang valid."));
   return qs;
 }
 
@@ -185,7 +188,7 @@ export function lengthBias(qs) {
   return { n: mc.length, hits, warn };
 }
 export const biasText = (b) => b.warn
-  ? `⚠ Kunci adalah opsi terpanjang pada ${b.hits.length} dari ${b.n} soal pilihan ganda (soal ${b.hits.join(", ")}). Mahasiswa bisa menebak dari panjang opsi; samakan panjang pengecoh.`
+  ? tx`⚠ Kunci adalah opsi terpanjang pada ${b.hits.length} dari ${b.n} soal pilihan ganda (soal ${b.hits.join(", ")}). Mahasiswa bisa menebak dari panjang opsi; samakan panjang pengecoh.`
   : "";
 
 /* ---------- Pemeriksa kata mutlak pada soal Benar/Salah ----------
@@ -200,7 +203,7 @@ export function tfCue(qs) {
   return { n: tf.length, abs: abs.map(({ i }) => i + 1), asS: asS.length, warn };
 }
 export const tfCueText = (c) => c.warn
-  ? `⚠ Benar/Salah: ${c.asS} dari ${c.abs.length} pernyataan berkata mutlak (selalu, mustahil, penuh, ...) berkunci S (soal ${c.abs.join(", ")}). Mahasiswa bisa menebak "Salah" dari kata itu; tambahkan pernyataan berkata mutlak yang benar, atau rumuskan ulang.`
+  ? tx`⚠ Benar/Salah: ${c.asS} dari ${c.abs.length} pernyataan berkata mutlak (selalu, mustahil, penuh, ...) berkunci S (soal ${c.abs.join(", ")}). Mahasiswa bisa menebak "Salah" dari kata itu; tambahkan pernyataan berkata mutlak yang benar, atau rumuskan ulang.`
   : "";
 /* ---------- Simulasi tebakan berbasis ciri tekstual ----------
  Menghitung peluang benar bila mahasiswa memilih opsi hanya dari satu ciri permukaan (panjang, jumlah kata,
@@ -214,6 +217,15 @@ const STOP = new Set(("yang dan atau di ke dari untuk adalah ialah merupakan den
 const words = (t) => (String(t).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
 const content = (t) => new Set(words(t).filter((w) => w.length >= 3 && !STOP.has(w)));
 const CUE = /\b(selalu|tidak pernah|tak pernah|mustahil|pasti|semua|seluruh(nya)?|sepenuhnya|penuh|otomatis|satu-satunya|hanya|sama sekali|mutlak|setiap|tidak|bukan|kecuali|tanpa)\b/i;
+// Daftar kata umum, kata mutlak, dan negasi di atas hanya bahasa Indonesia. Untuk soal berbahasa Inggris, ciri panjang tetap berlaku,
+// tetapi ciri kesamaan kata, kata mutlak/negasi, dan tfCue() tidak; guessTable() memberi tahu dosen.
+const EN_WORDS = new Set("the of and is are was were to in that which with for by from be not can this an as on or".split(" "));
+const ID_WORDS = new Set("yang dan di ke dari untuk adalah dengan pada dalam oleh ini itu sebagai tidak dapat atau karena secara".split(" "));
+export function looksEnglish(qs) {
+  let en = 0, id = 0;
+  for (const q of qs) for (const w of words([q.text, ...(q.tf ? [] : q.options)].join(" "))) { if (EN_WORDS.has(w)) en++; else if (ID_WORDS.has(w)) id++; }
+  return en > id;
+}
 export function guessSim(qs) {
   const items = qs.map((q, i) => ({ q, i })).filter(({ q }) => !q.tf && !isMulti(q) && q.options.length >= 3);
   const n = items.length;
@@ -221,15 +233,15 @@ export function guessSim(qs) {
   const pick = (vals, key, target) => { const S = vals.map((v, j) => (v === target ? j : -1)).filter((j) => j >= 0); return S.includes(key) ? 1 / S.length : 0; };
   const rank = (vals, r, fromLong) => { const s = [...vals].sort((a, b) => (fromLong ? b - a : a - b)); return s[Math.min(r, s.length - 1)]; };
   const strat = [
-    ["Kesamaan kata soal dan jawaban", (o, st) => { const v = o.map((x) => [...content(x)].filter((w) => st.has(w)).length); return { v, t: Math.max(...v) }; }],
-    ["Karakter paling banyak", (o) => { const v = o.map((x) => x.length); return { v, t: rank(v, 0, true) }; }],
-    ["Karakter paling sedikit", (o) => { const v = o.map((x) => x.length); return { v, t: rank(v, 0) }; }],
-    ["Terpanjang kedua (karakter)", (o) => { const v = o.map((x) => x.length); return { v, t: rank(v, 1, true) }; }],
-    ["Terpendek kedua (karakter)", (o) => { const v = o.map((x) => x.length); return { v, t: rank(v, 1) }; }],
-    ["Kata paling banyak", (o) => { const v = o.map((x) => words(x).length); return { v, t: rank(v, 0, true) }; }],
-    ["Kata paling sedikit", (o) => { const v = o.map((x) => words(x).length); return { v, t: rank(v, 0) }; }],
-    ["Hindari opsi berkata mutlak/negasi", (o) => { const v = o.map((x) => (CUE.test(x) ? 0 : 1)); return { v, t: 1 }; }],
-    ["Pilih opsi berkata mutlak/negasi", (o) => { const v = o.map((x) => (CUE.test(x) ? 1 : 0)); return { v, t: 1 }; }],
+    [tx("Kesamaan kata soal dan jawaban"), (o, st) => { const v = o.map((x) => [...content(x)].filter((w) => st.has(w)).length); return { v, t: Math.max(...v) }; }],
+    [tx("Karakter paling banyak"), (o) => { const v = o.map((x) => x.length); return { v, t: rank(v, 0, true) }; }],
+    [tx("Karakter paling sedikit"), (o) => { const v = o.map((x) => x.length); return { v, t: rank(v, 0) }; }],
+    [tx("Terpanjang kedua (karakter)"), (o) => { const v = o.map((x) => x.length); return { v, t: rank(v, 1, true) }; }],
+    [tx("Terpendek kedua (karakter)"), (o) => { const v = o.map((x) => x.length); return { v, t: rank(v, 1) }; }],
+    [tx("Kata paling banyak"), (o) => { const v = o.map((x) => words(x).length); return { v, t: rank(v, 0, true) }; }],
+    [tx("Kata paling sedikit"), (o) => { const v = o.map((x) => words(x).length); return { v, t: rank(v, 0) }; }],
+    [tx("Hindari opsi berkata mutlak/negasi"), (o) => { const v = o.map((x) => (CUE.test(x) ? 0 : 1)); return { v, t: 1 }; }],
+    [tx("Pilih opsi berkata mutlak/negasi"), (o) => { const v = o.map((x) => (CUE.test(x) ? 1 : 0)); return { v, t: 1 }; }],
   ];
   const base = items.reduce((s, { q }) => s + 1 / q.options.length, 0);
   const sd = Math.sqrt(items.reduce((s, { q }) => s + (1 / q.options.length) * (1 - 1 / q.options.length), 0)) || 1;
@@ -243,17 +255,18 @@ export function guessSim(qs) {
     const z = (hit - base) / sd;
     return { name, rate: n ? hit / n : 0, z, warn: n >= 8 && z >= 2.5, qn };
   });
-  return { n, base: n ? base / n : 0, rows };
+  return { n, base: n ? base / n : 0, rows, english: looksEnglish(qs) };
 }
 export const guessText = (g) => g.rows.filter((r) => r.warn).map((r) =>
-  `⚠ Tebakan "${r.name}" benar ${pct(r.rate)} dari ${g.n} soal (acak ${pct(g.base)}). Kunci menonjol pada soal ${r.qn.slice(0, 15).join(", ")}${r.qn.length > 15 ? ", ..." : ""}.`).join("\n");
-const pct = (x) => (x * 100).toFixed(1).replace(".", ",") + "%";
-export const guessTable = (g) => !g.n ? "" : `Uji tebakan: ${g.n} soal pilihan ganda satu jawaban/alasan B/S. Tebakan acak ${pct(g.base)}. Ditandai ⚠ bila jauh di atas acak (z ≥ 2,5).\n` +
-  g.rows.map((r) => `${r.warn ? "⚠" : r.z >= 1.5 ? "·" : " "} ${r.name}: ${pct(r.rate)} (z ${r.z.toFixed(1).replace(".", ",")})${r.qn.length && r.z > 0 ? `, kunci menonjol: soal ${r.qn.slice(0, 12).join(", ")}${r.qn.length > 12 ? ", ..." : ""}` : ""}`).join("\n");
+  tx`⚠ Tebakan "${r.name}" benar ${pct(r.rate)} dari ${g.n} soal (acak ${pct(g.base)}). Kunci menonjol pada soal ${r.qn.slice(0, 15).join(", ")}${r.qn.length > 15 ? ", ..." : ""}.`).join("\n");
+const pct = (x) => dec((x * 100).toFixed(1)) + "%";
+export const guessTable = (g) => !g.n ? "" : tx`Uji tebakan: ${g.n} soal pilihan ganda satu jawaban/alasan B/S. Tebakan acak ${pct(g.base)}. Ditandai ⚠ bila jauh di atas acak (z ≥ 2,5).\n` +
+  g.rows.map((r) => `${r.warn ? "⚠" : r.z >= 1.5 ? "·" : " "} ${r.name}: ${pct(r.rate)} (z ${dec(r.z.toFixed(1))})${r.qn.length && r.z > 0 ? tx`, kunci menonjol: soal ${r.qn.slice(0, 12).join(", ")}${r.qn.length > 12 ? ", ..." : ""}` : ""}`).join("\n") +
+  (g.english ? "\n" + tx("Catatan: soal tampak berbahasa Inggris. Ciri panjang (karakter, jumlah kata) tetap berlaku; ciri kesamaan kata, kata mutlak/negasi, dan peringatan Benar/Salah berkata mutlak hanya disusun untuk bahasa Indonesia, jadi jangan dijadikan dasar.") : "");
 export const qualityWarnings = (qs) => [biasText(lengthBias(qs)), tfCueText(tfCue(qs)), guessText(guessSim(qs))].filter(Boolean);
 
 /* ---------- Template soal ---------- */
-export const TEMPLATE = `# TEMPLATE SOAL KUIS LIVE
+export const TEMPLATE = isEN ? TEMPLATE_EN : `# TEMPLATE SOAL KUIS LIVE
 # Simpan sebagai .csv (UTF-8). Satu soal per baris. Pemisah: titik koma (;).
 # Baris yang diawali # diabaikan. Hapus atau biarkan baris panduan ini.
 #
@@ -315,7 +328,7 @@ soal;A;B;C;D;kunci;penjelasan;waktu
 `;
 
 /* ---------- Prompt AI untuk membuat soal (unduh sebagai .md) ---------- */
-export const PROMPT = `# Prompt untuk membuat soal Kuis Live di chat lain
+export const PROMPT = isEN ? PROMPT_EN : `# Prompt untuk membuat soal Kuis Live di chat lain
 
 Salin teks di bawah ke chat baru, lalu lampirkan bab/materi sumbernya.
 

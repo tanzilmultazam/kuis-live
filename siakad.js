@@ -4,7 +4,8 @@
 // nilai akhir, huruf). Semua proses di browser; file tidak dikirim ke mana pun.
 // Pemetaan kuis -> kolom disimpan di rekap/{id}/siakad/{kunciKolom} = true (nilai dari jumlah benar) atau "poin"
 // (nilai dari poin, termasuk kecepatan), mis. "Quiz|CPMK0146". Cara nilai berlaku per kolom.
-import { $, esc } from "./common.js?v=18";
+import { $, esc } from "./common.js?v=19";
+import { tx, dec } from "./i18n.js?v=1";
 
 export const MIN_NILAI = 5;
 // cara nilai satu kolom: "poin" bila salah satu kuis yang dicentang ditandai poin
@@ -21,11 +22,11 @@ export function readZip(buf) {
   const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   let e = u8.length - 22;
   while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
-  if (e < 0) throw new Error("Bukan file xlsx yang valid.");
+  if (e < 0) throw new Error(tx("Bukan file xlsx yang valid."));
   const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
   const entries = [];
   for (let i = 0; i < n; i++) {
-    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("Struktur xlsx rusak.");
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error(tx("Struktur xlsx rusak."));
     const method = dv.getUint16(p + 10, true), time = dv.getUint16(p + 12, true), date = dv.getUint16(p + 14, true);
     const crc = dv.getUint32(p + 16, true), csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true);
     const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
@@ -38,7 +39,7 @@ export function readZip(buf) {
 }
 export async function zipText(entry) {
   const data = entry.method === 0 ? entry.raw : entry.method === 8 ? await pipe(entry.raw, new DecompressionStream("deflate-raw")) : null;
-  if (!data) throw new Error("Kompresi xlsx tidak dikenal.");
+  if (!data) throw new Error(tx("Kompresi xlsx tidak dikenal."));
   return new TextDecoder().decode(data);
 }
 export async function setZipText(entry, text) {
@@ -117,7 +118,7 @@ export async function loadSiakad(buf) {
   const cells = parseCells(sheet, shared);
 
   const hdr = Object.values(cells).find((c) => c.col === "A" && String(c.val).trim().toUpperCase() === "NIM");
-  if (!hdr) throw new Error("Kolom NIM tidak ditemukan. Gunakan file nilai yang diunduh dari SIAKAD.");
+  if (!hdr) throw new Error(tx("Kolom NIM tidak ditemukan. Gunakan file nilai yang diunduh dari SIAKAD."));
   const H = hdr.row;
   const merges = [...sheet.matchAll(/<mergeCell ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"/g)].map((m) => ({ c1: colNum(m[1]), r1: +m[2], c2: colNum(m[3]), r2: +m[4], col: m[1] }));
   const at = (col, row) => cells[col + row];
@@ -130,7 +131,7 @@ export async function loadSiakad(buf) {
     return c && c.val != null ? String(c.val) : "";
   };
   const rows = [...new Set(Object.values(cells).filter((c) => c.row > H && c.col === "A" && /^\d{6,}$/.test(String(c.val ?? "").trim())).map((c) => c.row))].sort((a, b) => a - b);
-  if (!rows.length) throw new Error("Tidak ada baris mahasiswa (NIM) di file ini.");
+  if (!rows.length) throw new Error(tx("Tidak ada baris mahasiswa (NIM) di file ini."));
   const first = rows[0];
   const cols = [];
   for (const c of Object.values(cells).filter((c) => c.row === first).sort((a, b) => colNum(a.col) - colNum(b.col))) {
@@ -228,33 +229,33 @@ export async function buildFile(S, fill) {
 /* ---------- UI (panel di dalam rekap) ---------- */
 export function initSiakad(db, api) {
   let S = null, fileName = "", fill = null;
-  const fmt = (n) => (n === undefined || n === null || Number.isNaN(n) ? "" : Number.isInteger(n) ? n : n.toFixed(2).replace(".", ","));
+  const fmt = (n) => (n === undefined || n === null || Number.isNaN(n) ? "" : Number.isInteger(n) ? n : dec(n.toFixed(2)));
   function render() {
     const box = $("#skBody");
     if (!S) { box.classList.add("hidden"); return; }
     box.classList.remove("hidden");
     const ss = api.sessions(), course = api.course();
-    $("#skFileInfo").textContent = `${fileName}: ${S.students.length} mahasiswa. ${S.title}`;
-    if (!ss.length) { $("#skGrid").innerHTML = ""; $("#skPreview").innerHTML = ""; $("#skMsg").textContent = `Belum ada rekap kuis untuk "${course}". Pilih mata kuliah di atas.`; $("#skDownload").disabled = true; return; }
+    $("#skFileInfo").textContent = tx`${fileName}: ${S.students.length} mahasiswa. ${S.title}`;
+    if (!ss.length) { $("#skGrid").innerHTML = ""; $("#skPreview").innerHTML = ""; $("#skMsg").textContent = tx`Belum ada rekap kuis untuk "${course}". Pilih mata kuliah di atas.`; $("#skDownload").disabled = true; return; }
     const cols = S.cols.filter((c) => !/kehadiran/i.test(c.label));
-    $("#skGrid").innerHTML = `<tr><th>Kuis (${esc(course)})</th>${cols.map((c) => `<th title="${esc(c.group)}">${esc(c.label)}${c.cpmk ? `<br><span class="muted">${esc(c.cpmk)}</span>` : ""}${c.locked ? `<br><span class="muted">terkunci</span>` : /partisipasi/i.test(c.label) ? "" : `<br><select class="skmode" data-k="${esc(c.key)}" title="Dasar nilai kolom ini"><option value="benar">jumlah benar</option><option value="poin" ${colMode(ss, c.key) === "poin" ? "selected" : ""}>poin (kecepatan)</option></select>`}</th>`).join("")}</tr>` +
+    $("#skGrid").innerHTML = tx`<tr><th>Kuis (${esc(course)})</th>${cols.map((c) => `<th title="${esc(c.group)}">${esc(c.label)}${c.cpmk ? `<br><span class="muted">${esc(c.cpmk)}</span>` : ""}${c.locked ? tx`<br><span class="muted">terkunci</span>` : /partisipasi/i.test(c.label) ? "" : tx`<br><select class="skmode" data-k="${esc(c.key)}" title="Dasar nilai kolom ini"><option value="benar">jumlah benar</option><option value="poin" ${colMode(ss, c.key) === "poin" ? "selected" : ""}>poin (kecepatan)</option></select>`}</th>`).join("")}</tr>` +
       ss.map((s, i) => `<tr><td>K${i + 1} · ${esc(s.title)} <span class="muted">${esc(s.date || "")}</span></td>${cols.map((c) =>
         `<td style="text-align:center"><input type="checkbox" class="skmap" data-id="${esc(s.id)}" data-k="${esc(c.key)}" ${s.siakad && s.siakad[c.key] ? "checked" : ""} ${c.locked ? "disabled" : ""}></td>`).join("")}</tr>`).join("");
     fill = computeFill(S, ss, api.students());
     const act = fill.active;
     $("#skDownload").disabled = !act.length;
-    if (!act.length) { $("#skPreview").innerHTML = ""; $("#skMsg").textContent = "Centang kuis untuk tiap kolom yang mau diisi. Kolom tanpa centang dibiarkan seperti aslinya."; return; }
+    if (!act.length) { $("#skPreview").innerHTML = ""; $("#skMsg").textContent = tx("Centang kuis untuk tiap kolom yang mau diisi. Kolom tanpa centang dibiarkan seperti aslinya."); return; }
     const miss = fill.table.filter((t) => !t.found).length;
-    $("#skMsg").textContent = `Kolom yang diisi: ${act.map((c) => c.label + (c.cpmk ? " " + c.cpmk : "") + (colMode(ss, c.key) === "poin" ? " (dari poin)" : "")).join(", ")}. Nilai = rata-rata kuis yang dicentang (tidak ikut = 0), dibulatkan, minimal ${MIN_NILAI}. Dasar nilai: jumlah benar (benar ÷ soal × 100); "poin" = poin ÷ (soal × 1000) × 100, jadi kecepatan ikut menentukan.` +
-      (miss ? ` ${miss} mahasiswa SIAKAD tidak ada di rekap (diisi ${MIN_NILAI}).` : "") +
-      (fill.outside.length ? ` ${fill.outside.length} peserta kuis tidak ada di file SIAKAD (cek NIM): ${fill.outside.slice(0, 8).map((x) => x.name + (x.nim ? " / " + x.nim : "")).join("; ")}${fill.outside.length > 8 ? "; ..." : ""}.` : "");
-    $("#skPreview").innerHTML = `<tr><th>NIM</th><th>Nama</th>${act.map((c) => `<th>${esc(c.label)}${c.cpmk ? "<br>" + esc(c.cpmk) : ""}</th>`).join("")}<th>Nilai akhir</th><th>Huruf</th></tr>` +
-      fill.table.map((t) => `<tr${t.found ? "" : ' class="muted"'}><td>${esc(t.nim)}</td><td>${esc(t.name)}${t.found ? "" : " (tidak ada di rekap)"}</td>${act.map((c) => `<td>${t.vals[c.col]}</td>`).join("")}<td><b>${fmt(t.final)}</b></td><td>${esc(t.grade ?? "")}</td></tr>`).join("");
+    $("#skMsg").textContent = tx`Kolom yang diisi: ${act.map((c) => c.label + (c.cpmk ? " " + c.cpmk : "") + (colMode(ss, c.key) === "poin" ? tx(" (dari poin)") : "")).join(", ")}. Nilai = rata-rata kuis yang dicentang (tidak ikut = 0), dibulatkan, minimal ${MIN_NILAI}. Dasar nilai: jumlah benar (benar ÷ soal × 100); "poin" = poin ÷ (soal × 1000) × 100, jadi kecepatan ikut menentukan.` +
+      (miss ? tx` ${miss} mahasiswa SIAKAD tidak ada di rekap (diisi ${MIN_NILAI}).` : "") +
+      (fill.outside.length ? tx` ${fill.outside.length} peserta kuis tidak ada di file SIAKAD (cek NIM): ${fill.outside.slice(0, 8).map((x) => x.name + (x.nim ? " / " + x.nim : "")).join("; ")}${fill.outside.length > 8 ? "; ..." : ""}.` : "");
+    $("#skPreview").innerHTML = tx`<tr><th>NIM</th><th>Nama</th>${act.map((c) => `<th>${esc(c.label)}${c.cpmk ? "<br>" + esc(c.cpmk) : ""}</th>`).join("")}<th>Nilai akhir</th><th>Huruf</th></tr>` +
+      fill.table.map((t) => `<tr${t.found ? "" : ' class="muted"'}><td>${esc(t.nim)}</td><td>${esc(t.name)}${t.found ? "" : tx(" (tidak ada di rekap)")}</td>${act.map((c) => `<td>${t.vals[c.col]}</td>`).join("")}<td><b>${fmt(t.final)}</b></td><td>${esc(t.grade ?? "")}</td></tr>`).join("");
   }
   $("#skFile").onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
     try { S = await loadSiakad(await f.arrayBuffer()); fileName = f.name; render(); }
-    catch (err) { S = null; render(); $("#skErr").textContent = "Gagal membaca file: " + err.message; return; }
+    catch (err) { S = null; render(); $("#skErr").textContent = tx("Gagal membaca file: ") + err.message; return; }
     $("#skErr").textContent = "";
   };
   $("#skGrid").onchange = async (e) => {
@@ -263,7 +264,7 @@ export function initSiakad(db, api) {
       const upd = {}, v = m.value === "poin" ? "poin" : true;
       for (const s of api.sessions()) if (s.siakad && s.siakad[m.dataset.k]) upd[`${s.id}/siakad/${m.dataset.k}`] = v;
       if (Object.keys(upd).length) await db.update("rekap", upd);
-      else $("#skMsg").textContent = "Centang kuis untuk kolom ini dulu, lalu pilih dasar nilainya.";
+      else $("#skMsg").textContent = tx("Centang kuis untuk kolom ini dulu, lalu pilih dasar nilainya.");
       return;
     }
     const c = e.target.closest(".skmap"); if (!c) return;
@@ -274,7 +275,7 @@ export function initSiakad(db, api) {
     if (!S || !fill || !fill.active.length) return;
     const blob = await buildFile(S, fill);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fileName; a.click();
-    $("#skMsg").textContent = `File "${fileName}" diunduh. Buka sekali di Excel untuk memeriksa, lalu unggah ke SIAKAD.`;
+    $("#skMsg").textContent = tx`File "${fileName}" diunduh. Buka sekali di Excel untuk memeriksa, lalu unggah ke SIAKAD.`;
   };
   return { render };
 }

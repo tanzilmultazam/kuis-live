@@ -21,9 +21,10 @@ Situs statis, tanpa build step, tanpa framework. ES modules langsung di browser.
 | `common.js` | Parser soal CSV, rumus poin, helper DOM |
 | `rekap.js` | Rekap nilai lintas kuis per mata kuliah: simpan, impor CSV hasil lama, pencocokan mahasiswa (NIM, cadangan nama), unduh CSV |
 | `siakad.js` | Isi file nilai SIAKAD (xlsx) dari rekap: baca/tulis zip+XML sendiri (tanpa pustaka), centang kuis per kolom, hitung ulang rumus |
+| `i18n.js`, `en.js` | Dwibahasa ID/EN: `tx()`, tombol ID \| EN, terjemahan HTML statis; `en.js` = kamus Inggris + template soal dan prompt AI versi Inggris (dimuat hanya bila EN) |
 | `config.js` | Konfigurasi Firebase (apiKey memang publik; keamanan ada di rules) |
 | `database.rules.json` | Rules Realtime Database. Email dosen ditulis `EMAIL_DOSEN_1/2` (placeholder) |
-| `panduan.html` | Panduan dosen + mahasiswa + FAQ (statis). Perbarui bila alur atau pengaturan berubah |
+| `panduan.html`, `guide.html` | Panduan dosen + mahasiswa + FAQ (statis), Indonesia dan Inggris. Perbarui bila alur atau pengaturan berubah |
 | `style.css` | Semua gaya |
 
 ### Model data (Realtime Database)
@@ -62,11 +63,19 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 ## Cara kerja saat mengubah kode
 
 1. Uji lokal tanpa Firebase: `python3 -m http.server 8000`, buka `host.html?demo=1`, lalu beberapa tab `index.html?demo=1`.
-   Uji otomatis: `node tests/e2e.mjs` (Playwright, mode demo, data fiktif; lihat `tests/README.md`). Wajib `0 gagal` sebelum push ke `main`; tambahkan skenario untuk fitur baru.
+   Uji otomatis: `node tests/e2e.mjs` dan `node tests/i18n.mjs` (Playwright, mode demo, data fiktif; lihat `tests/README.md`). Wajib `0 gagal` sebelum push ke `main`; tambahkan skenario untuk fitur baru.
 2. **Naikkan penanda versi** di semua impor dan tag `<script>` (`?v=N`) setiap kali file JS berubah, agar browser tidak memakai cache lama (GitHub Pages cache ±10 menit).
 3. Commit dan push ke `main`, tunggu ±1 menit, lalu cek file yang tayang dengan `fetch(..., {cache: "no-store"})`.
 4. Bila mengubah struktur data, perbarui `database.rules.json` dan pasang di Firebase Console (tab Rules > Publish).
-5. Bahasa antarmuka: Indonesia. Jangan gunakan `alert/confirm` baru tanpa alasan kuat.
+5. Bahasa antarmuka: Indonesia (bawaan) dan Inggris; lihat *Dwibahasa*. Jangan gunakan `alert/confirm` baru tanpa alasan kuat.
+
+## Dwibahasa (ID/EN)
+
+- Teks ditulis dalam bahasa Indonesia di kode lewat `tx("...")` atau ``tx`... ${nilai}` ``; teks itu sekaligus kunci kamus di `en.js` (`{0}`, `{1}` = nilai sisipan). Menambah/mengubah teks = perbarui juga `en.js` (dan `guide.html`); `tests/i18n.mjs` gagal bila ada yang terlewat. HTML statis diterjemahkan otomatis per elemen/teks.
+- Pilihan bahasa: `?lang=` > pilihan tersimpan (`kuislive_lang`) > Indonesia. Bahasa peramban tidak dipakai. Link/QR dan link tugas membawa `&lang=en` bila layar dosen berbahasa Inggris.
+- **Data tidak bergantung bahasa**: `options` B/S = `["Benar","Salah"]` (ikut `qKey`), `state.labels` = `BENAR/SALAH`, jawaban `B/S`, `stats.flag`, dan `Tanpa mata kuliah` disimpan dalam bentuk Indonesia; terjemahkan hanya saat tampil (`tfWord`, `tfLetter`, `tx`). Isi soal tidak pernah diterjemahkan.
+- CSV hasil berjudul kolom Inggris bila diunduh dari antarmuka Inggris (tetap `;` dan koma desimal); `parseHasilCsv` menerima keduanya. Nama file cadangan tetap `kuislive-cadangan-*` (dikecualikan git).
+- Batas: `tfCue()`, serta ciri kesamaan kata dan kata mutlak/negasi di `guessSim()`, hanya memakai daftar kata Indonesia. Untuk soal Inggris hanya ciri panjang yang berlaku; `looksEnglish()` memunculkan catatan di *Uji tebakan*.
 
 ## Format soal (CSV, pemisah `;` atau tab)
 

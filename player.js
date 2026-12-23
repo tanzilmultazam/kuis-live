@@ -1,5 +1,6 @@
 import { connect, mode, TS } from "./db.js?v=8";
-import { $, esc, show, SHAPES, rulesHtml } from "./common.js?v=18";
+import { $, esc, show, SHAPES, rulesHtml, fmtNum } from "./common.js?v=19";
+import { tx, tfWord } from "./i18n.js?v=1";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -16,8 +17,8 @@ function setNimRequired(req, known = true) {
   needNim = req !== false;
   const show = known && needNim;
   $("#nimBox").classList.toggle("hidden", !show);
-  $("#idHint").innerHTML = !known ? "Masukkan PIN dari layar dosen." : needNim ? "Tulis <b>nama lengkap</b> dan <b>NIM lengkap</b> sesuai KRS. Data ini dipakai untuk nilai." : "Tulis <b>nama lengkap</b> Anda.";
-  $("#privNim").textContent = known && !needNim ? "nama" : "nama dan NIM";
+  $("#idHint").innerHTML = !known ? tx("Masukkan PIN dari layar dosen.") : needNim ? tx("Tulis <b>nama lengkap</b> dan <b>NIM lengkap</b> sesuai KRS. Data ini dipakai untuk nilai.") : tx("Tulis <b>nama lengkap</b> Anda.");
+  $("#privNim").textContent = known && !needNim ? tx("nama") : tx("nama dan NIM");
 }
 $("#nimIn").oninput = () => $("#nimWarn").classList.toggle("hidden", /^\d*$/.test($("#nimIn").value.trim()));
 
@@ -45,24 +46,24 @@ checkPin();
 $("#btnJoin").onclick = async () => {
   const p = $("#pinIn").value.trim();
   const nama = $("#nameIn").value.trim().replace(/\s+/g, " "), nim = $("#nimIn").value.trim().replace(/\s+/g, "");
-  if (!/^\d{6}$/.test(p)) return ($("#joinMsg").textContent = "PIN harus 6 angka.");
-  if (nama.length < 3) return ($("#joinMsg").textContent = "Nama belum diisi (minimal 3 huruf).");
-  $("#btnJoin").disabled = true; $("#joinMsg").textContent = "Menghubungkan...";
+  if (!/^\d{6}$/.test(p)) return ($("#joinMsg").textContent = tx("PIN harus 6 angka."));
+  if (nama.length < 3) return ($("#joinMsg").textContent = tx("Nama belum diisi (minimal 3 huruf)."));
+  $("#btnJoin").disabled = true; $("#joinMsg").textContent = tx("Menghubungkan...");
   try {
-    if (!(await db.get(`games/${p}/host`))) throw new Error("PIN tidak ditemukan.");
+    if (!(await db.get(`games/${p}/host`))) throw new Error(tx("PIN tidak ditemukan."));
     const s = await db.get(`games/${p}/state`);
     renderTeams(s && !s.teamList && s.teams); setNimRequired(s ? s.nim : true);
-    if (/\d/.test(nama)) throw new Error(needNim ? "Nama tidak boleh berisi angka. Tulis NIM di kolom NIM." : "Nama tidak boleh berisi angka.");
-    if (needNim && !/^\d+$/.test(nim)) throw new Error("NIM hanya boleh berisi angka (tanpa huruf, spasi, atau tanda baca).");
-    if (needNim && !/^\d{8,15}$/.test(nim)) throw new Error("NIM harus lengkap: 8-15 angka.");
-    if (nTeams && !team) throw new Error("Pilih nomor kelompok Anda.");
+    if (/\d/.test(nama)) throw new Error(needNim ? tx("Nama tidak boleh berisi angka. Tulis NIM di kolom NIM.") : tx("Nama tidak boleh berisi angka."));
+    if (needNim && !/^\d+$/.test(nim)) throw new Error(tx("NIM hanya boleh berisi angka (tanpa huruf, spasi, atau tanda baca)."));
+    if (needNim && !/^\d{8,15}$/.test(nim)) throw new Error(tx("NIM harus lengkap: 8-15 angka."));
+    if (nTeams && !team) throw new Error(tx("Pilih nomor kelompok Anda."));
     const existing = await db.get(`games/${p}/players/${uid}`);
     if (needNim && (!existing || (s && s.phase === "lobby"))) {
       // satu NIM hanya untuk satu perangkat per sesi
       const owner = await db.get(`games/${p}/nims/${nim}`);
-      if (owner && owner !== uid) throw new Error(`NIM ${nim} sudah dipakai peserta lain di sesi ini. Bila itu Anda dari perangkat lain, minta dosen mengeluarkan entri lama di lobi.`);
+      if (owner && owner !== uid) throw new Error(tx`NIM ${nim} sudah dipakai peserta lain di sesi ini. Bila itu Anda dari perangkat lain, minta dosen mengeluarkan entri lama di lobi.`);
       try { await db.set(`games/${p}/nims/${nim}`, uid); }
-      catch { throw new Error(`NIM ${nim} sudah dipakai peserta lain di sesi ini.`); }
+      catch { throw new Error(tx`NIM ${nim} sudah dipakai peserta lain di sesi ini.`); }
       if (myNim && myNim !== nim && pin === p) { try { await db.set(`games/${p}/nims/${myNim}`, null); } catch {} }
       myNim = nim;
     }
@@ -71,7 +72,7 @@ $("#btnJoin").onclick = async () => {
     localStorage.setItem("kuislive_nama", nama); if (needNim) localStorage.setItem("kuislive_nim", nim);
     $("#joinMsg").textContent = ""; editing = false;
     if (pin === p) render(); else start(p);
-  } catch (e) { $("#joinMsg").textContent = e.code === "PERMISSION_DENIED" ? "Kuis sudah dimulai; data tidak bisa diubah." : e.message; }
+  } catch (e) { $("#joinMsg").textContent = e.code === "PERMISSION_DENIED" ? tx("Kuis sudah dimulai; data tidak bisa diubah.") : e.message; }
   $("#btnJoin").disabled = false;
 };
 
@@ -83,7 +84,7 @@ function start(p) {
     const had = me; me = v; renderMe();
     if (had && !v && !leaving && state && state.phase === "lobby") { // dikeluarkan dosen
       unsubs.forEach((u) => u()); unsubs = []; pin = ""; myNim = ""; state = null;
-      $("#status").textContent = ""; $("#joinMsg").textContent = "Anda dikeluarkan dari sesi oleh dosen. Periksa data lalu masuk lagi bila perlu.";
+      $("#status").textContent = ""; $("#joinMsg").textContent = tx("Anda dikeluarkan dari sesi oleh dosen. Periksa data lalu masuk lagi bila perlu.");
       checkPin(); show("p-join");
     }
   }));
@@ -97,8 +98,8 @@ const rulesOpt = () => ({ live: true, teams: state.teams, teamScore: state.teamS
 function renderMe() {
   $("#me").textContent = me ? me.name : "";
   const k = myTeam();
-  $("#myData").innerHTML = me ? `${esc(me.name)}${k ? `<br><b>Kelompok ${k}</b>` : state && state.teamList ? `<br><span class="muted">Kelompok mengikuti daftar dosen</span>` : ""}` +
-    (myScore && myScore.nimWarn && state && state.phase === "lobby" ? `<br><span class="warnchip">⚠ NIM Anda tidak ada di daftar peserta mata kuliah ini. Periksa lagi, mungkin salah ketik; perbaiki lewat Ubah data sebelum kuis dimulai.</span>` : "") : "";
+  $("#myData").innerHTML = me ? `${esc(me.name)}${k ? tx`<br><b>Kelompok ${k}</b>` : state && state.teamList ? tx`<br><span class="muted">Kelompok mengikuti daftar dosen</span>` : ""}` +
+    (myScore && myScore.nimWarn && state && state.phase === "lobby" ? tx`<br><span class="warnchip">⚠ NIM Anda tidak ada di daftar peserta mata kuliah ini. Periksa lagi, mungkin salah ketik; perbaiki lewat Ubah data sebelum kuis dimulai.</span>` : "") : "";
   if (state && state.kinds) $("#rulesBody").innerHTML = rulesHtml(state.kinds, rulesOpt());
 }
 
@@ -107,7 +108,7 @@ $("#btnEdit").onclick = () => {
   if (!state || state.phase !== "lobby") return;
   if (me && me.team) team = me.team;
   renderTeams(!state.teamList && state.teams); setNimRequired(state.nim); editing = true;
-  $("#joinMsg").textContent = "Perbaiki data, lalu tekan Masuk.";
+  $("#joinMsg").textContent = tx("Perbaiki data, lalu tekan Masuk.");
   show("p-join");
 };
 $("#btnLeave").onclick = async () => {
@@ -117,26 +118,26 @@ $("#btnLeave").onclick = async () => {
   myNim = "";
   unsubs.forEach((u) => u()); unsubs = [];
   me = null; state = null; team = 0; pin = ""; editing = false; leaving = false; renderMe();
-  $("#status").textContent = ""; $("#joinMsg").textContent = "Anda sudah keluar. Masukkan PIN untuk masuk lagi.";
+  $("#status").textContent = ""; $("#joinMsg").textContent = tx("Anda sudah keluar. Masukkan PIN untuk masuk lagi.");
   checkPin(); show("p-join");
 };
 
 function render() {
   const s = state; clearInterval(tick);
   if (!pin) return;
-  if (!s) { $("#waitMsg").textContent = "Sesi sudah ditutup."; $("#lobbyActs").classList.add("hidden"); return show("p-wait"); }
+  if (!s) { $("#waitMsg").textContent = tx("Sesi sudah ditutup."); $("#lobbyActs").classList.add("hidden"); return show("p-wait"); }
   $("#lobbyActs").classList.toggle("hidden", s.phase !== "lobby");
   $("#rulesBox").classList.toggle("hidden", !(s.phase === "lobby" && s.kinds));
   if (s.kinds) $("#rulesBody").innerHTML = rulesHtml(s.kinds, rulesOpt());
   if (s.phase === "lobby") {
     if (editing) return; // sedang mengubah data
-    $("#waitMsg").textContent = "Anda sudah masuk. Tunggu dosen memulai. Periksa data Anda:"; return show("p-wait");
+    $("#waitMsg").textContent = tx("Anda sudah masuk. Tunggu dosen memulai. Periksa data Anda:"); return show("p-wait");
   }
   editing = false;
   if (s.phase === "question") {
-    if (!me) { $("#waitMsg").textContent = "Kuis sudah dimulai tanpa Anda."; return show("p-wait"); }
+    if (!me) { $("#waitMsg").textContent = tx("Kuis sudah dimulai tanpa Anda."); return show("p-wait"); }
     if (answeredKey === s.qKey) return show("p-sent");
-    $("#pNum").textContent = `Soal ${s.idx + 1}/${s.total}`;
+    $("#pNum").textContent = tx`Soal ${s.idx + 1}/${s.total}`;
     const box = $("#pBtns");
     if (box.dataset.k !== s.qKey) {
       box.dataset.k = s.qKey;
@@ -144,13 +145,13 @@ function render() {
       $("#pText").textContent = s.text || "";
       $("#pText").classList.toggle("hidden", !s.text);
       box.className = "pbtns n" + s.nOpt + (opts ? " withtext" : "");
-      box.innerHTML = (s.tfr ? `<button class="pbtn tfb tb0" data-t="0"><span>BENAR</span></button><button class="pbtn tfb tb1" data-t="1"><span>SALAH</span></button><div class="tfrlab">Alasan:</div>` : "") +
-        Object.values(s.labels || {}).map((l, i) => `<button class="pbtn c${i}" data-i="${i}"><span>${SHAPES[i]} ${esc(l)}</span>${opts ? `<span class="otext">${esc(opts[i])}</span>` : ""}</button>`).join("");
+      box.innerHTML = (s.tfr ? tx`<button class="pbtn tfb tb0" data-t="0"><span>BENAR</span></button><button class="pbtn tfb tb1" data-t="1"><span>SALAH</span></button><div class="tfrlab">Alasan:</div>` : "") +
+        Object.values(s.labels || {}).map((l, i) => `<button class="pbtn c${i}" data-i="${i}"><span>${SHAPES[i]} ${esc(tfWord(l))}</span>${opts ? `<span class="otext">${esc(opts[i])}</span>` : ""}</button>`).join("");
       if (s.tfr) box.classList.add("tfr");
       // lebih dari satu jawaban: tombol menjadi pilihan (toggle), dikirim sebagai bitmask lewat tombol Kirim
       $("#pMulti").classList.toggle("hidden", !s.multi && !s.tfr);
-      $("#pMulti").textContent = s.tfr ? "Pilih BENAR atau SALAH, lalu pilih alasannya, kemudian tekan Kirim. Bila alasan salah, jawaban gugur."
-        : "Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.";
+      $("#pMulti").textContent = s.tfr ? tx("Pilih BENAR atau SALAH, lalu pilih alasannya, kemudian tekan Kirim. Bila alasan salah, jawaban gugur.")
+        : tx("Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.");
       $("#pSend").classList.toggle("hidden", !s.multi && !s.tfr); $("#pSend").disabled = true;
       // B/S + alasan: satu pilihan di tiap kelompok (B/S, alasan); kode = B/S × 4 + alasan
       const pickOne = (b, sel) => { box.querySelectorAll(sel).forEach((x) => x.classList.toggle("picked", x === b)); };
@@ -171,20 +172,20 @@ function render() {
     return show("p-q");
   }
   const t = myScore && myScore.team;
-  const teamLine = t ? `Kelompok ${t.k}: ${t.score} poin · peringkat ${t.rank} dari ${t.of}` : "";
+  const teamLine = t ? tx`Kelompok ${t.k}: ${t.score} poin · peringkat ${t.rank} dari ${t.of}` : "";
   if (s.phase === "reveal" || s.phase === "race") {
     const l = myScore && myScore.last;
-    if (!l || !l.answered) { $("#resHead").innerHTML = `<span class="badc">Tidak menjawab</span>`; $("#resPts").textContent = "+0"; }
-    else if (l.ok) { $("#resHead").innerHTML = `<span class="okc">Benar!</span>`; $("#resPts").textContent = `+${l.pts}`; }
-    else if (l.part) { $("#resHead").innerHTML = `<span class="okc">Sebagian benar</span>`; $("#resPts").textContent = `+${l.pts}`; }
-    else { $("#resHead").innerHTML = `<span class="badc">${l.why === "alasan" ? "B/S tepat, alasan salah: gugur" : "Salah"}</span>`; $("#resPts").textContent = "+0"; }
-    $("#resRank").textContent = myScore ? `Skor ${myScore.score} · peringkat ${myScore.rank} dari ${myScore.of}` : "";
-    $("#resTeam").textContent = t ? `${teamLine}${t.allOk === false ? " · ada anggota yang salah" : ""}` : "";
+    if (!l || !l.answered) { $("#resHead").innerHTML = tx`<span class="badc">Tidak menjawab</span>`; $("#resPts").textContent = "+0"; }
+    else if (l.ok) { $("#resHead").innerHTML = tx`<span class="okc">Benar!</span>`; $("#resPts").textContent = `+${l.pts}`; }
+    else if (l.part) { $("#resHead").innerHTML = tx`<span class="okc">Sebagian benar</span>`; $("#resPts").textContent = `+${l.pts}`; }
+    else { $("#resHead").innerHTML = `<span class="badc">${l.why === "alasan" ? tx("B/S tepat, alasan salah: gugur") : tx("Salah")}</span>`; $("#resPts").textContent = "+0"; }
+    $("#resRank").textContent = myScore ? tx`Skor ${myScore.score} · peringkat ${myScore.rank} dari ${myScore.of}` : "";
+    $("#resTeam").textContent = t ? `${teamLine}${t.allOk === false ? tx(" · ada anggota yang salah") : ""}` : "";
     return show("p-res");
   }
   if (s.phase === "end") {
-    $("#endRank").textContent = t ? `Kelompok #${t.rank}` : myScore ? `#${myScore.rank}` : "-";
-    $("#endScore").textContent = myScore ? `${myScore.score} poin pribadi · ${String(Math.round(myScore.correct * 100) / 100).replace(".", ",")}/${s.total} benar` : "";
+    $("#endRank").textContent = t ? tx`Kelompok #${t.rank}` : myScore ? `#${myScore.rank}` : "-";
+    $("#endScore").textContent = myScore ? tx`${myScore.score} poin pribadi · ${fmtNum(myScore.correct)}/${s.total} benar` : "";
     $("#endTeam").textContent = teamLine;
     return show("p-end");
   }
@@ -195,5 +196,5 @@ async function answer(qKey, i) {
   if (answeredKey === qKey) return;
   answeredKey = qKey; show("p-sent");
   try { await db.set(`${G}/answers/${qKey}/${uid}`, { c: i, at: TS }); }
-  catch (e) { answeredKey = null; $("#status").textContent = "Gagal kirim (waktu habis?)"; render(); }
+  catch (e) { answeredKey = null; $("#status").textContent = tx("Gagal kirim (waktu habis?)"); render(); }
 }

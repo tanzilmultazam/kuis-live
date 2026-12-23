@@ -4,11 +4,12 @@
 //       tasks/{tid}/keys/{i} {c, expl}                  (Latihan: terbaca setelah menjawab; Ujian: hanya dosen, atau setelah deadline bila reveal)
 //       subs/{uid} {name, nim, pick: {i: posisi}, code, start}, opens/{uid}/{i} = waktu server, answers/{uid}/{i} {c, at}, fin/{uid}
 //       results/{uid} dan byCode/{code} = {name, nilai, correct, n} ditulis dosen saat penilaian (otomatis setelah deadline).
-import { $, esc, parseQuestions, kindsOf, isMulti, keyMask, tfrCode, keyFrac, fmtNum } from "./common.js?v=18";
+import { $, esc, parseQuestions, kindsOf, isMulti, keyMask, tfrCode, keyFrac, fmtNum } from "./common.js?v=19";
+import { tx, isEN, LOCALE, LANGQ } from "./i18n.js?v=1";
 
 const pad = (n) => String(n).padStart(2, "0");
 const toLocal = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-const fmt = (ms) => new Date(ms).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const fmt = (ms) => new Date(ms).toLocaleString(LOCALE, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const ymd = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -32,36 +33,36 @@ export function taskCsv(task, roster) {
   const m = task.meta, keys = task.keys || {}, g = gradeTask(task), N = m.total || Object.keys(task.qs || {}).length;
   const nOpt = (i) => { const o = ((task.qs || {})[i] || {}).options; return o ? Object.keys(o).length : 4; };
   const num = (v) => String(Math.round(v * 1000) / 1000).replace(".", ",");
-  const t = (ms) => ms ? new Date(ms).toLocaleString("id-ID") : "";
-  const head = ["No", "Nama", "NIM", "Dijawab", "Benar", "Nilai", "Selesai", "Mulai", ...Array.from({ length: N }, (_, i) => `S${i + 1}`), ...Array.from({ length: N }, (_, i) => `W${i + 1}`), "Catatan"];
+  const t = (ms) => ms ? new Date(ms).toLocaleString(LOCALE) : "";
+  const head = ["No", tx("Nama"), tx("NIM"), tx("Dijawab"), tx("Benar"), tx("Nilai"), tx("Selesai"), tx("Mulai"), ...Array.from({ length: N }, (_, i) => `S${i + 1}`), ...Array.from({ length: N }, (_, i) => `W${i + 1}`), tx("Catatan")];
   const rows = g.map((r, k) => {
     const s = task.subs[r.uid] || {}, ans = (task.answers || {})[r.uid] || {}, op = (task.opens || {})[r.uid] || {};
     const mine = new Set(Object.entries(s.pick || {}).filter(([, p]) => Number(p) < m.n).map(([i]) => i));
     const S = Array.from({ length: N }, (_, i) => !mine.has(String(i)) ? "" : ans[i] ? num(keyFrac(ans[i].c, keys[i], nOpt(i))) : "0");
     const W = Array.from({ length: N }, (_, i) => mine.has(String(i)) && ans[i] && op[i] ? num((ans[i].at - op[i]) / 1000) : "");
-    const note = [r.extra ? "membuka soal lebih dari jatah" : "", roster && r.nim && !roster[r.nim] ? "NIM tidak terdaftar" : ""].filter(Boolean).join("; ");
-    return [k + 1, r.name, r.nim || "", `${r.answered}/${r.n}`, num(r.correct), r.nilai, r.fin ? "ya" : "", t(s.start), ...S, ...W, note];
+    const note = [r.extra ? tx("membuka soal lebih dari jatah") : "", roster && r.nim && !roster[r.nim] ? tx("NIM tidak terdaftar") : ""].filter(Boolean).join("; ");
+    return [k + 1, r.name, r.nim || "", `${r.answered}/${r.n}`, num(r.correct), r.nilai, r.fin ? tx("ya") : "", t(s.start), ...S, ...W, note];
   });
-  if (roster) { const done = new Set(g.map((r) => r.nim)); for (const [nim, nm] of Object.entries(roster)) if (!done.has(nim)) rows.push([rows.length + 1, nm, nim, "", "", "", "", "", ...Array(2 * N).fill(""), "belum mengerjakan"]); }
+  if (roster) { const done = new Set(g.map((r) => r.nim)); for (const [nim, nm] of Object.entries(roster)) if (!done.has(nim)) rows.push([rows.length + 1, nm, nim, "", "", "", "", "", ...Array(2 * N).fill(""), tx("belum mengerjakan")]); }
   return [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
 }
 
 export function initTasks(db, TS, api) {
   let data = {}, unsub = null, formFor = null;
-  const link = (tid) => `${location.href.replace(/host\.html.*$/, "").split("?")[0]}tugas.html?t=${tid}${api.demo ? "&demo=1" : ""}`;
+  const link = (tid) => `${location.href.replace(/host\.html.*$/, "").split("?")[0]}tugas.html?t=${tid}${api.demo ? "&demo=1" : ""}${LANGQ}`;
   const now = () => Date.now() + db.serverOffset();
 
   function render() {
     const rows = Object.entries(data).filter(([, t]) => t && t.meta).sort((a, b) => b[1].meta.created - a[1].meta.created);
     $("#tkEmpty").classList.toggle("hidden", !!rows.length);
-    $("#tkList").innerHTML = rows.length ? `<tr><th>Tugas</th><th>Mode</th><th>Dibuka – deadline</th><th>Mengerjakan</th><th>Selesai</th><th>Status</th><th></th></tr>` +
+    $("#tkList").innerHTML = rows.length ? tx`<tr><th>Tugas</th><th>Mode</th><th>Dibuka – deadline</th><th>Mengerjakan</th><th>Selesai</th><th>Status</th><th></th></tr>` +
       rows.map(([tid, t]) => {
         const m = t.meta, nSub = Object.keys(t.subs || {}).length, nFin = Object.keys(t.fin || {}).length;
-        const st = m.graded ? "Dinilai" : now() > m.deadline ? "Ditutup, menunggu nilai" : now() < m.openAt ? "Belum dibuka" : "Dibuka";
-        return `<tr><td>${esc(m.title)}<br><span class="muted">${esc(m.course || "")} · ${m.n} dari ${m.total} soal</span></td><td>${m.mode === "ujian" ? "Ujian" : "Latihan"}</td>
+        const st = m.graded ? tx("Dinilai") : now() > m.deadline ? tx("Ditutup, menunggu nilai") : now() < m.openAt ? tx("Belum dibuka") : tx("Dibuka");
+        return tx`<tr><td>${esc(m.title)}<br><span class="muted">${esc(m.course || "")} · ${m.n} dari ${m.total} soal</span></td><td>${m.mode === "ujian" ? tx("Ujian") : tx("Latihan")}</td>
           <td>${fmt(m.openAt)}<br>${fmt(m.deadline)}</td><td>${nSub}</td><td>${nFin}</td><td>${st}</td>
           <td style="text-align:right;white-space:nowrap"><button class="btn small" data-tk="copy" data-id="${tid}">Salin link</button>
-          ${now() > m.deadline ? `<button class="btn ghost small" data-tk="grade" data-id="${tid}">${m.graded ? "Nilai ulang" : "Nilai"}</button>` : ""}
+          ${now() > m.deadline ? `<button class="btn ghost small" data-tk="grade" data-id="${tid}">${m.graded ? tx("Nilai ulang") : tx("Nilai")}</button>` : ""}
           <button class="btn ghost small" data-tk="res" data-id="${tid}">Hasil</button>
           <button class="btn ghost small" data-tk="del" data-id="${tid}">Hapus</button></td></tr>`;
       }).join("") : "";
@@ -100,12 +101,12 @@ export function initTasks(db, TS, api) {
         const rid = t.meta.rekapId || newId();
         const oldRows = Object.values((t.meta.rekapId && (await db.get(`rekap/${rid}/rows`))) || {}), keyOf = {};
         oldRows.forEach((r) => { if (r && r.key && r.nim) keyOf[r.nim] = r.key; }); // gabungan baris yang dibuat dosen tetap dipertahankan
-        await db.update(`rekap/${rid}`, { course: t.meta.course || "Tanpa mata kuliah", title: `${t.meta.mode === "ujian" ? "Ujian" : "Latihan"}: ${t.meta.title}`,
+        await db.update(`rekap/${rid}`, { course: t.meta.course || "Tanpa mata kuliah", title: `${t.meta.mode === "ujian" ? tx("Ujian") : tx("Latihan")}: ${t.meta.title}`,
           date: ymd(t.meta.deadline), nQ: t.meta.n, saved: TS,
           rows: g.map((r) => ({ name: r.name + (r.nim ? " / " + r.nim : ""), nim: r.nim || "", score: Math.round(r.correct * 1000), correct: r.correct, nilai: r.nilai, ...(keyOf[r.nim] ? { key: keyOf[r.nim] } : {}) })) });
         if (!t.meta.rekapId) await db.set(`tasks/${tid}/meta/rekapId`, rid);
       }
-    } catch (err) { $("#tkMsg").textContent = "Gagal menilai: " + (err.code || err.message); }
+    } catch (err) { $("#tkMsg").textContent = tx("Gagal menilai: ") + (err.code || err.message); }
     finally { grading.delete(tid); }
   }
 
@@ -113,11 +114,11 @@ export function initTasks(db, TS, api) {
     const b = e.target.closest("[data-tk]"); if (!b) return;
     const tid = b.dataset.id, t = data[tid]; if (!t) return;
     if (b.dataset.tk === "copy") {
-      try { await navigator.clipboard.writeText(link(tid)); $("#tkMsg").textContent = "Link disalin: " + link(tid); }
-      catch { $("#tkMsg").textContent = "Link: " + link(tid); }
+      try { await navigator.clipboard.writeText(link(tid)); $("#tkMsg").textContent = tx("Link disalin: ") + link(tid); }
+      catch { $("#tkMsg").textContent = tx("Link: ") + link(tid); }
     }
-    if (b.dataset.tk === "grade") { await grade(tid); $("#tkMsg").textContent = `"${t.meta.title}" dinilai.`; }
-    if (b.dataset.tk === "del" && confirm(`Hapus tugas "${t.meta.title}" beserta semua jawaban mahasiswa? Rekap nilai yang sudah tersimpan tidak ikut terhapus.`)) await db.set(`tasks/${tid}`, null);
+    if (b.dataset.tk === "grade") { await grade(tid); $("#tkMsg").textContent = tx`"${t.meta.title}" dinilai.`; }
+    if (b.dataset.tk === "del" && confirm(tx`Hapus tugas "${t.meta.title}" beserta semua jawaban mahasiswa? Rekap nilai yang sudah tersimpan tidak ikut terhapus.`)) await db.set(`tasks/${tid}`, null);
     if (b.dataset.tk === "res") { resTid = tid; renderRes(); $("#tkRes").scrollIntoView({ behavior: "smooth", block: "start" }); }
   };
 
@@ -128,8 +129,8 @@ export function initTasks(db, TS, api) {
     if (!t || !t.meta) { $("#tkRes").innerHTML = ""; resTid = null; return; }
     const g = gradeTask(t), keysOk = !!t.keys;
     const roster = api.roster ? api.roster(t.meta.course) : null;
-    const nimWarn = (nim) => roster && nim && !roster[nim] ? ' <span class="warnchip" title="NIM tidak ada di daftar peserta mata kuliah">⚠ tidak terdaftar</span>' : "";
-    $("#tkRes").innerHTML = `<h3>${esc(t.meta.title)}</h3>
+    const nimWarn = (nim) => roster && nim && !roster[nim] ? tx(' <span class="warnchip" title="NIM tidak ada di daftar peserta mata kuliah">⚠ tidak terdaftar</span>') : "";
+    $("#tkRes").innerHTML = tx`<h3>${esc(t.meta.title)}</h3>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <label>Deadline <input type="datetime-local" id="tkNewDl" value="${toLocal(t.meta.deadline)}"></label>
         <button class="btn ghost small" id="tkSaveDl">Simpan deadline</button>
@@ -139,54 +140,54 @@ export function initTasks(db, TS, api) {
         <span class="muted">|</span>
         <button class="btn small" id="tkCsv" title="Nilai per mahasiswa, nilai dan waktu per soal, serta peserta yang belum mengerjakan">Unduh hasil (CSV)</button>
         <span class="muted">|</span>
-        ${t.meta.toRekap ? `<span class="muted">Masuk rekap ${esc(t.meta.course || "Tanpa mata kuliah")}: ya${t.meta.rekapId ? "" : " (setelah dinilai)"}</span>`
-          : `<button class="btn ghost small" id="tkToRk" title="Masukkan nilai tugas ini ke rekap mata kuliah, juga bila lupa dicentang saat membuat tugas">Masukkan ke rekap ${esc(t.meta.course || "")}</button>`}
+        ${t.meta.toRekap ? tx`<span class="muted">Masuk rekap ${esc(t.meta.course || tx("Tanpa mata kuliah"))}: ya${t.meta.rekapId ? "" : tx(" (setelah dinilai)")}</span>`
+          : tx`<button class="btn ghost small" id="tkToRk" title="Masukkan nilai tugas ini ke rekap mata kuliah, juga bila lupa dicentang saat membuat tugas">Masukkan ke rekap ${esc(t.meta.course || "")}</button>`}
       </div>
       <p class="muted" id="tkResMsg"></p>` +
-      (g.length ? `<table><tr><th>Nama</th><th>NIM</th><th>Dijawab</th><th>Benar</th><th>Nilai</th><th>Selesai</th></tr>` +
-        g.map((r) => `<tr><td>${esc(r.name)}${r.extra ? ' <span class="warnchip" title="Membuka soal lebih dari jatah (mungkin mengakali aplikasi)">⚠</span>' : ""}</td><td>${esc(r.nim || "-")}${nimWarn(r.nim)}</td><td>${r.answered}/${r.n}</td><td>${keysOk ? fmtNum(r.correct) : ""}</td><td><b>${keysOk ? r.nilai : ""}</b></td><td>${r.fin ? "✔" : ""}</td></tr>`).join("") + "</table>"
-        : `<p class="muted">Belum ada yang mengerjakan.</p>`) +
+      (g.length ? tx`<table><tr><th>Nama</th><th>NIM</th><th>Dijawab</th><th>Benar</th><th>Nilai</th><th>Selesai</th></tr>` +
+        g.map((r) => `<tr><td>${esc(r.name)}${r.extra ? tx(' <span class="warnchip" title="Membuka soal lebih dari jatah (mungkin mengakali aplikasi)">⚠</span>') : ""}</td><td>${esc(r.nim || "-")}${nimWarn(r.nim)}</td><td>${r.answered}/${r.n}</td><td>${keysOk ? fmtNum(r.correct) : ""}</td><td><b>${keysOk ? r.nilai : ""}</b></td><td>${r.fin ? "✔" : ""}</td></tr>`).join("") + "</table>"
+        : tx`<p class="muted">Belum ada yang mengerjakan.</p>`) +
       (roster ? (() => { const done = new Set(g.map((r) => r.nim)), miss = Object.entries(roster).filter(([n]) => !done.has(n));
-        return miss.length ? `<details style="margin-top:8px"><summary>Belum mengerjakan: ${miss.length} dari ${Object.keys(roster).length} peserta terdaftar</summary><p>${miss.map(([n, nm]) => `${esc(nm)} (${esc(n)})`).join(", ")}</p></details>` : ""; })() : "");
+        return miss.length ? tx`<details style="margin-top:8px"><summary>Belum mengerjakan: ${miss.length} dari ${Object.keys(roster).length} peserta terdaftar</summary><p>${miss.map(([n, nm]) => `${esc(nm)} (${esc(n)})`).join(", ")}</p></details>` : ""; })() : "");
     const msg = (x) => ($("#tkResMsg").textContent = x);
     $("#tkSaveDl").onclick = async () => {
       const dl = new Date($("#tkNewDl").value).getTime();
-      if (!dl || dl <= t.meta.openAt) return msg("Deadline harus setelah waktu dibuka.");
+      if (!dl || dl <= t.meta.openAt) return msg(tx("Deadline harus setelah waktu dibuka."));
       const upd = { "meta/deadline": dl };
       if (dl > now() && t.meta.graded) upd["meta/graded"] = null; // dibuka lagi: nilai dihitung ulang setelah deadline baru
-      try { await db.update(`tasks/${resTid}`, upd); msg(`Deadline diubah ke ${fmt(dl)}.` + (upd["meta/graded"] === null ? " Nilai akan dihitung ulang setelah deadline baru." : "")); }
-      catch (e) { msg("Gagal: " + (e.code || e.message)); }
+      try { await db.update(`tasks/${resTid}`, upd); msg(tx`Deadline diubah ke ${fmt(dl)}.` + (upd["meta/graded"] === null ? tx(" Nilai akan dihitung ulang setelah deadline baru.") : "")); }
+      catch (e) { msg(tx("Gagal: ") + (e.code || e.message)); }
     };
     $("#tkCsv").onclick = () => {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob(["\uFEFF" + taskCsv(t, roster)], { type: "text/csv" }));
-      a.download = `hasil-tugas-${t.meta.title.replace(/[^\w-]+/g, "_")}-${resTid}.csv`; a.click();
+      a.download = `${isEN ? "results-assignment" : "hasil-tugas"}-${t.meta.title.replace(/[^\w-]+/g, "_")}-${resTid}.csv`; a.click();
     };
     if ($("#tkToRk")) $("#tkToRk").onclick = async () => {
       try {
         await db.set(`tasks/${resTid}/meta/toRekap`, true);
-        if (now() > t.meta.deadline) { await grade(resTid); msg(`Nilai dimasukkan ke rekap ${t.meta.course}.`); }
-        else msg(`Nilai akan masuk rekap ${t.meta.course} setelah deadline.`);
-      } catch (e) { msg("Gagal: " + (e.code || e.message)); }
+        if (now() > t.meta.deadline) { await grade(resTid); msg(tx`Nilai dimasukkan ke rekap ${t.meta.course}.`); }
+        else msg(tx`Nilai akan masuk rekap ${t.meta.course} setelah deadline.`);
+      } catch (e) { msg(tx("Gagal: ") + (e.code || e.message)); }
     };
     $("#tkRelease").onclick = async () => {
-      const nim = $("#tkRelNim").value.trim(); if (!/^\d{8,15}$/.test(nim)) return msg("Tulis NIM 8-15 angka.");
-      const owner = (t.nims || {})[nim]; if (!owner) return msg(`NIM ${nim} belum dipakai di tugas ini.`);
+      const nim = $("#tkRelNim").value.trim(); if (!/^\d{8,15}$/.test(nim)) return msg(tx("Tulis NIM 8-15 angka."));
+      const owner = (t.nims || {})[nim]; if (!owner) return msg(tx`NIM ${nim} belum dipakai di tugas ini.`);
       const s = (t.subs || {})[owner], nAns = Object.keys(((t.answers || {})[owner]) || {}).length;
-      const what = s ? `pengerjaan atas nama "${s.name}" (${nAns} soal dijawab) akan dihapus` : "NIM ini diklaim tanpa pengerjaan";
-      if (!confirm(`Lepas NIM ${nim}? ${what}. Mahasiswa pemilik NIM bisa mulai lagi dari awal.`)) return;
+      const what = s ? tx`pengerjaan atas nama "${s.name}" (${nAns} soal dijawab) akan dihapus` : tx("NIM ini diklaim tanpa pengerjaan");
+      if (!confirm(tx`Lepas NIM ${nim}? ${what}. Mahasiswa pemilik NIM bisa mulai lagi dari awal.`)) return;
       const upd = { [`nims/${nim}`]: null, [`subs/${owner}`]: null, [`opens/${owner}`]: null, [`answers/${owner}`]: null, [`fin/${owner}`]: null, [`results/${owner}`]: null };
       if (s && s.code) upd[`byCode/${s.code}`] = null;
-      try { await db.update(`tasks/${resTid}`, upd); msg(`NIM ${nim} dilepas.`); } catch (e) { msg("Gagal: " + (e.code || e.message)); }
+      try { await db.update(`tasks/${resTid}`, upd); msg(tx`NIM ${nim} dilepas.`); } catch (e) { msg(tx("Gagal: ") + (e.code || e.message)); }
     };
   }
 
   // Formulir "Jadikan tugas" dari baris bank soal
   function openForm(id) {
     const q = api.bank()[id]; if (!q) return;
-    let total; try { total = parseQuestions(q.csv).length; } catch (err) { return alert("Soal tidak valid: " + err.message); }
+    let total; try { total = parseQuestions(q.csv).length; } catch (err) { return alert(tx("Soal tidak valid: ") + err.message); }
     formFor = id;
-    $("#tkFormTitle").textContent = `Jadikan tugas: ${q.title} (${total} soal)`;
+    $("#tkFormTitle").textContent = tx`Jadikan tugas: ${q.title} (${total} soal)`;
     $("#tkTitle").value = q.title; $("#tkCourse").value = q.course || "";
     $("#tkN").value = String(Math.min(10, total)); $("#tkN").max = String(total);
     $("#tkOpen").value = toLocal(Date.now()); $("#tkDeadline").value = toLocal(Date.now() + 7 * 864e5);
@@ -194,7 +195,7 @@ export function initTasks(db, TS, api) {
     // kolom waktu per soal di file hanya dipakai bila dicentang; bawaan: semua soal memakai Waktu per soal
     const times = parseQuestions(q.csv).map((x) => x.time).filter(Boolean);
     $("#tkFileTimeBox").classList.toggle("hidden", !times.length); $("#tkFileTime").checked = false;
-    $("#tkFileTimeLbl").textContent = times.length ? `Pakai kolom waktu dari file soal (${times.length} soal, ${Math.min(...times)}-${Math.max(...times)} detik)` : "";
+    $("#tkFileTimeLbl").textContent = times.length ? tx`Pakai kolom waktu dari file soal (${times.length} soal, ${Math.min(...times)}-${Math.max(...times)} detik)` : "";
     $("#tkOnly").checked = false; syncOnly();
     $("#tkErr").textContent = ""; $("#tkForm").classList.remove("hidden");
     syncMode(); $("#tkForm").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -203,15 +204,15 @@ export function initTasks(db, TS, api) {
     const uj = $("#tkMode").value === "ujian";
     $("#tkRevealBox").classList.toggle("hidden", !uj);
     $("#tkToRekap").checked = uj;
-    $("#tkModeInfo").textContent = uj ? "Ujian: kunci tidak tampil. Nilai dihitung otomatis setelah deadline (saat layar dosen dibuka), masuk rekap, dan dilihat mahasiswa lewat link yang sama."
-      : "Latihan: kunci dan pembahasan tampil setelah tiap soal dijawab; nilai langsung keluar.";
+    $("#tkModeInfo").textContent = uj ? tx("Ujian: kunci tidak tampil. Nilai dihitung otomatis setelah deadline (saat layar dosen dibuka), masuk rekap, dan dilihat mahasiswa lewat link yang sama.")
+      : tx("Latihan: kunci dan pembahasan tampil setelah tiap soal dijawab; nilai langsung keluar.");
   };
   $("#tkMode").onchange = syncMode;
   const syncOnly = () => {
     const c = $("#tkCourse").value.trim(), ro = api.roster ? api.roster(c) : null;
     $("#tkOnlyBox").classList.toggle("hidden", !$("#tkNim").checked);
-    $("#tkOnlyInfo").textContent = ro ? `Daftar peserta ${c}: ${Object.keys(ro).length} mahasiswa. NIM di luar daftar ${$("#tkOnly").checked ? "ditolak" : "diberi peringatan (masih bisa lanjut)"}.`
-      : `Belum ada daftar peserta untuk "${c || "(tanpa mata kuliah)"}": NIM tidak bisa dicek. Impor di tab Rekap > Daftar peserta.`;
+    $("#tkOnlyInfo").textContent = ro ? tx`Daftar peserta ${c}: ${Object.keys(ro).length} mahasiswa. NIM di luar daftar ${$("#tkOnly").checked ? tx("ditolak") : tx("diberi peringatan (masih bisa lanjut)")}.`
+      : tx`Belum ada daftar peserta untuk "${c || tx("(tanpa mata kuliah)")}": NIM tidak bisa dicek. Impor di tab Rekap > Daftar peserta.`;
   };
   $("#tkCourse").addEventListener("input", syncOnly); $("#tkNim").addEventListener("change", syncOnly); $("#tkOnly").addEventListener("change", syncOnly);
   $("#tkCancel").onclick = () => { $("#tkForm").classList.add("hidden"); formFor = null; };
@@ -220,8 +221,8 @@ export function initTasks(db, TS, api) {
     const qs = parseQuestions(q.csv), n = Math.floor(Number($("#tkN").value));
     const openAt = new Date($("#tkOpen").value).getTime(), deadline = new Date($("#tkDeadline").value).getTime();
     const limit = Number($("#tkLimit").value), fileTime = $("#tkFileTime").checked;
-    const err = !$("#tkTitle").value.trim() ? "Isi judul." : !(n >= 1 && n <= qs.length) ? `Jumlah soal 1-${qs.length}.`
-      : !openAt || !deadline ? "Isi waktu dibuka dan deadline." : deadline <= openAt ? "Deadline harus setelah waktu dibuka." : deadline <= Date.now() ? "Deadline sudah lewat." : "";
+    const err = !$("#tkTitle").value.trim() ? tx("Isi judul.") : !(n >= 1 && n <= qs.length) ? tx`Jumlah soal 1-${qs.length}.`
+      : !openAt || !deadline ? tx("Isi waktu dibuka dan deadline.") : deadline <= openAt ? tx("Deadline harus setelah waktu dibuka.") : deadline <= Date.now() ? tx("Deadline sudah lewat.") : "";
     if (err) return ($("#tkErr").textContent = err);
     const tid = newId();
     const meta = { title: $("#tkTitle").value.trim(), course: $("#tkCourse").value.trim(), mode: $("#tkMode").value, openAt, deadline, n, total: qs.length,
@@ -236,14 +237,14 @@ export function initTasks(db, TS, api) {
     });
     try {
       const ro = api.roster ? api.roster(meta.course) : null;
-      if (meta.only && !ro) return ($("#tkErr").textContent = `Belum ada daftar peserta untuk "${meta.course || "(tanpa mata kuliah)"}". Impor dulu di tab Rekap, atau matikan Hanya NIM terdaftar.`);
+      if (meta.only && !ro) return ($("#tkErr").textContent = tx`Belum ada daftar peserta untuk "${meta.course || tx("(tanpa mata kuliah)")}". Impor dulu di tab Rekap, atau matikan Hanya NIM terdaftar.`);
       if (ro) meta.listed = true;
       await db.set(`tasks/${tid}`, { meta, qs: QS, keys: KEYS, ...(ro ? { allow: Object.fromEntries(Object.keys(ro).map((n) => [n, true])) } : {}) });
       $("#tkForm").classList.add("hidden"); formFor = null;
       try { await navigator.clipboard.writeText(link(tid)); } catch {}
-      $("#tkMsg").textContent = `Tugas dibuat. Link (sudah disalin bila diizinkan browser): ${link(tid)}`;
+      $("#tkMsg").textContent = tx`Tugas dibuat. Link (sudah disalin bila diizinkan browser): ${link(tid)}`;
       $("#tkPanel").open = true; if (window.kuisSetTab) window.kuisSetTab("tugas");
-    } catch (e2) { $("#tkErr").textContent = "Gagal membuat tugas: " + (e2.code || e2.message); }
+    } catch (e2) { $("#tkErr").textContent = tx("Gagal membuat tugas: ") + (e2.code || e2.message); }
   };
 
   return {

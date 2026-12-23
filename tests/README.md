@@ -9,4 +9,8 @@ node tests/e2e.mjs
 
 Cakupan: parser soal (kolom waktu, jenis campuran), peringatan mutu, pencocokan rekap; kuis individu (waktu per soal, CSV hasil, analisis butir); mode kelompok, NIM ganda/berhuruf, ubah/keluar/dikeluarkan di lobi; pemulihan sesi, acak, tanpa NIM; tab mata kuliah, impor/urut/gabung/pisah rekap, cadangan, hapus massal, pulihkan; isi file nilai SIAKAD (file tiruan dibuat dengan `python3` + `openpyxl`; bagian ini dilewati bila tidak tersedia).
 
-Jalankan sebelum setiap push ke `main`. Keluaran diakhiri `N lulus, 0 gagal`; kode keluar 1 bila ada yang gagal.
+`node tests/i18n.mjs` menguji antarmuka dwibahasa: kelengkapan kamus `en.js`, Indonesia tetap bawaan, kuis live dan tugas dalam bahasa Inggris tanpa sisa teks Indonesia, serta impor CSV lintas bahasa.
+
+Agar lebih cepat, bagian `e2e.mjs` bisa dijalankan paralel: `BAGIAN=1,2,3 node tests/e2e.mjs` (tanpa `BAGIAN` = semua).
+
+Jalankan keduanya sebelum setiap push ke `main`. Keluaran diakhiri `N lulus, 0 gagal`; kode keluar 1 bila ada yang gagal.

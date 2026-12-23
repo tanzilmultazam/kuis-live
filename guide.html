@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kuis Live Guide</title>
+<link rel="stylesheet" href="style.css?v=13">
+<style>
+  .guide{max-width:860px;margin:0 auto;padding:20px 18px 60px;line-height:1.6}
+  .guide h1{margin-bottom:4px}.guide h2{margin-top:34px;border-bottom:1px solid #334;padding-bottom:4px}.guide h3{margin-top:20px}
+  .guide table{width:100%;border-collapse:collapse;margin:8px 0}.guide td,.guide th{border:1px solid #334;padding:6px 8px;vertical-align:top;text-align:left}
+  .guide code{background:#1d2333;padding:1px 5px;border-radius:4px}
+  .guide nav a{margin-right:14px}
+  .guide ol li,.guide ul li{margin:4px 0}
+  .tip{background:#1f3a2a;border-radius:8px;padding:8px 12px;margin:10px 0}
+</style>
+</head>
+<body>
+<main class="guide">
+  <h1>Kuis Live Guide</h1>
+  <p class="muted">Live classroom quizzes with rankings and a race, self-paced assignments by link, a gradebook for each course, and completion of SIAKAD grade files. <a href="panduan.html" lang="id">Bahasa Indonesia</a></p>
+  <nav><a href="#dosen">For lecturers</a><a href="#mahasiswa">For students</a><a href="#faq">Troubleshooting</a></nav>
+
+  <h2 id="dosen">For lecturers</h2>
+  <h3>1. Quick start</h3>
+  <ol>
+    <li>Open the <b>Lecturer Screen</b> on the laptop connected to the projector, then <b>Sign in with Google</b> (a registered lecturer account).</li>
+    <li>In the <b>Question bank &amp; live quiz</b> tab, click <b>Download question template</b> (format + quality rules) or <b>Download AI prompt</b> (to write questions from course material in an AI chat).</li>
+    <li>Save the questions as CSV and click <b>Import CSV files</b>, or click <b>+ New quiz</b> and paste them. Enter the course name so that questions and grades are grouped.</li>
+    <li>Set up the session (time, number of questions, mode, etc.), then click <b>Play</b> on the quiz row. The screen shows a QR code and PIN.</li>
+    <li>Students scan the QR code or open the student page and enter the PIN, their full name, and their student ID.</li>
+    <li>Click <b>Start quiz</b>. For each question: question → answer + explanation → race → next question.</li>
+    <li>On the <b>Final results</b> screen, grades are saved automatically to the course gradebook; download the results CSV and view the <b>Item analysis</b>. Click <b>Close session</b> to delete the session data from the database.</li>
+  </ol>
+
+  <h3>2. Question types and CSV format</h3>
+  <p>One question per line, separated by semicolons (<code>;</code>). Put text containing a semicolon in double quotes. Lines starting with <code>#</code> are ignored. The last column, <code>time</code> (seconds, 5-300), is optional.</p>
+  <table>
+    <tr><th>Type</th><th>Format</th><th>Scoring</th></tr>
+    <tr><td>True/False</td><td><code>statement;T or F;explanation;time</code></td><td>Correct = 1</td></tr>
+    <tr><td>Multiple choice</td><td><code>question;A;B;C;D;key;explanation;time</code> (2-4 options)</td><td>Correct = 1</td></tr>
+    <tr><td>Multiple choice, more than one answer</td><td>same, with several letters in the key column, e.g. <code>AC</code></td><td>(keys selected − distractors selected) ÷ number of keys, minimum 0</td></tr>
+    <tr><td>True/False + reason</td><td><code>statement;T or F;reason A;reason B;reason C;reason D;reason key;explanation;time</code></td><td>1 only if both T/F and the reason are correct; a wrong reason forfeits the answer (0)</td></tr>
+  </table>
+  <p>The Indonesian letters <code>B</code> (true) and <code>S</code> (false) are accepted as well. Files work the same way in either interface language; questions are always shown in the language in which they were written.</p>
+  <p>Live quiz: a correct answer earns 500-1000 points (the faster, the higher) for the ranking. The 0-100 grade = number correct ÷ number of questions × 100.</p>
+  <div class="tip">⚠ labels in the question bank: <b>key pattern</b> (the key is often the longest option, statements with absolute words are always false, or guessing from one text cue is far above random) and <b>questions need review</b> (from earlier sessions: negative discrimination, too difficult or too easy). The <b>Guessing test</b> button in the editor shows the simulation for each cue and the questions to correct. Hover over a label for details.</div>
+  <div class="tip"><b>Limitation for English questions:</b> the option-length cues work in any language, but the word-overlap cue, the absolute/negative-word cues, and the True/False absolute-word warning use Indonesian word lists. No warning of those kinds does not mean that an English question set is free of them.</div>
+
+  <h3>3. Session settings</h3>
+  <table>
+    <tr><th>Setting</th><th>Function</th></tr>
+    <tr><td>Time per question + Use the time column from the question file</td><td>The selected time applies to all questions (live quizzes and assignments). The time column in the file is used only if <b>Use the time column from the question file</b> is ticked; questions without a value keep the selected time.</td></tr>
+    <tr><td>Number of questions + Prefer questions not used before</td><td>Draws N random questions from the quiz, with each question type represented in proportion to the bank; used questions return only after all have appeared. Prepare a bank of 3-4 times N.</td></tr>
+    <tr><td>Show questions on students' phones</td><td>Off by default (questions appear only on the projector, which reduces copying into AI tools). Turn on for online classes.</td></tr>
+    <tr><td>Group mode</td><td>Students choose a group number; the group score is the average of members' points, or points only if all are correct. See <a href="#kelompok">Group quizzes</a>.</td></tr>
+    <tr><td>Auto-advance</td><td>The answer and race screens advance by themselves. The lecturer's laptop must stay open with the tab visible.</td></tr>
+    <tr><td>Shuffle questions / options</td><td>Shuffled once per session, the same for all participants.</td></tr>
+    <tr><td>Require student ID</td><td>Turn off for non-class events. It is turned on again every time the lecturer screen is opened.</td></tr>
+  </table>
+  <p>During a quiz, <b>Close question now</b> closes a question before time runs out; <b>End quiz here</b> stops the quiz and grades the questions already played. In the lobby, the ✕ button on a name removes a participant (e.g. a mistyped student ID). If the lecturer's laptop is closed or the browser reloads, open the lecturer screen again and click <b>Resume session</b>.</p>
+
+  <h3 id="kelompok">Group quizzes</h3>
+  <ol>
+    <li>There are two ways to form groups:
+      <ul>
+        <li><b>Groups fixed for the semester (recommended if you have a list):</b> in the Gradebook tab &gt; <b>Course roster</b>, enter the course and <b>Import groups</b> from a CSV with one student per line: <code>ID;Name;Group</code> (e.g. <code>242040100001;Ani Lestari;3</code>). When starting a quiz for that course, choose Mode <b>Groups: from the course roster</b>. Students do not choose a group; the app matches their student ID and their phone shows the group number. The lobby shows attendance per group (e.g. 3/6 present). Student IDs not on the list are scored individually.</li>
+        <li><b>Groups formed in class:</b> choose the number of groups under Mode, announce the numbers, and students choose theirs when joining.</li>
+      </ul></li>
+    <li>Choose the <b>Group scoring</b>:
+      <ul>
+        <li><b>Average of members' points</b>: group points per question = sum of members' points ÷ number of members. Members who are wrong or do not answer count as 0 and lower the group score.</li>
+        <li><b>Points only if all members are correct</b>: the group receives points (calculated as above) only if every member present is correct; one wrong answer = 0 for that question.</li>
+        <li>Divisor: for roster-based groups it is the <b>number of registered members</b>, so absent members count as 0 (a group of 6 with 3 present, all correct, receives half the points). For groups formed in class it is the number who joined.</li>
+      </ul></li>
+    <li>Choose the race vehicle (horses or racing cars), then open the lobby. Each student joins on their own phone. The lobby shows the members of each group; changing groups or leaving is possible only before the quiz starts.</li>
+    <li>Each member answers on their own phone (not one phone per group). Discussion within a group is up to you.</li>
+    <li>The race and Final results show the group ranking (score, number of questions all members answered correctly, member names) alongside the individual ranking. The results CSV contains a Group column and a group ranking table.</li>
+    <li>The 0-100 grade in the gradebook and SIAKAD remains individual; group scores are for ranking and class discussion.</li>
+  </ol>
+  <p class="muted">Students who join after the quiz has started cannot choose a group and take part individually.</p>
+
+  <h3>4. Self-paced assignments (no live session)</h3>
+  <ol>
+    <li>In the question bank, click <b>Make assignment</b>. Choose <b>Practice</b> (answer and explanation after each question, immediate grade) or <b>Exam</b> (grades after the deadline, no answers shown during the attempt).</li>
+    <li>Set the opening time, deadline, questions per student (drawn at random from the quiz), time per question, and whether grades go to the gradebook.</li>
+    <li>Click <b>Create assignment &amp; copy link</b>, then share the link with the class (WhatsApp/LMS).</li>
+    <li>In the <b>Self-paced assignments</b> tab, monitor the number of attempts. After the deadline, grades are calculated automatically when the lecturer screen is opened, then added to the gradebook.</li>
+    <li><b>Results</b> on the assignment row: change the deadline (an extension for everyone), or <b>Release ID</b> if a student's ID was used by someone else or the student needs to start over. <b>Download results (CSV)</b> contains the grade per student, score and time per question (original question numbers; blank = the student did not receive that question), and students who have not attempted it; it is available until the assignment is deleted. If you forgot to tick <i>Add grades to the course gradebook</i>, click <b>Add to gradebook</b> here (immediate if the deadline has passed).</li>
+    <li><b>Student IDs not on the roster</b>: if the course has a roster, students entering an unlisted ID are asked to check it (they can click Start once more to continue). Tick <b>Only student IDs on the course roster</b> when creating the assignment to reject unlisted IDs. In a live quiz, the lobby on the student's phone shows the same warning and it can be corrected with <b>Edit details</b>.</li>
+    <li><b>Number of questions</b>: assignments use <i>Questions per student</i> in the assignment form. <i>Number of questions (live quiz)</i> applies only to live quizzes.</li>
+  </ol>
+
+  <h3>5. Gradebook, roster, and SIAKAD</h3>
+  <p>SIAKAD is the university's academic information system.</p>
+  <ul>
+    <li><b>Gradebook</b>: grades per quiz for each course, matched by student ID. Click a column heading to sort. Tick rows that are actually the same person (e.g. a mistyped ID), then <b>Merge selected rows</b>.</li>
+    <li><b>Course roster</b>: import a SIAKAD grade file (.xlsx) or a CSV with <code>ID;Name</code>. If the list is split over several files, select them all at once (hold Ctrl) or import them one by one with <i>Add to the existing roster</i> ticked; untick it to replace the old roster. Unlisted student IDs are then marked ⚠ in the lobby, gradebook, and assignment results, and students who have never taken part also appear in the gradebook, even before the first quiz.</li>
+    <li><b>Download all classes (Excel)</b>: one .xlsx file with the gradebook of every course, one sheet per course (same columns as the CSV, including students who never took part).</li>
+    <li><b>Delete students</b>: tick rows in the gradebook table, click <b>Delete selected students</b>, then <b>Yes, delete</b>. Their grades in all quizzes of that course and their roster (and group) entries are deleted. Download a backup first if in doubt.</li>
+    <li><b>Merge / rename course</b>: select a course in the gradebook, open <b>Merge / rename course</b>, enter the target name, click <b>Check</b> to see how much data will move, then <b>Yes, move</b>. Quiz grades, roster and groups, question bank, and assignments all move. If the target name already exists, the data is merged and students are matched by student ID.</li>
+    <li><b>Fill in a SIAKAD grade file</b>: download the entry file from SIAKAD, choose it in this panel, tick the quizzes for each column (Quiz/Assignment/Midterm/Final), then download it and upload it back to SIAKAD. The minimum grade is 5 (SIAKAD rejects 0). The file is processed in the browser only.</li>
+    <li><b>Backup</b>: download a JSON backup (question bank + gradebook) regularly; keep it somewhere safe because it contains answer keys and student data.</li>
+  </ul>
+
+  <h3>6. Privacy and security</h3>
+  <ul>
+    <li>The answer key is sent to phones only after a question closes. Answer times are recorded by the server.</li>
+    <li>Students can see only their own scores. The question bank, gradebook, rosters, and assignments can be opened only by lecturer accounts.</li>
+    <li>Live session data is deleted with <b>Close session</b>, and automatically no later than 7 days after the session was created. Gradebook entries are kept until the lecturer deletes them.</li>
+  </ul>
+
+  <h2 id="mahasiswa">For students</h2>
+  <h3>Live quiz in class</h3>
+  <ol>
+    <li>Scan the QR code on the screen or open the quiz page, then enter the 6-digit <b>PIN</b>.</li>
+    <li>Enter your <b>full name</b> and <b>full student ID</b> as registered (no digits in the name). One student ID can be used on only one phone per session.</li>
+    <li>For a group quiz, choose the <b>group number</b> announced by your lecturer when joining. Every member still answers on their own phone. Group scoring is explained in the <b>Question types &amp; scoring</b> panel in the lobby.</li>
+    <li>In the lobby, read the <b>Question types &amp; scoring</b> panel. You can still change your details before the quiz starts.</li>
+    <li>Questions appear on the projector; press the answer button on your phone. For questions with more than one answer and T/F + reason, make your selection and press <b>Submit</b>.</li>
+    <li>An answer can be submitted only once. The faster you answer correctly, the more points you earn.</li>
+  </ol>
+  <p class="muted">Use the ID | EN buttons on the join page to change the interface language.</p>
+  <h3 id="tugas-mhs">Self-paced assignments by link</h3>
+  <ol>
+    <li>Open the link from your lecturer, enter your name and student ID, then press <b>Start</b>. Each student ID allows one attempt.</li>
+    <li>Questions open one at a time. The timer starts when a question is opened and does not stop even if the page is closed; an opened question cannot be retaken.</li>
+    <li>If the page closes, open the same link on the same phone to continue.</li>
+    <li>Save the <b>grade code</b> shown at the end. Exam: grades are released after the deadline at the same link; on another phone, enter that code.</li>
+  </ol>
+
+  <h2 id="faq">Troubleshooting</h2>
+  <table>
+    <tr><th>Problem</th><th>Solution</th></tr>
+    <tr><td>The lecturer's Google sign-in does not appear</td><td>Allow pop-ups for this site, then click Sign in again.</td></tr>
+    <tr><td>Student: "PIN not found"</td><td>Check the 6-digit PIN; make sure the lecturer has opened the lobby and the session has not been closed.</td></tr>
+    <tr><td>Student: "Student ID is already used"</td><td>Live quiz: the lecturer removes the old entry in the lobby (✕). Assignment: the lecturer uses <b>Release ID</b> in the assignment's Results.</td></tr>
+    <tr><td>Student: "Could not submit (out of time?)"</td><td>The answer arrived after time ran out (slow connection). That question cannot be repeated.</td></tr>
+    <tr><td>The lecturer's laptop shuts down or the browser closes during a quiz</td><td>Open the lecturer screen on the same laptop and click <b>Resume session</b>. The scores of a running session cannot be recovered on another laptop.</td></tr>
+    <tr><td>Class of more than about 90 people</td><td>The free Firebase plan is limited to 100 simultaneous connections; split the class into two sessions.</td></tr>
+    <tr><td>A participant is missing from the gradebook</td><td>Check the student ID (⚠ not on roster); merge the rows if it was mistyped.</td></tr>
+  </table>
+  <p class="muted">Questions about personal data or grades should go directly to your course lecturer.</p>
+</main>
+</body>
+</html>
