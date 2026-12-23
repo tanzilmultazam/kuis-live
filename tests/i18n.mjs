@@ -136,7 +136,14 @@ let csvEN = "";
       await c.waitForFunction((n) => document.querySelector("#pNum").textContent === `Question ${n}/4` && !document.querySelector("#p-q").classList.contains("hidden"), k + 1);
       if (c === a) { await shot(a, "phone-q" + (k + 1)); await shot(h, "host-q" + (k + 1)); await clean(a, `HP soal ${k + 1}`); await clean(h, `proyektor soal ${k + 1}`); }
       if (c === a && k === 0) { ok(/TRUE[\s\S]*FALSE/.test(await a.innerText("#pBtns")) && /True[\s\S]*False/.test(await h.innerText("#qOpts")), "tombol dan opsi TRUE/FALSE"); ok((await tree(h)).games[pin].state.labels.join() === "BENAR,SALAH", "label di basis data tetap bentuk Indonesia"); }
+      if (k === 3) { await c.click(sels[0]); continue; } // B/S + alasan: alasan dipilih di langkah 2
       for (const s of sels) await c.click(s); if (k > 1) await c.click("#pSend");
+    }
+    if (k === 3) {
+      await h.click("#btnCloseQ"); for (const c of [a, b]) await c.waitForSelector("#pBtns [data-i]");
+      await shot(a, "phone-q4b"); await shot(h, "host-q4b"); await clean(a, "HP soal 4 langkah 2"); await clean(h, "proyektor soal 4 langkah 2");
+      ok(/Step 2 of 2: you chose FALSE/.test(await a.textContent("#pMulti")), "langkah 2 dalam bahasa Inggris");
+      await a.click(both[0][1]); await b.click(both[1][1]);
     }
     await h.waitForSelector("#s-reveal:not(.hidden)", { timeout: 20000 }); await h.waitForTimeout(200);
     await shot(h, "host-reveal" + (k + 1)); await clean(h, `kunci soal ${k + 1}`); await clean(a, `hasil HP ${k + 1}`); await clean(b, `hasil HP ${k + 1} (keliru)`);
@@ -167,7 +174,7 @@ let csvEN = "";
     await s.fill("#nameIn", "Ani Lestari"); await s.fill("#nimIn", modeV === "ujian" ? "242040100011" : "242040100010"); await s.click("#btnJoin");
     for (let k = 0; k < 4; k++) {
       await s.waitForSelector("#t-ready:not(.hidden)"); if (!k) await clean(s, "layar buka soal"); await s.click("#btnOpen"); await s.waitForSelector("#t-q:not(.hidden)"); await clean(s, "soal tugas");
-      if (await s.isVisible("#qBtns .tfb")) await s.click("#qBtns .tb1"); await s.click('#qBtns [data-c="1"]'); if (await s.isVisible("#qSend")) await s.click("#qSend"); await s.waitForTimeout(300);
+      if (await s.isVisible("#qBtns .tfb")) { await s.click("#qBtns .tb1"); await s.click("#qSend"); } await s.click('#qBtns [data-c="1"]'); if (await s.isVisible("#qSend")) await s.click("#qSend"); await s.waitForTimeout(300);
       if (modeV === "latihan") { await clean(s, "umpan balik"); await s.click("#btnNextQ"); }
     }
     await s.waitForSelector("#t-done:not(.hidden)"); await shot(s, "phone-task-" + modeV); await clean(s, "selesai tugas " + modeV);

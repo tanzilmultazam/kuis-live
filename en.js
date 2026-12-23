@@ -207,7 +207,7 @@ export const EN = {
   "({0} soal)": "({0} questions)",
   "{0}: pilih BENAR atau SALAH.": "{0}: choose TRUE or FALSE.",
   "Benar/Salah + alasan": "True/False + reason",
-  "{0}: pilih BENAR atau SALAH, lalu pilih alasannya, kemudian tekan": "{0}: choose TRUE or FALSE, choose the reason, then press",
+  "{0}: dua langkah. Pilih BENAR atau SALAH dulu; setelah itu pilihan terkunci dan alasan baru muncul untuk dipilih.": "{0}: two steps. Choose TRUE or FALSE first; that choice is then locked and the reasons appear for you to choose from.",
   "Kirim": "Submit",
   "Pilihan ganda satu jawaban": "Multiple choice, one answer",
   "{0}: pilih satu opsi.": "{0}: choose one option.",
@@ -221,7 +221,8 @@ export const EN = {
   "Ujian: nilai keluar setelah deadline, tanpa kunci saat mengerjakan.": "Exam: grades are released after the deadline; answers are not shown during the attempt.",
   "Latihan: kunci dan pembahasan tampil setelah tiap soal dijawab; nilai langsung keluar.": "Practice: the answer and explanation appear after each question; the grade is available immediately.",
   "Soal Benar/Salah + alasan: nilai penuh hanya bila BENAR/SALAH dan alasannya sama-sama tepat. Bila alasan salah, jawaban BENAR/SALAH ikut gugur (nilai 0).": "True/False + reason questions: full marks only if both TRUE/FALSE and the reason are correct. If the reason is wrong, the TRUE/FALSE answer is forfeited too (score 0).",
-  "Poin kecepatan hanya diberikan bila keduanya tepat.": "Speed points are awarded only if both are correct.",
+  "Poin kecepatan hanya diberikan bila keduanya tepat, dihitung sejak alasan muncul. BENAR/SALAH yang tidak dipilih di langkah 1 = tidak menjawab.": "Speed points are awarded only if both are correct, timed from when the reasons appear. If TRUE/FALSE is not chosen in step 1, the question counts as unanswered.",
+  "Waktu yang tertera dipakai bersama untuk kedua langkah.": "The time shown is shared by both steps.",
   "Soal lebih dari satu jawaban: nilai soal = (jawaban benar yang dipilih − pilihan salah yang dipilih) ÷ jumlah jawaban benar, minimal 0. Contoh kunci A dan C: pilih A+C = 1; A saja = 0,5; A+C+B = 0,5; A+B = 0. Setiap pilihan salah menghapus satu pilihan benar.": "Questions with more than one answer: question score = (correct options selected − wrong options selected) ÷ number of correct options, minimum 0. Example with keys A and C: A+C = 1; A only = 0.5; A+C+B = 0.5; A+B = 0. Each wrong option you select cancels out one correct option.",
   "Poin kecepatan dikalikan nilai soal itu.": "Speed points are multiplied by that question score.",
   "; Anda di": "; you are in",
@@ -316,7 +317,9 @@ export const EN = {
   "Lanjutkan otomatis": "Resume auto-advance",
   "{0} (dijeda)": "{0} (paused)",
   "Soal {0} dari {1}": "Question {0} of {1}",
-  "Benar/Salah + alasan: pilih BENAR atau SALAH di HP, lalu pilih alasannya (A-D), kemudian Kirim. Alasan salah = jawaban gugur.": "True/False + reason: choose TRUE or FALSE on your phone, choose the reason (A-D), then Submit. A wrong reason forfeits the answer.",
+  "Langkah 1 dari 2: pilih BENAR atau SALAH di HP. Pilihan alasan muncul setelah ini.": "Step 1 of 2: choose TRUE or FALSE on your phone. The reasons appear next.",
+  "Langkah 2 dari 2: pilih alasannya (A-D) di HP. Alasan salah = jawaban gugur.": "Step 2 of 2: choose the reason (A-D) on your phone. A wrong reason forfeits the answer.",
+  "Lanjut ke alasan": "Continue to reasons",
   "BENAR": "TRUE",
   "SALAH": "FALSE",
   "→ {0}, alasan:": "→ {0}, reason:",
@@ -399,8 +402,10 @@ export const EN = {
   "Anda sudah masuk. Tunggu dosen memulai. Periksa data Anda:": "You have joined. Wait for the lecturer to start. Check your details:",
   "Kuis sudah dimulai tanpa Anda.": "The quiz started without you.",
   "Soal {0}/{1}": "Question {0}/{1}",
-  "Alasan:": "Reason:",
-  "Pilih BENAR atau SALAH, lalu pilih alasannya, kemudian tekan Kirim. Bila alasan salah, jawaban gugur.": "Choose TRUE or FALSE, choose the reason, then press Submit. If the reason is wrong, the answer is forfeited.",
+  "Langkah 1 dari 2: pilih BENAR atau SALAH. Pilihan bisa diubah sampai alasan muncul.": "Step 1 of 2: choose TRUE or FALSE. You can change your choice until the reasons appear.",
+  "Langkah 1 dari 2: pilih BENAR atau SALAH, lalu tekan Lanjut. Setelah itu pilihan tidak bisa diubah.": "Step 1 of 2: choose TRUE or FALSE, then press Continue. You cannot change it afterwards.",
+  "BENAR/SALAH tidak dipilih di langkah 1, jadi soal ini tidak bisa dijawab.": "TRUE/FALSE was not chosen in step 1, so this question cannot be answered.",
+  "Langkah 2 dari 2: Anda memilih {0}. Pilih alasannya; jawaban langsung terkirim.": "Step 2 of 2: you chose {0}. Choose the reason; your answer is sent immediately.",
   "Kelompok {0}: {1} poin · peringkat {2} dari {3}": "Group {0}: {1} points · rank {2} of {3}",
   "Tidak menjawab": "No answer",
   "Benar!": "Correct!",
@@ -694,7 +699,7 @@ Complete the whole task now. Do not ask questions back, and do not give only a s
 | 3. Multiple choice, more than one answer | 5 |
 | 4. True/False + reason | 5 |
 
-- Time: 10 seconds for EVERY question, whatever its type.
+- Time: 10 seconds for EVERY question, whatever its type. (True/False + reason is shown in two steps in the app, 10 seconds each; its time column is still 10.)
 - Level: comprehension and application, for undergraduate law students.
 
 ## Mandatory requirements

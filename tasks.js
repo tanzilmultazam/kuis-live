@@ -231,7 +231,8 @@ export function initTasks(db, TS, api) {
     const QS = {}, KEYS = {};
     qs.forEach((x, i) => {
       const m = isMulti(x);
-      QS[i] = { text: x.text, options: x.options, tf: !!x.tf, lim: (fileTime && x.time) || limit, ...(m ? { multi: true } : {}) };
+      QS[i] = { text: x.text, options: x.options, tf: !!x.tf, lim: ((fileTime && x.time) || limit) * (x.tfr ? 2 : 1), // B/S + alasan: dua langkah, waktu dua kali
+        ...(m ? { multi: true } : {}) };
       if (x.tfr) QS[i].tfr = true;
       KEYS[i] = { c: m ? keyMask(x) : x.tfr ? tfrCode(x) : x.correct, expl: x.expl || "", ...(m ? { multi: true } : {}), ...(x.tfr ? { tfr: true } : {}) };
     });

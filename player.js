@@ -139,32 +139,37 @@ function render() {
     if (answeredKey === s.qKey) return show("p-sent");
     $("#pNum").textContent = tx`Soal ${s.idx + 1}/${s.total}`;
     const box = $("#pBtns");
-    if (box.dataset.k !== s.qKey) {
-      box.dataset.k = s.qKey;
+    const step1 = s.tfr && s.step === 1, view = s.qKey + (s.tfr ? "/" + s.step : "");
+    if (box.dataset.k !== view) {
+      box.dataset.k = view;
       const opts = s.options ? Object.values(s.options) : null;
       $("#pText").textContent = s.text || "";
       $("#pText").classList.toggle("hidden", !s.text);
       box.className = "pbtns n" + s.nOpt + (opts ? " withtext" : "");
-      box.innerHTML = (s.tfr ? tx`<button class="pbtn tfb tb0" data-t="0"><span>BENAR</span></button><button class="pbtn tfb tb1" data-t="1"><span>SALAH</span></button><div class="tfrlab">Alasan:</div>` : "") +
-        Object.values(s.labels || {}).map((l, i) => `<button class="pbtn c${i}" data-i="${i}"><span>${SHAPES[i]} ${esc(tfWord(l))}</span>${opts ? `<span class="otext">${esc(opts[i])}</span>` : ""}</button>`).join("");
-      if (s.tfr) box.classList.add("tfr");
+      // B/S + alasan: langkah 1 hanya BENAR/SALAH (bisa diubah sampai langkah 2), langkah 2 hanya alasan
+      const tfPick = s.tfr ? getTf(s.qKey) : null, noTf = s.tfr && !step1 && tfPick == null;
+      if (step1) box.className = "pbtns n2";
+      box.innerHTML = step1 ? ["BENAR", "SALAH"].map((w, t) => `<button class="pbtn tfb tb${t}${tfPick === t ? " picked" : ""}" data-t="${t}"><span>${tfWord(w)}</span></button>`).join("")
+        : Object.values(s.labels || {}).map((l, i) => `<button class="pbtn c${i}" data-i="${i}"><span>${SHAPES[i]} ${esc(tfWord(l))}</span>${opts ? `<span class="otext">${esc(opts[i])}</span>` : ""}</button>`).join("");
       // lebih dari satu jawaban: tombol menjadi pilihan (toggle), dikirim sebagai bitmask lewat tombol Kirim
       $("#pMulti").classList.toggle("hidden", !s.multi && !s.tfr);
-      $("#pMulti").textContent = s.tfr ? tx("Pilih BENAR atau SALAH, lalu pilih alasannya, kemudian tekan Kirim. Bila alasan salah, jawaban gugur.")
+      $("#pMulti").textContent = step1 ? tx("Langkah 1 dari 2: pilih BENAR atau SALAH. Pilihan bisa diubah sampai alasan muncul.")
+        : noTf ? tx("BENAR/SALAH tidak dipilih di langkah 1, jadi soal ini tidak bisa dijawab.")
+        : s.tfr ? tx`Langkah 2 dari 2: Anda memilih ${tfWord(["BENAR", "SALAH"][tfPick])}. Pilih alasannya; jawaban langsung terkirim.`
         : tx("Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.");
-      $("#pSend").classList.toggle("hidden", !s.multi && !s.tfr); $("#pSend").disabled = true;
-      // B/S + alasan: satu pilihan di tiap kelompok (B/S, alasan); kode = B/S × 4 + alasan
-      const pickOne = (b, sel) => { box.querySelectorAll(sel).forEach((x) => x.classList.toggle("picked", x === b)); };
-      const tfrCode = () => { const t = box.querySelector(".tfb.picked"), r = box.querySelector("[data-i].picked"); return t && r ? Number(t.dataset.t) * 4 + Number(r.dataset.i) : -1; };
-      box.querySelectorAll("button").forEach((b) => (b.onclick = s.tfr
-        ? () => { pickOne(b, b.dataset.t != null ? ".tfb" : "[data-i]"); $("#pSend").disabled = tfrCode() < 0; }
+      $("#pSend").classList.toggle("hidden", !s.multi); $("#pSend").disabled = true;
+      box.querySelectorAll("button").forEach((b) => { b.disabled = noTf; });
+      box.querySelectorAll("button").forEach((b) => (b.onclick = step1
+        ? () => { setTf(s.qKey, Number(b.dataset.t)); box.querySelectorAll("button").forEach((x) => x.classList.toggle("picked", x === b)); }
+        : s.tfr
+        ? () => answer(s.qKey, tfPick * 4 + Number(b.dataset.i)) // kode = B/S × 4 + alasan
         : s.multi
         ? () => { b.classList.toggle("picked"); const m = pickedMask(); $("#pSend").disabled = !m; }
         : () => answer(s.qKey, Number(b.dataset.i))));
-      $("#pSend").onclick = () => { if (s.tfr) { const c = tfrCode(); if (c >= 0) answer(s.qKey, c); } else { const m = pickedMask(); if (m) answer(s.qKey, m); } };
+      $("#pSend").onclick = () => { const m = pickedMask(); if (m) answer(s.qKey, m); };
     }
     const upd = () => {
-      const left = Math.max(0, s.startAt + s.limitMs - (Date.now() + db.serverOffset()));
+      const left = Math.max(0, s.startAt + (step1 ? s.tfMs : s.limitMs) - (Date.now() + db.serverOffset()));
       $("#pCount").textContent = Math.ceil(left / 1000);
       if (left <= 0) { clearInterval(tick); box.querySelectorAll("button").forEach((b) => (b.disabled = true)); $("#pSend").disabled = true; }
     };
@@ -191,6 +196,10 @@ function render() {
   }
 }
 
+// pilihan BENAR/SALAH langkah 1, bertahan bila halaman dimuat ulang sebelum alasan dipilih
+const TFK = "kuislive_tf";
+function getTf(qKey) { try { const v = JSON.parse(sessionStorage.getItem(TFK) || "null"); return v && v.k === `${pin}/${qKey}` ? v.t : null; } catch { return null; } }
+function setTf(qKey, t) { try { sessionStorage.setItem(TFK, JSON.stringify({ k: `${pin}/${qKey}`, t })); } catch {} }
 const pickedMask = () => [...document.querySelectorAll("#pBtns .picked[data-i]")].reduce((m, b) => m | (1 << Number(b.dataset.i)), 0);
 async function answer(qKey, i) {
   if (answeredKey === qKey) return;

@@ -100,19 +100,26 @@ async function resume() {
 }
 
 function openQuestion(k, i, q, at) {
-  cur = { i, q, at, done: false };
+  cur = { i, q, at, done: false, tf: q.tfr ? getTf(i) : null };
   $("#qNum").textContent = tx`Soal ${k + 1} dari ${order.length}`;
   $("#qText").textContent = q.text;
   const opts = q.tf ? ["BENAR", "SALAH"].map(tfWord) : Object.values(q.options || {});
   const perm = q.tf ? [0, 1] : permOf(opts.length, (sub.code || uid) + ":" + i);
   const box = $("#qBtns");
-  box.className = "pbtns n" + opts.length + (q.tf ? "" : " withtext");
-  $("#qMulti").classList.toggle("hidden", !q.multi && !q.tfr);
-  $("#qMulti").textContent = q.tfr ? tx("Pilih BENAR atau SALAH, lalu pilih alasannya, kemudian tekan Kirim. Bila alasan salah, jawaban gugur.")
-    : tx("Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.");
-  $("#qSend").classList.toggle("hidden", !q.multi && !q.tfr); $("#qSend").disabled = true;
-  if (q.tfr) box.classList.add("tfr");
-  box.innerHTML = (q.tfr ? tx`<button class="pbtn tfb tb0" data-t="0"><span>BENAR</span></button><button class="pbtn tfb tb1" data-t="1"><span>SALAH</span></button><div class="tfrlab">Alasan:</div>` : "") + perm.map((orig, pos) => `<button class="pbtn c${pos}" data-c="${orig}"><span>${SHAPES[pos]} ${q.tf ? opts[orig] : LET[pos]}</span>${q.tf ? "" : `<span class="otext">${esc(opts[orig])}</span>`}</button>`).join("");
+  // B/S + alasan: langkah 1 BENAR/SALAH lalu Lanjut (terkunci), langkah 2 alasan. Pilihan bertahan bila halaman dimuat ulang.
+  const draw = () => {
+    const step1 = q.tfr && cur.tf == null;
+    box.className = "pbtns n" + (step1 ? 2 : opts.length) + (q.tf || step1 ? "" : " withtext");
+    $("#qMulti").classList.toggle("hidden", !q.multi && !q.tfr);
+    $("#qMulti").textContent = step1 ? tx("Langkah 1 dari 2: pilih BENAR atau SALAH, lalu tekan Lanjut. Setelah itu pilihan tidak bisa diubah.")
+      : q.tfr ? tx`Langkah 2 dari 2: Anda memilih ${tfWord(["BENAR", "SALAH"][cur.tf])}. Pilih alasannya; jawaban langsung terkirim.`
+      : tx("Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.");
+    $("#qSend").textContent = step1 ? tx("Lanjut") : tx("Kirim jawaban");
+    $("#qSend").classList.toggle("hidden", !q.multi && !step1); $("#qSend").disabled = true;
+    box.innerHTML = step1 ? ["BENAR", "SALAH"].map((w, t) => `<button class="pbtn tfb tb${t}" data-t="${t}"><span>${tfWord(w)}</span></button>`).join("")
+      : perm.map((orig, pos) => `<button class="pbtn c${pos}" data-c="${orig}"><span>${SHAPES[pos]} ${q.tf ? opts[orig] : LET[pos]}</span>${q.tf ? "" : `<span class="otext">${esc(opts[orig])}</span>`}</button>`).join("");
+  };
+  cur.draw = draw; draw();
   show("t-q");
   const end = at + q.lim * 1000;
   const paint = () => {
@@ -125,12 +132,18 @@ function openQuestion(k, i, q, at) {
 
 // lebih dari satu jawaban: tombol menjadi pilihan; dikirim sebagai bitmask indeks asli opsi
 const pickedMask = () => [...document.querySelectorAll("#qBtns .picked[data-c]")].reduce((m, b) => m | (1 << Number(b.dataset.c)), 0);
-// B/S + alasan: satu pilihan per kelompok; kode = B/S × 4 + indeks asli alasan
-const tfrCode = () => { const t = document.querySelector("#qBtns .tfb.picked"), r = document.querySelector("#qBtns [data-c].picked"); return t && r ? Number(t.dataset.t) * 4 + Number(r.dataset.c) : -1; };
-$("#qSend").onclick = () => { if (!cur || cur.done) return; if (cur.q.tfr) { const c = tfrCode(); if (c >= 0) submit(c); } else { const m = pickedMask(); if (m) submit(m); } };
+// B/S + alasan: pilihan langkah 1 yang sudah dikunci lewat Lanjut
+const TFK = "kuislive_tugas_tf";
+function getTf(i) { try { const v = JSON.parse(localStorage.getItem(TFK) || "null"); return v && v.k === `${tid}/${uid}/${i}` ? v.t : null; } catch { return null; } }
+function setTf(i, t) { try { localStorage.setItem(TFK, JSON.stringify({ k: `${tid}/${uid}/${i}`, t })); } catch {} }
+$("#qSend").onclick = () => { if (!cur || cur.done) return; if (cur.q.tfr) {
+  const t = document.querySelector("#qBtns .tfb.picked"); if (!t) return;
+  cur.tf = Number(t.dataset.t); setTf(cur.i, cur.tf); cur.draw();
+} else { const m = pickedMask(); if (m) submit(m); } };
 $("#qBtns").onclick = async (e) => {
   const b = e.target.closest("[data-c],[data-t]"); if (!b || !cur || cur.done) return;
-  if (cur.q.tfr) { document.querySelectorAll(b.dataset.t != null ? "#qBtns .tfb" : "#qBtns [data-c]").forEach((x) => x.classList.toggle("picked", x === b)); $("#qSend").disabled = tfrCode() < 0; return; }
+  if (b.dataset.t != null) { document.querySelectorAll("#qBtns .tfb").forEach((x) => x.classList.toggle("picked", x === b)); $("#qSend").disabled = false; return; }
+  if (cur.q.tfr) return submit(cur.tf * 4 + Number(b.dataset.c)); // kode = B/S × 4 + indeks asli alasan
   if (cur.q.multi) { b.classList.toggle("picked"); $("#qSend").disabled = !pickedMask(); return; }
   submit(Number(b.dataset.c));
 };

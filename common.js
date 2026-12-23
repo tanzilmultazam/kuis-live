@@ -77,7 +77,7 @@ export function rulesHtml(kinds = {}, opt = {}) {
   const n = (x) => (typeof x === "number" ? tx` (${x} soal)` : "");
   const types = [
     kinds.tf && tx`<li><b>Benar/Salah</b>${n(kinds.tf)}: pilih BENAR atau SALAH.</li>`,
-    kinds.tfr && tx`<li><b>Benar/Salah + alasan</b>${n(kinds.tfr)}: pilih BENAR atau SALAH, lalu pilih alasannya, kemudian tekan <b>Kirim</b>.</li>`,
+    kinds.tfr && tx`<li><b>Benar/Salah + alasan</b>${n(kinds.tfr)}: dua langkah. Pilih BENAR atau SALAH dulu; setelah itu pilihan terkunci dan alasan baru muncul untuk dipilih.</li>`,
     kinds.mc && tx`<li><b>Pilihan ganda satu jawaban</b>${n(kinds.mc)}: pilih satu opsi.</li>`,
     kinds.multi && tx`<li><b>Pilihan ganda lebih dari satu jawaban</b>${n(kinds.multi)}: pilih semua opsi yang benar, lalu tekan <b>Kirim</b>. Jumlah jawaban benar tidak diberitahukan.</li>`,
   ].filter(Boolean);
@@ -89,7 +89,7 @@ export function rulesHtml(kinds = {}, opt = {}) {
     tx("Waktu tiap soal berjalan sejak soal dibuka. Soal yang tidak dijawab sampai waktu habis bernilai 0."),
     opt.mode === "ujian" ? tx("Ujian: nilai keluar setelah deadline, tanpa kunci saat mengerjakan.") : opt.mode === "latihan" ? tx("Latihan: kunci dan pembahasan tampil setelah tiap soal dijawab; nilai langsung keluar.") : "",
   ].filter(Boolean);
-  if (kinds.tfr) score.push(tx("Soal Benar/Salah + alasan: nilai penuh hanya bila BENAR/SALAH dan alasannya sama-sama tepat. Bila alasan salah, jawaban BENAR/SALAH ikut gugur (nilai 0).") + (opt.live ? tx(" Poin kecepatan hanya diberikan bila keduanya tepat.") : ""));
+  if (kinds.tfr) score.push(tx("Soal Benar/Salah + alasan: nilai penuh hanya bila BENAR/SALAH dan alasannya sama-sama tepat. Bila alasan salah, jawaban BENAR/SALAH ikut gugur (nilai 0).") + (opt.live ? tx(" Poin kecepatan hanya diberikan bila keduanya tepat, dihitung sejak alasan muncul. BENAR/SALAH yang tidak dipilih di langkah 1 = tidak menjawab.") : tx(" Waktu yang tertera dipakai bersama untuk kedua langkah.")));
   if (kinds.multi) score.push(tx("Soal lebih dari satu jawaban: nilai soal = (jawaban benar yang dipilih − pilihan salah yang dipilih) ÷ jumlah jawaban benar, minimal 0. Contoh kunci A dan C: pilih A+C = 1; A saja = 0,5; A+C+B = 0,5; A+B = 0. Setiap pilihan salah menghapus satu pilihan benar.") + (opt.live ? tx(" Poin kecepatan dikalikan nilai soal itu.") : ""));
   const team = opt.live && opt.teams ? [
     tx`Kuis berkelompok (${opt.teams} kelompok)${opt.myTeam ? tx`; Anda di <b>Kelompok ${opt.myTeam}</b>` : ""}.${opt.teamList ? tx(" Kelompok mengikuti daftar dosen untuk semester ini (dicocokkan lewat NIM).") : ""} Setiap anggota menjawab sendiri dari HP masing-masing.`,
@@ -341,7 +341,7 @@ Kerjakan langsung sampai selesai. Jangan bertanya balik dan jangan hanya memberi
 | 3. Pilihan ganda, lebih dari satu jawaban | 5 |
 | 4. Benar/Salah + alasan | 5 |
 
-- Waktu: 10 detik untuk SEMUA soal, apa pun jenisnya.
+- Waktu: 10 detik untuk SEMUA soal, apa pun jenisnya. (Benar/Salah + alasan tampil dua langkah di aplikasi, masing-masing 10 detik; kolom waktunya tetap 10.)
 - Tingkat: pemahaman dan penerapan, untuk mahasiswa S1 Ilmu Hukum.
 
 ## Syarat wajib
