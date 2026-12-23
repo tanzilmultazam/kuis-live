@@ -4,8 +4,8 @@
 // nilai akhir, huruf). Semua proses di browser; file tidak dikirim ke mana pun.
 // Pemetaan kuis -> kolom disimpan di rekap/{id}/siakad/{kunciKolom} = true (nilai dari jumlah benar) atau "poin"
 // (nilai dari poin, termasuk kecepatan), mis. "Quiz|CPMK0146". Cara nilai berlaku per kolom.
-import { $, esc } from "./common.js?v=19";
-import { tx, dec } from "./i18n.js?v=1";
+import { $, esc } from "./common.js?v=20";
+import { tx, dec } from "./i18n.js?v=2";
 
 export const MIN_NILAI = 5;
 // cara nilai satu kolom: "poin" bila salah satu kuis yang dicentang ditandai poin
