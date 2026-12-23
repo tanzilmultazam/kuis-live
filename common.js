@@ -1,4 +1,4 @@
-import { tx, dec, isEN, TEMPLATE_EN, PROMPT_EN } from "./i18n.js?v=1";
+import { tx, dec, isEN, TEMPLATE_EN, PROMPT_EN } from "./i18n.js?v=2";
 
 export const SHAPES = ["▲", "◆", "●", "■"];
 export const LETTERS = ["A", "B", "C", "D"];
@@ -90,7 +90,7 @@ export function rulesHtml(kinds = {}, opt = {}) {
     opt.mode === "ujian" ? tx("Ujian: nilai keluar setelah deadline, tanpa kunci saat mengerjakan.") : opt.mode === "latihan" ? tx("Latihan: kunci dan pembahasan tampil setelah tiap soal dijawab; nilai langsung keluar.") : "",
   ].filter(Boolean);
   if (kinds.tfr) score.push(tx("Soal Benar/Salah + alasan: nilai penuh hanya bila BENAR/SALAH dan alasannya sama-sama tepat. Bila alasan salah, jawaban BENAR/SALAH ikut gugur (nilai 0).") + (opt.live ? tx(" Poin kecepatan hanya diberikan bila keduanya tepat.") : ""));
-  if (kinds.multi) score.push(tx("Soal lebih dari satu jawaban: nilai soal = (jawaban benar yang dipilih − pilihan salah yang dipilih) ÷ jumlah jawaban benar, minimal 0. Contoh kunci A dan C: pilih A+C = 1; A saja = 0,5; A+C+B = 0,5; A+B = 0. Memilih semua opsi tidak menguntungkan.") + (opt.live ? tx(" Poin kecepatan dikalikan nilai soal itu.") : ""));
+  if (kinds.multi) score.push(tx("Soal lebih dari satu jawaban: nilai soal = (jawaban benar yang dipilih − pilihan salah yang dipilih) ÷ jumlah jawaban benar, minimal 0. Contoh kunci A dan C: pilih A+C = 1; A saja = 0,5; A+C+B = 0,5; A+B = 0. Setiap pilihan salah menghapus satu pilihan benar.") + (opt.live ? tx(" Poin kecepatan dikalikan nilai soal itu.") : ""));
   const team = opt.live && opt.teams ? [
     tx`Kuis berkelompok (${opt.teams} kelompok)${opt.myTeam ? tx`; Anda di <b>Kelompok ${opt.myTeam}</b>` : ""}.${opt.teamList ? tx(" Kelompok mengikuti daftar dosen untuk semester ini (dicocokkan lewat NIM).") : ""} Setiap anggota menjawab sendiri dari HP masing-masing.`,
     opt.teamScore === "all"

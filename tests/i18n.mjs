@@ -57,14 +57,14 @@ function calls(src) {
 {
   const p = await browser.newPage(); await p.goto(B + "index.html?demo=1&lang=en");
   const all = ["common", "host", "player", "tugas", "tasks", "rekap", "siakad"].flatMap((f) => calls(readFileSync(pjoin(ROOT, f + ".js"), "utf8")));
-  const miss = await p.evaluate(async (all) => { const m = await import("./i18n.js?v=1"); m.missing.clear(); for (const s of all) m.tx(s.length > 1 ? s : s[0], ...s.slice(1).map(() => "x")); return [...m.missing]; }, all);
+  const miss = await p.evaluate(async (all) => { const m = await import("./i18n.js?v=2"); m.missing.clear(); for (const s of all) m.tx(s.length > 1 ? s : s[0], ...s.slice(1).map(() => "x")); return [...m.missing]; }, all);
   ok(all.length > 400 && !miss.length, `semua ${all.length} teks di kode punya terjemahan`, JSON.stringify(miss));
-  const V = JSON.parse(JSON.stringify(await p.evaluate(async () => { const m = await import("./en.js?v=1"); return m.EN; })));
+  const V = JSON.parse(JSON.stringify(await p.evaluate(async () => { const m = await import("./en.js?v=2"); return m.EN; })));
   const ph = (s) => [...s.matchAll(/\{\d\}/g)].map((x) => x[0]).sort().join();
   ok(Object.entries(V).every(([k, v]) => ph(k) === ph(v)), "tempat nilai {0}, {1} sama di kedua bahasa");
   for (const f of ["index.html", "tugas.html", "host.html"]) {
     await p.goto(B + f + "?demo=1&lang=en"); await p.waitForTimeout(500);
-    const mm = await p.evaluate(async () => [...(await import("./i18n.js?v=1")).missing]);
+    const mm = await p.evaluate(async () => [...(await import("./i18n.js?v=2")).missing]);
     ok(!mm.length, `HTML ${f} lengkap`, JSON.stringify(mm));
   }
   await p.close();
@@ -76,6 +76,7 @@ console.log("2. Bawaan Indonesia dan tombol ID | EN");
   const ctx = await browser.newContext({ locale: "en-US" }), p = await ctx.newPage(), reqs = []; p.on("request", (r) => reqs.push(r.url()));
   await p.goto(B + "index.html?demo=1"); await p.waitForSelector(".langswitch");
   ok((await p.textContent("#btnJoin")) === "Masuk" && !reqs.some((u) => u.includes("en.js")), "tanpa pilihan: Indonesia, kamus Inggris tidak dimuat");
+  ok(await p.evaluate(async () => { const c = await import("./common.js?v=20"), t = c.rulesHtml({ multi: true }); return /Setiap pilihan salah menghapus satu pilihan benar/.test(t) && !/tidak menguntungkan/.test(t) && Math.abs(c.keyFrac(15, { c: 7, multi: true }, 4) - 2 / 3) < 1e-9; }), "aturan PG multi sesuai rumus (3 kunci dari 4 opsi, pilih semua = 0,67)");
   await p.click('[data-lang="en"]'); await p.waitForFunction(() => document.querySelector("#btnJoin")?.textContent === "Join");
   ok((await p.getAttribute("html", "lang")) === "en" && (await p.getAttribute('a[href*="#mahasiswa"]', "href")) === "guide.html#mahasiswa", "tombol EN: antarmuka dan panduan Inggris");
   await clean(p, "masuk mahasiswa");
@@ -178,7 +179,7 @@ let csvEN = "";
   ok(!Object.values((await tree(h)).rekap).some((r) => r.course === "Impor") && /Type DELETE/.test(dlg.at(-1)), "hapus semua: ketik DELETE");
   for (const [sel, first] of [[".btnTemplate", "# KUIS LIVE QUESTION TEMPLATE"], [".btnPrompt", "# Prompt for writing"]]) {
     await h.evaluate(() => window.kuisSetTab("bank")); const [x] = await Promise.all([h.waitForEvent("download"), h.locator(sel).first().click()]); const t = await readDl(x); ok(t.startsWith(first), "unduhan Inggris " + sel);
-    if (sel === ".btnTemplate") ok(await h.evaluate(async (t) => { const c = await import("./common.js?v=19"); const ex = t.split("\n"); const i = ex.findIndex((l) => l.startsWith("# EXAMPLES")); return c.parseQuestions([ex.find((l) => l.startsWith("question;")), ...ex.slice(i + 1).filter((l) => /^# .*;/.test(l)).map((l) => l.slice(2))].join("\n")).length; }, t) === 4, "contoh di template Inggris terbaca");
+    if (sel === ".btnTemplate") ok(await h.evaluate(async (t) => { const c = await import("./common.js?v=20"); const ex = t.split("\n"); const i = ex.findIndex((l) => l.startsWith("# EXAMPLES")); return c.parseQuestions([ex.find((l) => l.startsWith("question;")), ...ex.slice(i + 1).filter((l) => /^# .*;/.test(l)).map((l) => l.slice(2))].join("\n")).length; }, t) === 4, "contoh di template Inggris terbaca");
   }
   await ctx.close();
 }

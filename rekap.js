@@ -1,9 +1,9 @@
 // Rekap nilai lintas kuis per mata kuliah.
 // Data: rekap/{id} = {course, title, date: "YYYY-MM-DD", nQ, saved, rows: [{name, nim, score, correct, nilai, team}]}
 // Hanya akun dosen yang diizinkan (lihat database.rules.json). Nama disimpan persis seperti yang ditulis mahasiswa saat kuis.
-import { $, esc } from "./common.js?v=19";
-import { tx, isEN, LOCALE } from "./i18n.js?v=1";
-import { initSiakad, loadSiakad, setZipText, writeZip } from "./siakad.js?v=12";
+import { $, esc } from "./common.js?v=20";
+import { tx, isEN, LOCALE } from "./i18n.js?v=2";
+import { initSiakad, loadSiakad, setZipText, writeZip } from "./siakad.js?v=13";
 
 /* ---------- Daftar peserta (roster) per mata kuliah ----------
  roster/{kunci mata kuliah} = {course, rows: {nim: nama}, updated, [teams: {nim: nomor kelompok}]}. Hanya dosen. */
