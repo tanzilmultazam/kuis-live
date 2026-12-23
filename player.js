@@ -139,6 +139,7 @@ function render() {
     if (answeredKey === s.qKey) return show("p-sent");
     $("#pNum").textContent = tx`Soal ${s.idx + 1}/${s.total}`;
     const box = $("#pBtns");
+    if (s.tfr) watchTf(s.qKey);
     const step1 = s.tfr && s.step === 1, view = s.qKey + (s.tfr ? "/" + s.step : "");
     if (box.dataset.k !== view) {
       box.dataset.k = view;
@@ -147,20 +148,21 @@ function render() {
       $("#pText").classList.toggle("hidden", !s.text);
       box.className = "pbtns n" + s.nOpt + (opts ? " withtext" : "");
       // B/S + alasan: langkah 1 hanya BENAR/SALAH (bisa diubah sampai langkah 2), langkah 2 hanya alasan
-      const tfPick = s.tfr ? getTf(s.qKey) : null, noTf = s.tfr && !step1 && tfPick == null;
+      const tfPick = s.tfr ? tfVal : null, noTf = s.tfr && !step1 && tfPick == null;
       if (step1) box.className = "pbtns n2";
       box.innerHTML = step1 ? ["BENAR", "SALAH"].map((w, t) => `<button class="pbtn tfb tb${t}${tfPick === t ? " picked" : ""}" data-t="${t}"><span>${tfWord(w)}</span></button>`).join("")
         : Object.values(s.labels || {}).map((l, i) => `<button class="pbtn c${i}" data-i="${i}"><span>${SHAPES[i]} ${esc(tfWord(l))}</span>${opts ? `<span class="otext">${esc(opts[i])}</span>` : ""}</button>`).join("");
       // lebih dari satu jawaban: tombol menjadi pilihan (toggle), dikirim sebagai bitmask lewat tombol Kirim
       $("#pMulti").classList.toggle("hidden", !s.multi && !s.tfr);
       $("#pMulti").textContent = step1 ? tx("Langkah 1 dari 2: pilih BENAR atau SALAH. Pilihan bisa diubah sampai alasan muncul.")
+        : noTf && tfPick === undefined ? ""
         : noTf ? tx("BENAR/SALAH tidak dipilih di langkah 1, jadi soal ini tidak bisa dijawab.")
         : s.tfr ? tx`Langkah 2 dari 2: Anda memilih ${tfWord(["BENAR", "SALAH"][tfPick])}. Pilih alasannya; jawaban langsung terkirim.`
         : tx("Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.");
       $("#pSend").classList.toggle("hidden", !s.multi); $("#pSend").disabled = true;
       box.querySelectorAll("button").forEach((b) => { b.disabled = noTf; });
       box.querySelectorAll("button").forEach((b) => (b.onclick = step1
-        ? () => { setTf(s.qKey, Number(b.dataset.t)); box.querySelectorAll("button").forEach((x) => x.classList.toggle("picked", x === b)); }
+        ? () => { db.set(`${G}/tf/${s.qKey}/${uid}`, Number(b.dataset.t)).catch(() => { $("#status").textContent = tx("Gagal kirim (waktu habis?)"); }); box.querySelectorAll("button").forEach((x) => x.classList.toggle("picked", x === b)); }
         : s.tfr
         ? () => answer(s.qKey, tfPick * 4 + Number(b.dataset.i)) // kode = B/S × 4 + alasan
         : s.multi
@@ -196,10 +198,20 @@ function render() {
   }
 }
 
-// pilihan BENAR/SALAH langkah 1, bertahan bila halaman dimuat ulang sebelum alasan dipilih
-const TFK = "kuislive_tf";
-function getTf(qKey) { try { const v = JSON.parse(sessionStorage.getItem(TFK) || "null"); return v && v.k === `${pin}/${qKey}` ? v.t : null; } catch { return null; } }
-function setTf(qKey, t) { try { sessionStorage.setItem(TFK, JSON.stringify({ k: `${pin}/${qKey}`, t })); } catch {} }
+// B/S + alasan: pilihan langkah 1 disimpan di games/{pin}/tf/{qKey}/{uid}. Rules hanya menerimanya selama step = 1,
+// dan jawaban akhir harus memuat pilihan yang sama, jadi nilai di server inilah yang dipakai (undefined = belum terbaca).
+let tfKey = "", tfVal, tfOff = null;
+function watchTf(qKey) {
+  const k = `${pin}/${qKey}`; if (tfKey === k) return;
+  if (tfOff) tfOff();
+  tfKey = k; tfVal = undefined; let ready = false;
+  tfOff = db.on(`${G}/tf/${qKey}/${uid}`, (v) => {
+    if (tfKey !== k || v === tfVal) return;
+    tfVal = v;
+    if (ready && state && state.phase === "question" && state.qKey === qKey) { $("#pBtns").dataset.k = ""; render(); }
+  });
+  ready = true;
+}
 const pickedMask = () => [...document.querySelectorAll("#pBtns .picked[data-i]")].reduce((m, b) => m | (1 << Number(b.dataset.i)), 0);
 async function answer(qKey, i) {
   if (answeredKey === qKey) return;

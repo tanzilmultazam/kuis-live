@@ -1,6 +1,7 @@
 // Penugasan mandiri (dikerjakan sendiri lewat link, tanpa dosen menyalakan sesi).
 // Data: tasks/{tid}/meta {title, course, mode: "latihan"|"ujian", openAt, deadline, n, total, limit, nim, reveal, toRekap, created, [graded]}
 //       tasks/{tid}/qs/{i}   {text, options, tf, lim}   (tanpa kunci; HP hanya bisa membaca soal yang sudah dibuka, lihat rules)
+//       rs/{i} = teks alasan soal B/S + alasan (qs tanpa options, lock: true); terbaca setelah tf/{uid}/{i} = 0|1 (sekali tulis)
 //       tasks/{tid}/keys/{i} {c, expl}                  (Latihan: terbaca setelah menjawab; Ujian: hanya dosen, atau setelah deadline bila reveal)
 //       subs/{uid} {name, nim, pick: {i: posisi}, code, start}, opens/{uid}/{i} = waktu server, answers/{uid}/{i} {c, at}, fin/{uid}
 //       results/{uid} dan byCode/{code} = {name, nilai, correct, n} ditulis dosen saat penilaian (otomatis setelah deadline).
@@ -176,7 +177,7 @@ export function initTasks(db, TS, api) {
       const s = (t.subs || {})[owner], nAns = Object.keys(((t.answers || {})[owner]) || {}).length;
       const what = s ? tx`pengerjaan atas nama "${s.name}" (${nAns} soal dijawab) akan dihapus` : tx("NIM ini diklaim tanpa pengerjaan");
       if (!confirm(tx`Lepas NIM ${nim}? ${what}. Mahasiswa pemilik NIM bisa mulai lagi dari awal.`)) return;
-      const upd = { [`nims/${nim}`]: null, [`subs/${owner}`]: null, [`opens/${owner}`]: null, [`answers/${owner}`]: null, [`fin/${owner}`]: null, [`results/${owner}`]: null };
+      const upd = { [`nims/${nim}`]: null, [`subs/${owner}`]: null, [`opens/${owner}`]: null, [`tf/${owner}`]: null, [`answers/${owner}`]: null, [`fin/${owner}`]: null, [`results/${owner}`]: null };
       if (s && s.code) upd[`byCode/${s.code}`] = null;
       try { await db.update(`tasks/${resTid}`, upd); msg(tx`NIM ${nim} dilepas.`); } catch (e) { msg(tx("Gagal: ") + (e.code || e.message)); }
     };
@@ -228,19 +229,20 @@ export function initTasks(db, TS, api) {
     const meta = { title: $("#tkTitle").value.trim(), course: $("#tkCourse").value.trim(), mode: $("#tkMode").value, openAt, deadline, n, total: qs.length,
       limit, nim: $("#tkNim").checked, ...($("#tkNim").checked && $("#tkOnly").checked ? { only: true } : {}), reveal: $("#tkMode").value === "ujian" && $("#tkReveal").checked, toRekap: $("#tkToRekap").checked, created: TS,
       kinds: Object.fromEntries(Object.keys(kindsOf(qs)).map((k) => [k, true])) };
-    const QS = {}, KEYS = {};
+    const QS = {}, KEYS = {}, RS = {};
     qs.forEach((x, i) => {
       const m = isMulti(x);
       QS[i] = { text: x.text, options: x.options, tf: !!x.tf, lim: ((fileTime && x.time) || limit) * (x.tfr ? 2 : 1), // B/S + alasan: dua langkah, waktu dua kali
         ...(m ? { multi: true } : {}) };
-      if (x.tfr) QS[i].tfr = true;
+      // teks alasan di rs/{i}: rules baru membukanya setelah BENAR/SALAH terkunci di tf/{uid}/{i}
+      if (x.tfr) { Object.assign(QS[i], { tfr: true, lock: true }); delete QS[i].options; RS[i] = x.options; }
       KEYS[i] = { c: m ? keyMask(x) : x.tfr ? tfrCode(x) : x.correct, expl: x.expl || "", ...(m ? { multi: true } : {}), ...(x.tfr ? { tfr: true } : {}) };
     });
     try {
       const ro = api.roster ? api.roster(meta.course) : null;
       if (meta.only && !ro) return ($("#tkErr").textContent = tx`Belum ada daftar peserta untuk "${meta.course || tx("(tanpa mata kuliah)")}". Impor dulu di tab Rekap, atau matikan Hanya NIM terdaftar.`);
       if (ro) meta.listed = true;
-      await db.set(`tasks/${tid}`, { meta, qs: QS, keys: KEYS, ...(ro ? { allow: Object.fromEntries(Object.keys(ro).map((n) => [n, true])) } : {}) });
+      await db.set(`tasks/${tid}`, { meta, qs: QS, rs: RS, keys: KEYS, ...(ro ? { allow: Object.fromEntries(Object.keys(ro).map((n) => [n, true])) } : {}) });
       $("#tkForm").classList.add("hidden"); formFor = null;
       try { await navigator.clipboard.writeText(link(tid)); } catch {}
       $("#tkMsg").textContent = tx`Tugas dibuat. Link (sudah disalin bila diizinkan browser): ${link(tid)}`;
