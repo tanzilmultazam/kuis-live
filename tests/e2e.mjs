@@ -769,6 +769,32 @@ console.log("12. Perbaikan audit");
   ok(/tidak ada di daftar peserta/.test(await o2.textContent("#joinMsg")) && !(await o2.isVisible("#t-ready")), "tugas hanya NIM terdaftar: NIM luar ditolak", await o2.textContent("#joinMsg"));
   await o2.fill("#nameIn", "Ani Resmi"); await o2.fill("#nimIn", "242040100101"); await o2.click("#btnJoin"); await o2.waitForTimeout(500);
   ok(await o2.isVisible("#t-ready"), "tugas hanya NIM terdaftar: NIM terdaftar bisa masuk", await o2.textContent("#joinMsg"));
+  // tambah mahasiswa tanpa file: tersimpan, kelompok tetap, dan langsung diterima di tugas yang masih dibuka
+  const treeOf = () => h.evaluate(() => JSON.parse(sessionStorage.getItem("kuislive_demo_tree")));
+  const addMhs = async (c, nim, name) => { await h.fill("#roCourse", c); await h.fill("#roNim", nim); await h.fill("#roName", name); await h.click("#roAdd"); await h.waitForTimeout(300); return h.textContent("#roMsg"); };
+  await tab(h, "rekap"); await h.evaluate(() => { document.querySelector("#roPanel").open = true; });
+  const before = (await treeOf()).roster["uji audit"];
+  ok(/8-15 digit/.test(await addMhs("Uji Audit", "2420", "Orang Luar")) && /angka/.test(await addMhs("Uji Audit", "242040100999", "Orang 2")) && /atas nama Ani Resmi/.test(await addMhs("Uji Audit", "242040100101", "Nama Lain")), "tambah mahasiswa: NIM salah, nama berangka, dan NIM yang sudah ada ditolak");
+  ok(/sekali lagi/.test(await addMhs("Uji Salah Ketik", "242040100999", "Orang Luar")) && !(await treeOf()).roster["uji salah ketik"], "tambah mahasiswa: mata kuliah tanpa daftar minta konfirmasi");
+  const mAdd = await addMhs("Uji Audit", "2420 4010 0999", "Orang  Luar"), after = await treeOf(), roA = after.roster["uji audit"];
+  ok(/ditambahkan.*4 mahasiswa/.test(mAdd) && roA.rows["242040100999"] === "Orang Luar" && Object.keys(roA.rows).length === 4 && JSON.stringify(roA.teams) === JSON.stringify(before.teams), "tambah mahasiswa tanpa file, daftar dan kelompok lama tetap", mAdd);
+  ok(after.tasks[tid2].allow["242040100999"] === true && Object.keys(after.tasks[tid2].allow).length === 4, "daftar NIM tugas langsung ikut diperbarui");
+  const o3 = await ctx.newPage(); await o3.goto(url2); await o3.waitForTimeout(400);
+  await o3.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("kuislive_task_")).forEach((k) => localStorage.removeItem(k)));
+  await o3.evaluate(() => sessionStorage.clear()); await o3.reload(); await o3.waitForTimeout(400);
+  await o3.fill("#nameIn", "Orang Luar"); await o3.fill("#nimIn", "242040100999"); await o3.click("#btnJoin"); await o3.waitForTimeout(500);
+  ok(await o3.isVisible("#t-ready"), "mahasiswa yang baru ditambahkan bisa mengerjakan tugas hanya NIM terdaftar", await o3.textContent("#joinMsg"));
+  // kembalikan daftar seperti semula untuk skenario berikutnya
+  await h.evaluate(() => window.kuisDemoDb.set("roster/uji audit/rows/242040100999", null)); await h.waitForTimeout(200);
+  // daftar peserta belum termuat: allow tidak boleh terhapus
+  ok(await h.evaluate(async () => {
+    const src = await (await fetch("host.js")).text(), v = src.match(/tasks\.js\?v=\d+/)[0];
+    const { initTasks } = await import("./" + v); const T = JSON.parse(sessionStorage.getItem("kuislive_demo_tree")).tasks; const w = [];
+    let ready = false; const db = { serverOffset: () => 0, on: (p, cb) => { cb(T); return () => {}; }, get: async () => null, set: async () => {}, update: async (p, o) => { w.push(o); } };
+    const t = initTasks(db, {}, { bank: () => ({}), demo: true, roster: () => (ready ? { 242040100101: "Ani Resmi" } : null), rosterReady: () => ready });
+    t.setAllowed(true); const n0 = w.length; ready = true; t.syncRoster(); return n0 === 0 && w.length > 0 && w.every((o) => o.allow && o.allow["242040100101"]);
+  }), "daftar peserta belum termuat: daftar NIM tugas tidak terhapus, lalu tersinkron setelah termuat");
+  await h.reload(); await h.waitForTimeout(800); await tab(h, "tugas");
   // lupa centang rekap: tombol Masukkan ke rekap setelah deadline
   await h.evaluate((t) => window.kuisDemoDb.set(`tasks/${t}/meta/deadline`, Date.now() - 1000), tid2); await h.waitForTimeout(1200);
   await h.locator(`#tkList [data-tk=res][data-id="${tid2}"]`).click(); await h.waitForTimeout(200);

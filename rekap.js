@@ -1,9 +1,9 @@
 // Rekap nilai lintas kuis per mata kuliah.
 // Data: rekap/{id} = {course, title, date: "YYYY-MM-DD", nQ, saved, rows: [{name, nim, score, correct, nilai, team}]}
 // Hanya akun dosen yang diizinkan (lihat database.rules.json). Nama disimpan persis seperti yang ditulis mahasiswa saat kuis.
-import { $, esc } from "./common.js?v=22";
-import { tx, isEN, LOCALE } from "./i18n.js?v=4";
-import { initSiakad, loadSiakad, setZipText, writeZip } from "./siakad.js?v=15";
+import { $, esc } from "./common.js?v=23";
+import { tx, isEN, LOCALE } from "./i18n.js?v=5";
+import { initSiakad, loadSiakad, setZipText, writeZip } from "./siakad.js?v=16";
 
 /* ---------- Daftar peserta (roster) per mata kuliah ----------
  roster/{kunci mata kuliah} = {course, rows: {nim: nama}, updated, [teams: {nim: nomor kelompok}]}. Hanya dosen. */
@@ -124,7 +124,7 @@ export async function buildXlsx(sheets) {
 
 /* ---------- UI ---------- */
 export function initRekap(db, TS, onChange) {
-  let data = {}, roster = {}, unsubRo = null, unsub = null, savedId = null, sortKey = "nim", sortDir = 1;
+  let data = {}, roster = {}, roReady = false, unsubRo = null, unsub = null, savedId = null, sortKey = "nim", sortDir = 1;
   const sel = new Set(); // baris yang dicentang untuk digabung/dipisah
   // Urutan tabel rekap: klik judul kolom; klik lagi untuk membalik. Kosong/tidak ikut selalu di bawah.
   function sortStudents(list, ss) {
@@ -266,6 +266,29 @@ export function initRekap(db, TS, onChange) {
       $("#roMsg").textContent = tx`✔ Daftar peserta ${c}: ${Object.keys(all).length} mahasiswa` + (add ? tx` (${nNew} baru ditambahkan)` : "") + `. ${out.join("; ")}`;
     } catch (err) { $("#roMsg").textContent = "✖ " + (err.code || err.message); }
   };
+  // Tambah satu mahasiswa tanpa file. Hanya menulis NIM itu, jadi daftar dan kelompok yang ada tidak tersentuh.
+  let newRoArmed = ""; // mata kuliah tanpa daftar: minta klik kedua, agar salah ketik nama tidak membuat daftar baru
+  $("#roAdd").onclick = async () => {
+    const say = (t) => ($("#roMsg").textContent = t);
+    const typed = $("#roCourse").value.trim(), k = courseKey(typed), old = roster[k], c = (old && old.course) || typed;
+    const nim = $("#roNim").value.replace(/[\s.\-]/g, ""), name = $("#roName").value.trim().replace(/\s+/g, " ");
+    if (!typed) return say(tx("Isi nama mata kuliah dulu."));
+    if (!/^\d{8,15}$/.test(nim)) return say(tx("NIM harus angka 8-15 digit."));
+    if (name.length < 3) return say(tx("Tulis nama lengkap."));
+    if (/\d/.test(name)) return say(tx("Nama tidak boleh berisi angka."));
+    const rows = (old && old.rows) || {};
+    if (rows[nim]) return say(tx`NIM ${nim} sudah ada di daftar ${c} atas nama ${rows[nim]}. Tidak ada yang diubah.`);
+    if (!old && newRoArmed !== k) { newRoArmed = k; return say(tx`Belum ada daftar peserta untuk "${c}". Periksa nama mata kuliahnya; bila memang ingin membuat daftar baru, klik Tambah mahasiswa sekali lagi.`); }
+    newRoArmed = ""; $("#roAdd").disabled = true;
+    try {
+      const total = Object.keys({ ...rows, [nim]: name }).length;
+      await db.update(`roster/${k}`, { course: c, updated: TS, [`rows/${nim}`]: name });
+      say(tx`✔ ${name} (${nim}) ditambahkan ke daftar ${c}. Sekarang ${total} mahasiswa.`);
+      $("#roNim").value = $("#roName").value = ""; $("#roNim").focus();
+    } catch (err) { say("✖ " + (err.code || err.message)); }
+    finally { $("#roAdd").disabled = false; }
+  };
+  $("#roNim").onkeydown = $("#roName").onkeydown = (e) => { if (e.key === "Enter") $("#roAdd").click(); };
   $("#roTeamFile").onchange = async (e) => {
     const f = e.target.files[0], c = $("#roCourse").value.trim(); e.target.value = "";
     if (!f) return; if (!c) return ($("#roMsg").textContent = tx("Isi nama mata kuliah dulu, lalu pilih file."));
@@ -416,12 +439,13 @@ export function initRekap(db, TS, onChange) {
       if (unsub) { unsub(); unsub = null; }
       data = {};
       $("#rekapPanel").classList.toggle("hidden", !ok);
-      if (unsubRo) { unsubRo(); unsubRo = null; } roster = {};
+      if (unsubRo) { unsubRo(); unsubRo = null; } roster = {}; roReady = false;
       if (ok) unsub = db.on("rekap", (v) => { data = v || {}; render(); });
-      if (ok) unsubRo = db.on("roster", (v) => { roster = v || {}; syncRo(); render(); if (onChange) onChange(); });
+      if (ok) unsubRo = db.on("roster", (v) => { roster = v || {}; roReady = true; syncRo(); render(); if (onChange) onChange(); });
     },
     courses,
     roster: (c) => rosterOf(c),
+    rosterReady: () => roReady, // false = daftar belum termuat (bukan berarti kosong)
     teams: (c) => teamsOf(c),
     prefillSave(course, id) {
       savedId = id || null;
