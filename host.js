@@ -1,13 +1,13 @@
 import { connect, mode, TS } from "./db.js?v=10";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum, csvNum } from "./common.js?v=22";
-import { tx, dec, tfLetter, tfWord, isEN, LOCALE, LANGQ } from "./i18n.js?v=4";
-import { initRekap, nimOf } from "./rekap.js?v=27";
-import { initTasks } from "./tasks.js?v=17";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum, csvNum } from "./common.js?v=23";
+import { tx, dec, tfLetter, tfWord, isEN, LOCALE, LANGQ } from "./i18n.js?v=5";
+import { initRekap, nimOf } from "./rekap.js?v=28";
+import { initTasks } from "./tasks.js?v=18";
 
 const db = await connect({ owner: true });
-const rekap = initRekap(db, TS, () => renderBank());
+const rekap = initRekap(db, TS, () => { renderBank(); tasks.syncRoster(); });
 let bank = {}; // diisi oleh langganan bank soal di bawah
-const tasks = initTasks(db, TS, { bank: () => bank, demo: mode === "demo", roster: (c) => rekap.roster(c) });
+const tasks = initTasks(db, TS, { bank: () => bank, demo: mode === "demo", roster: (c) => rekap.roster(c), rosterReady: () => rekap.rosterReady() });
 if (mode === "demo") { $("#demoBanner").classList.remove("hidden"); window.kuisDemoDb = db; } // pengait uji (hanya mode demo)
 
 let Q = [], limitMs = 15000, showText = false, pin = "", title = "", idx = -1;

@@ -1,7 +1,7 @@
 // Layar mahasiswa untuk tugas mandiri (tugas.html?t={tid}). Lihat tasks.js untuk model data dan database.rules.json untuk penjaga.
 import { connect, mode, TS } from "./db.js?v=10";
-import { $, esc, show, SHAPES, keyFrac, fmtNum, rulesHtml } from "./common.js?v=22";
-import { tx, tfWord, LOCALE } from "./i18n.js?v=4";
+import { $, esc, show, SHAPES, keyFrac, fmtNum, rulesHtml } from "./common.js?v=23";
+import { tx, tfWord, LOCALE } from "./i18n.js?v=5";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");

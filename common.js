@@ -1,4 +1,4 @@
-import { tx, dec, isEN, TEMPLATE_EN, PROMPT_EN } from "./i18n.js?v=4";
+import { tx, dec, isEN, TEMPLATE_EN, PROMPT_EN } from "./i18n.js?v=5";
 
 export const SHAPES = ["▲", "◆", "●", "■"];
 export const LETTERS = ["A", "B", "C", "D"];

@@ -5,8 +5,8 @@
 //       tasks/{tid}/keys/{i} {c, expl}                  (Latihan: terbaca setelah menjawab; Ujian: hanya dosen, atau setelah deadline bila reveal)
 //       subs/{uid} {name, nim, pick: {i: posisi}, code, start}, opens/{uid}/{i} = waktu server, answers/{uid}/{i} {c, at}, fin/{uid}
 //       results/{uid} dan byCode/{code} = {name, nilai, correct, n} ditulis dosen saat penilaian (otomatis setelah deadline).
-import { $, esc, parseQuestions, kindsOf, isMulti, keyMask, tfrCode, keyFrac, fmtNum } from "./common.js?v=22";
-import { tx, isEN, LOCALE, LANGQ } from "./i18n.js?v=4";
+import { $, esc, parseQuestions, kindsOf, isMulti, keyMask, tfrCode, keyFrac, fmtNum } from "./common.js?v=23";
+import { tx, isEN, LOCALE, LANGQ } from "./i18n.js?v=5";
 
 const pad = (n) => String(n).padStart(2, "0");
 const toLocal = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -73,9 +73,11 @@ export function initTasks(db, TS, api) {
     for (const [tid, t] of rows) if (!t.meta.graded && now() > t.meta.deadline && !grading.has(tid)) grade(tid);
   }
   // Daftar NIM terdaftar disalin ke tasks/{tid}/allow/{nim} (terbaca per NIM saja) agar HP bisa memperingatkan
-  // atau menolak NIM yang salah ketik / tidak terdaftar. Disinkronkan untuk tugas yang belum lewat deadline.
+  // atau menolak NIM yang salah ketik / tidak terdaftar. Disinkronkan untuk tugas yang belum lewat deadline,
+  // saat tugas atau daftar peserta berubah. Selama daftar belum termuat jangan menulis: allow akan terhapus dan semua NIM ditolak.
   const allowSig = {};
   function syncAllow(rows) {
+    if (api.rosterReady && !api.rosterReady()) return;
     for (const [tid, t] of rows) {
       const m = t.meta; if (!m || now() > m.deadline || !api.roster) continue;
       const ro = api.roster(m.course), want = ro ? Object.keys(ro).sort() : [], have = Object.keys(t.allow || {}).sort();
@@ -252,6 +254,7 @@ export function initTasks(db, TS, api) {
 
   return {
     openForm,
+    syncRoster: () => syncAllow(Object.entries(data).filter(([, t]) => t && t.meta)),
     setAllowed(ok) {
       if (unsub) { unsub(); unsub = null; }
       data = {}; $("#tkPanel").classList.toggle("hidden", !ok);
