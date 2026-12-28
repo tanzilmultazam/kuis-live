@@ -97,9 +97,14 @@ details.rules{max-width:340px;text-align:left;background:#f4f6fb;color:#222;bord
 details.rules summary{cursor:pointer;font-weight:700;color:#1a2a4a}
 details.rules ul{margin:4px 0 8px;padding-left:18px}details.rules p{margin:6px 0 2px}
 /* B/S + alasan */
-.pbtn.tb0{background:#2e7d32}.pbtn.tb1{background:#c62828}
-/* tombol Kirim selalu terlihat di HP */
-#pSend,#qSend{position:sticky;bottom:8px;z-index:5;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.pbtn.tb0,.opt.tb0,.tfchip.tb0{background:#2e7d32}.pbtn.tb1,.opt.tb1,.tfchip.tb1{background:#c62828}
+.opt.tb0,.opt.tb1{justify-content:center;font-size:2.4rem;padding:40px 22px}
+.tfrow{display:flex;gap:10px;align-items:center;justify-content:center}.opts .tfrow{grid-column:1/-1;font-size:1.3rem}
+.tfchip{color:#fff;font-weight:800;border-radius:999px;padding:6px 18px;opacity:.3}.tfchip.on{opacity:1}
+/* status simpan pilihan (lebih dari satu jawaban), selalu terlihat di HP */
+.savednote{position:sticky;bottom:8px;z-index:5;background:#1d2d50;color:#fff;border-radius:10px;padding:12px;text-align:center;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+/* tombol Lanjut (tugas) selalu terlihat di HP */
+#qSend{position:sticky;bottom:8px;z-index:5;box-shadow:0 4px 16px rgba(0,0,0,.35)}
 .btn.sendbtn{width:100%;font-size:1.3rem;padding:16px}.btn.sendbtn:disabled{opacity:.55}
 .chip.warn{outline:2px solid #e0a800}
 /* tab beranda dosen */

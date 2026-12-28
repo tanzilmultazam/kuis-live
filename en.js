@@ -19,9 +19,9 @@ export const EN = {
   "Jenis soal &amp; cara penilaian": "Question types &amp; scoring",
   "Ubah data": "Edit details",
   "Keluar": "Leave",
-  "Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.": "There may be more than one correct answer. Select all that are correct, then press Submit. Wrong selections reduce your score.",
-  "Kirim jawaban": "Submit answer",
-  "Jawaban terkirim. Tunggu hasil.": "Answer submitted. Wait for the result.",
+  "Jawaban bisa lebih dari satu. Pilih semua yang benar; bisa diubah dan terkunci sendiri saat waktu habis. Pilihan salah mengurangi nilai.": "There may be more than one correct answer. Select all that are correct; you can change them, and they lock automatically when time runs out. Wrong selections reduce your score.",
+  "Jawaban bisa lebih dari satu. Pilih semua yang benar; pilihan tersimpan otomatis dan terkunci saat waktu habis. Tekan Lanjut hanya bila tidak ingin menunggu. Pilihan salah mengurangi nilai.": "There may be more than one correct answer. Select all that are correct; selections are saved automatically and lock when time runs out. Press Continue only if you do not want to wait. Wrong selections reduce your score.",
+  "Jawaban terkunci. Tunggu hasil.": "Answer locked. Wait for the result.",
   "Kuis selesai": "Quiz finished",
   "Tugas Kuis Live": "Kuis Live Assignment",
   "Tugas": "Assignment",
@@ -181,7 +181,7 @@ export const EN = {
   "<span id=\"nPlayers\">0</span> mahasiswa bergabung": "<span id=\"nPlayers\">0</span> students joined",
   "Mulai kuis": "Start quiz",
   "<span id=\"nAns\">0</span> menjawab": "<span id=\"nAns\">0</span> answered",
-  "Jawaban bisa lebih dari satu: pilih semua yang benar, lalu tekan Kirim.": "There may be more than one correct answer: select all that are correct, then press Submit.",
+  "Jawaban bisa lebih dari satu: pilih semua yang benar. Pilihan terkunci sendiri saat waktu habis.": "There may be more than one correct answer: select all that are correct. Selections lock automatically when time runs out.",
   "Tutup soal sebelum waktu habis; jawaban yang sudah masuk tetap dinilai": "Close the question before time runs out; answers already received are still scored",
   "Tutup soal sekarang": "Close question now",
   "Hentikan kuis; nilai dihitung dari soal yang sudah dimainkan": "Stop the quiz; grades are calculated from the questions already played",
@@ -208,11 +208,10 @@ export const EN = {
   "{0}: pilih BENAR atau SALAH.": "{0}: choose TRUE or FALSE.",
   "Benar/Salah + alasan": "True/False + reason",
   "{0}: dua langkah. Pilih BENAR atau SALAH dulu; setelah itu pilihan terkunci dan alasan baru muncul untuk dipilih.": "{0}: two steps. Choose TRUE or FALSE first; that choice is then locked and the reasons appear for you to choose from.",
-  "Kirim": "Submit",
   "Pilihan ganda satu jawaban": "Multiple choice, one answer",
   "{0}: pilih satu opsi.": "{0}: choose one option.",
   "Pilihan ganda lebih dari satu jawaban": "Multiple choice, more than one answer",
-  "{0}: pilih semua opsi yang benar, lalu tekan": "{0}: select all correct options, then press",
+  "{0}: pilih semua opsi yang benar. Pilihan tersimpan otomatis, bisa diubah, dan terkunci saat waktu habis. Jumlah jawaban benar tidak diberitahukan.": "{0}: select all correct options. Selections are saved automatically, can be changed, and lock when time runs out. The number of correct answers is not disclosed.",
   "Jawaban benar mendapat 500-1000 poin: makin cepat makin tinggi. Salah atau tidak menjawab = 0 poin. Poin menentukan peringkat.": "A correct answer earns 500-1000 points: the faster, the higher. Wrong or no answer = 0 points. Points determine the ranking.",
   "Nilai 0-100 dihitung dari jumlah jawaban benar dibagi jumlah soal.": "The 0-100 grade is the number of correct answers divided by the number of questions.",
   "jumlah": "the number of",
@@ -224,7 +223,7 @@ export const EN = {
   "Poin kecepatan hanya diberikan bila keduanya tepat, dihitung sejak alasan muncul. BENAR/SALAH yang tidak dipilih di langkah 1 = tidak menjawab.": "Speed points are awarded only if both are correct, timed from when the reasons appear. If TRUE/FALSE is not chosen in step 1, the question counts as unanswered.",
   "Waktu yang tertera dipakai bersama untuk kedua langkah.": "The time shown is shared by both steps.",
   "Soal lebih dari satu jawaban: nilai soal = (jawaban benar yang dipilih − pilihan salah yang dipilih) ÷ jumlah jawaban benar, minimal 0. Contoh kunci A dan C: pilih A+C = 1; A saja = 0,5; A+C+B = 0,5; A+B = 0. Setiap pilihan salah menghapus satu pilihan benar.": "Questions with more than one answer: question score = (correct options selected − wrong options selected) ÷ number of correct options, minimum 0. Example with keys A and C: A+C = 1; A only = 0.5; A+C+B = 0.5; A+B = 0. Each wrong option you select cancels out one correct option.",
-  "Poin kecepatan dikalikan nilai soal itu.": "Speed points are multiplied by that question score.",
+  "Poin kecepatan dihitung dari perubahan pilihan terakhir, lalu dikalikan nilai soal itu.": "Speed points are based on your last change of selection, then multiplied by that question score.",
   "; Anda di": "; you are in",
   "Kelompok {0}": "Group {0}",
   "Kelompok mengikuti daftar dosen untuk semester ini (dicocokkan lewat NIM).": "Groups follow the lecturer's list for this semester (matched by student ID).",
@@ -317,8 +316,8 @@ export const EN = {
   "Lanjutkan otomatis": "Resume auto-advance",
   "{0} (dijeda)": "{0} (paused)",
   "Soal {0} dari {1}": "Question {0} of {1}",
-  "Langkah 1 dari 2: pilih BENAR atau SALAH di HP. Pilihan alasan muncul setelah ini.": "Step 1 of 2: choose TRUE or FALSE on your phone. The reasons appear next.",
-  "Langkah 2 dari 2: pilih alasannya (A-D) di HP. Alasan salah = jawaban gugur.": "Step 2 of 2: choose the reason (A-D) on your phone. A wrong reason forfeits the answer.",
+  "Langkah 1 dari 2: pilih BENAR atau SALAH di HP (langsung terkunci). Pilihan alasan muncul setelah ini.": "Step 1 of 2: choose TRUE or FALSE on your phone (it locks immediately). The reasons appear next.",
+  "Langkah 2 dari 2: BENAR/SALAH sudah terkunci. Sekarang pilih alasannya (A-D) di HP. Alasan salah = jawaban gugur.": "Step 2 of 2: TRUE/FALSE is locked. Now choose the reason (A-D) on your phone. A wrong reason forfeits the answer.",
   "Lanjut ke alasan": "Continue to reasons",
   "BENAR": "TRUE",
   "SALAH": "FALSE",
@@ -402,10 +401,20 @@ export const EN = {
   "Anda sudah masuk. Tunggu dosen memulai. Periksa data Anda:": "You have joined. Wait for the lecturer to start. Check your details:",
   "Kuis sudah dimulai tanpa Anda.": "The quiz started without you.",
   "Soal {0}/{1}": "Question {0}/{1}",
-  "Langkah 1 dari 2: pilih BENAR atau SALAH. Pilihan bisa diubah sampai alasan muncul.": "Step 1 of 2: choose TRUE or FALSE. You can change your choice until the reasons appear.",
-  "Langkah 1 dari 2: pilih BENAR atau SALAH, lalu tekan Lanjut. Setelah itu pilihan tidak bisa diubah.": "Step 1 of 2: choose TRUE or FALSE, then press Continue. You cannot change it afterwards.",
+  "Langkah 1 dari 2: pilih BENAR atau SALAH. Pilihan langsung terkunci saat diklik.": "Step 1 of 2: choose TRUE or FALSE. Your choice locks as soon as you tap it.",
+  "Anda memilih {0} (terkunci). Tunggu, pilihan alasan segera muncul.": "You chose {0} (locked). Please wait, the reasons will appear shortly.",
+  "Waktu habis. Memastikan pilihan terakhir tersimpan...": "Time is up. Making sure your last selection is saved...",
+  "Waktu habis. Jawaban terkunci: {0}": "Time is up. Answer locked: {0}",
+  "Waktu habis. Tidak ada pilihan.": "Time is up. Nothing was selected.",
+  "Menyimpan...": "Saving...",
+  "Mengunci jawaban...": "Locking your answer...",
+  "Perubahan terakhir gagal disimpan. Yang tersimpan: {0}": "Your last change could not be saved. Saved answer: {0}",
+  "Gagal menyimpan. Coba klik lagi.": "Could not save. Tap again.",
+  "✔ Tersimpan: {0}. Masih bisa diubah.": "✔ Saved: {0}. You can still change it.",
+  "Belum ada pilihan.": "Nothing selected yet.",
+  "Waktu habis. Yang dinilai: pilihan terakhir yang tersimpan ({0}).": "Time is up. Your last saved selection ({0}) will be graded.",
   "BENAR/SALAH tidak dipilih di langkah 1, jadi soal ini tidak bisa dijawab.": "TRUE/FALSE was not chosen in step 1, so this question cannot be answered.",
-  "Langkah 2 dari 2: Anda memilih {0}. Pilih alasannya; jawaban langsung terkirim.": "Step 2 of 2: you chose {0}. Choose the reason; your answer is sent immediately.",
+  "Langkah 2 dari 2: Anda memilih {0}. Pilih alasannya; jawaban langsung terkunci.": "Step 2 of 2: you chose {0}. Choose the reason; your answer locks immediately.",
   "Kelompok {0}: {1} poin · peringkat {2} dari {3}": "Group {0}: {1} points · rank {2} of {3}",
   "Tidak menjawab": "No answer",
   "Benar!": "Correct!",
@@ -633,7 +642,7 @@ export const TEMPLATE = `# KUIS LIVE QUESTION TEMPLATE
 # FORMAT 1, True/False:   statement ; T or F ; explanation ; time
 # FORMAT 3, True/False + reason:
 #   statement ; T or F ; reason A ; reason B ; reason C ; reason D ; reason key (A-D) ; explanation ; time
-#   - Students choose TRUE/FALSE, choose a reason, then Submit.
+#   - Students choose TRUE/FALSE, then a reason. Each tap locks immediately.
 #   - Full marks only if both T/F and the reason are correct. Wrong reason = the T/F answer is forfeited (0).
 #   - 2-4 reasons are allowed; the reason key stays in column 7.
 #   - The correct reason must explain WHY the statement is true or false. Distractors may be reasons that
@@ -642,7 +651,7 @@ export const TEMPLATE = `# KUIS LIVE QUESTION TEMPLATE
 #
 # FORMAT 2, Multiple choice: question ; option A ; option B ; option C ; option D ; key (A-D) ; explanation ; time
 #   - More than one correct answer: write all key letters without spaces, e.g. AC or ABD.
-#     Students select several options and press Submit (the number of keys is not disclosed).
+#     Students select several options; they lock when time runs out (the number of keys is not disclosed).
 #     Question score = (keys selected - distractors selected) / number of keys, minimum 0.
 #     Example with key AC: A+C = 1; A only = 0.5; A+C+B = 0.5; A+B = 0.
 #     Needs at least 3 options and at least one distractor (the key cannot include every option).

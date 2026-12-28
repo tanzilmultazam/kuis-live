@@ -1,4 +1,4 @@
-import { tx, dec, isEN, TEMPLATE_EN, PROMPT_EN } from "./i18n.js?v=4";
+import { tx, dec, isEN, TEMPLATE_EN, PROMPT_EN } from "./i18n.js?v=5";
 
 export const SHAPES = ["▲", "◆", "●", "■"];
 export const LETTERS = ["A", "B", "C", "D"];
@@ -79,7 +79,7 @@ export function rulesHtml(kinds = {}, opt = {}) {
     kinds.tf && tx`<li><b>Benar/Salah</b>${n(kinds.tf)}: pilih BENAR atau SALAH.</li>`,
     kinds.tfr && tx`<li><b>Benar/Salah + alasan</b>${n(kinds.tfr)}: dua langkah. Pilih BENAR atau SALAH dulu; setelah itu pilihan terkunci dan alasan baru muncul untuk dipilih.</li>`,
     kinds.mc && tx`<li><b>Pilihan ganda satu jawaban</b>${n(kinds.mc)}: pilih satu opsi.</li>`,
-    kinds.multi && tx`<li><b>Pilihan ganda lebih dari satu jawaban</b>${n(kinds.multi)}: pilih semua opsi yang benar, lalu tekan <b>Kirim</b>. Jumlah jawaban benar tidak diberitahukan.</li>`,
+    kinds.multi && tx`<li><b>Pilihan ganda lebih dari satu jawaban</b>${n(kinds.multi)}: pilih semua opsi yang benar. Pilihan tersimpan otomatis, bisa diubah, dan terkunci saat waktu habis. Jumlah jawaban benar tidak diberitahukan.</li>`,
   ].filter(Boolean);
   const score = opt.live ? [
     tx("Jawaban benar mendapat 500-1000 poin: makin cepat makin tinggi. Salah atau tidak menjawab = 0 poin. Poin menentukan peringkat."),
@@ -90,7 +90,7 @@ export function rulesHtml(kinds = {}, opt = {}) {
     opt.mode === "ujian" ? tx("Ujian: nilai keluar setelah deadline, tanpa kunci saat mengerjakan.") : opt.mode === "latihan" ? tx("Latihan: kunci dan pembahasan tampil setelah tiap soal dijawab; nilai langsung keluar.") : "",
   ].filter(Boolean);
   if (kinds.tfr) score.push(tx("Soal Benar/Salah + alasan: nilai penuh hanya bila BENAR/SALAH dan alasannya sama-sama tepat. Bila alasan salah, jawaban BENAR/SALAH ikut gugur (nilai 0).") + (opt.live ? tx(" Poin kecepatan hanya diberikan bila keduanya tepat, dihitung sejak alasan muncul. BENAR/SALAH yang tidak dipilih di langkah 1 = tidak menjawab.") : tx(" Waktu yang tertera dipakai bersama untuk kedua langkah.")));
-  if (kinds.multi) score.push(tx("Soal lebih dari satu jawaban: nilai soal = (jawaban benar yang dipilih − pilihan salah yang dipilih) ÷ jumlah jawaban benar, minimal 0. Contoh kunci A dan C: pilih A+C = 1; A saja = 0,5; A+C+B = 0,5; A+B = 0. Setiap pilihan salah menghapus satu pilihan benar.") + (opt.live ? tx(" Poin kecepatan dikalikan nilai soal itu.") : ""));
+  if (kinds.multi) score.push(tx("Soal lebih dari satu jawaban: nilai soal = (jawaban benar yang dipilih − pilihan salah yang dipilih) ÷ jumlah jawaban benar, minimal 0. Contoh kunci A dan C: pilih A+C = 1; A saja = 0,5; A+C+B = 0,5; A+B = 0. Setiap pilihan salah menghapus satu pilihan benar.") + (opt.live ? tx(" Poin kecepatan dihitung dari perubahan pilihan terakhir, lalu dikalikan nilai soal itu.") : ""));
   const team = opt.live && opt.teams ? [
     tx`Kuis berkelompok (${opt.teams} kelompok)${opt.myTeam ? tx`; Anda di <b>Kelompok ${opt.myTeam}</b>` : ""}.${opt.teamList ? tx(" Kelompok mengikuti daftar dosen untuk semester ini (dicocokkan lewat NIM).") : ""} Setiap anggota menjawab sendiri dari HP masing-masing.`,
     opt.teamScore === "all"
@@ -273,7 +273,7 @@ export const TEMPLATE = isEN ? TEMPLATE_EN : `# TEMPLATE SOAL KUIS LIVE
 # FORMAT 1, Benar/Salah:   pernyataan ; B atau S ; penjelasan ; waktu
 # FORMAT 3, Benar/Salah + alasan:
 #   pernyataan ; B atau S ; alasan A ; alasan B ; alasan C ; alasan D ; kunci alasan (A-D) ; penjelasan ; waktu
-#   - Mahasiswa memilih BENAR/SALAH, lalu memilih alasan, kemudian Kirim.
+#   - Mahasiswa memilih BENAR/SALAH, lalu memilih alasan. Tiap klik langsung terkunci.
 #   - Nilai penuh hanya bila B/S dan alasannya sama-sama tepat. Alasan salah = jawaban B/S gugur (0).
 #   - Boleh 2-4 alasan; kolom kunci alasan tetap di posisi ke-7.
 #   - Alasan yang benar harus menjelaskan MENGAPA pernyataan itu B atau S. Pengecoh boleh berupa
@@ -282,7 +282,7 @@ export const TEMPLATE = isEN ? TEMPLATE_EN : `# TEMPLATE SOAL KUIS LIVE
 #
 # FORMAT 2, Pilihan ganda: soal ; opsi A ; opsi B ; opsi C ; opsi D ; kunci (A-D) ; penjelasan ; waktu
 #   - Lebih dari satu jawaban benar: tulis semua huruf kunci tanpa spasi, mis. AC atau ABD.
-#     Mahasiswa memilih beberapa opsi lalu menekan Kirim (jumlah kunci tidak diberitahukan).
+#     Mahasiswa memilih beberapa opsi; terkunci sendiri saat waktu habis (jumlah kunci tidak diberitahukan).
 #     Nilai soal = (kunci terpilih - pengecoh terpilih) / jumlah kunci, minimal 0.
 #     Contoh kunci AC: pilih A+C = 1; pilih A saja = 0,5; pilih A+C+B = 0,5; pilih A+B = 0.
 #     Butuh minimal 3 opsi dan minimal satu pengecoh (kunci tidak boleh semua opsi).
