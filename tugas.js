@@ -1,7 +1,7 @@
 // Layar mahasiswa untuk tugas mandiri (tugas.html?t={tid}). Lihat tasks.js untuk model data dan database.rules.json untuk penjaga.
 import { connect, mode, TS } from "./db.js?v=10";
-import { $, esc, show, SHAPES, keyFrac, fmtNum, rulesHtml } from "./common.js?v=22";
-import { tx, tfWord, LOCALE } from "./i18n.js?v=4";
+import { $, esc, show, SHAPES, keyFrac, maskLetters, fmtNum, rulesHtml } from "./common.js?v=23";
+import { tx, tfWord, LOCALE } from "./i18n.js?v=5";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -83,11 +83,12 @@ async function resume() {
   order = Object.entries(sub.pick || {}).map(([i, pos]) => ({ i, pos: Number(pos) })).filter((x) => x.pos < meta.n).sort((a, b) => a.pos - b.pos);
   const opens = (await safeGet(P(`opens/${uid}`))) || {}, answers = (await safeGet(P(`answers/${uid}`))) || {};
   for (const [k, x] of order.entries()) {
-    if (answers[x.i]) continue;
+    const a = answers[x.i];
+    if (a && !a.draft) continue;
     if (opens[x.i]) {
       const q = await loadQ(x.i);
-      if (q && now() < opens[x.i] + q.lim * 1000) return openQuestion(k, x.i, q, opens[x.i]);
-      continue; // waktu soal ini sudah habis
+      if (q && now() < opens[x.i] + q.lim * 1000) return openQuestion(k, x.i, q, opens[x.i], a ? a.c : 0);
+      continue; // waktu soal ini sudah habis (draf pilihan yang tersimpan tetap dinilai)
     }
     if (now() > meta.deadline) break;
     $("#readyNum").textContent = tx`Soal ${k + 1} dari ${order.length}`;
@@ -107,46 +108,73 @@ async function resume() {
   finish();
 }
 
-function openQuestion(k, i, q, at) {
-  cur = { i, q, at, done: false, tf: !q.tfr ? null : q.lock ? q.options ? q.pick : null : getTf(i) };
+function openQuestion(k, i, q, at, saved = 0) {
+  cur = { i, q, at, done: false, saved, pending: 0, chain: Promise.resolve(), tf: !q.tfr ? null : q.lock ? q.options ? q.pick : null : getTf(i) };
   $("#qNum").textContent = tx`Soal ${k + 1} dari ${order.length}`;
   $("#qText").textContent = q.text;
   const box = $("#qBtns");
-  // B/S + alasan: langkah 1 BENAR/SALAH lalu Lanjut (terkunci), langkah 2 alasan. Pilihan bertahan bila halaman dimuat ulang.
+  // B/S + alasan: langkah 1 BENAR/SALAH (terkunci begitu diklik), langkah 2 alasan. Pilihan bertahan bila halaman dimuat ulang.
   const draw = () => {
     const opts = q.tf ? ["BENAR", "SALAH"].map(tfWord) : Object.values(q.options || {});
     const perm = q.tf ? [0, 1] : permOf(opts.length, (sub.code || uid) + ":" + i);
     const step1 = q.tfr && cur.tf == null;
     box.className = "pbtns n" + (step1 ? 2 : opts.length) + (q.tf || step1 ? "" : " withtext");
     $("#qMulti").classList.toggle("hidden", !q.multi && !q.tfr);
-    $("#qMulti").textContent = step1 ? tx("Langkah 1 dari 2: pilih BENAR atau SALAH, lalu tekan Lanjut. Setelah itu pilihan tidak bisa diubah.")
-      : q.tfr ? tx`Langkah 2 dari 2: Anda memilih ${tfWord(["BENAR", "SALAH"][cur.tf])}. Pilih alasannya; jawaban langsung terkirim.`
-      : tx("Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.");
-    $("#qSend").textContent = step1 ? tx("Lanjut") : tx("Kirim jawaban");
-    $("#qSend").classList.toggle("hidden", !q.multi && !step1); $("#qSend").disabled = true;
+    $("#qMulti").textContent = step1 ? tx("Langkah 1 dari 2: pilih BENAR atau SALAH. Pilihan langsung terkunci saat diklik.")
+      : q.tfr ? tx`Langkah 2 dari 2: Anda memilih ${tfWord(["BENAR", "SALAH"][cur.tf])}. Pilih alasannya; jawaban langsung terkunci.`
+      : tx("Jawaban bisa lebih dari satu. Pilih semua yang benar; pilihan tersimpan otomatis dan terkunci saat waktu habis. Tekan Lanjut hanya bila tidak ingin menunggu. Pilihan salah mengurangi nilai.");
+    $("#qTf").classList.toggle("hidden", !q.tfr || step1);
+    $("#qTf").innerHTML = q.tfr && !step1 ? ["BENAR", "SALAH"].map((w, t) => `<span class="tfchip tb${t}${t === cur.tf ? " on" : ""}">${t === cur.tf ? "🔒 " : ""}${tfWord(w)}</span>`).join("") : "";
+    $("#qSend").classList.toggle("hidden", !q.multi); $("#qSend").disabled = !cur.saved;
+    $("#qSaved").classList.toggle("hidden", !q.multi);
     box.innerHTML = step1 ? ["BENAR", "SALAH"].map((w, t) => `<button class="pbtn tfb tb${t}" data-t="${t}"><span>${tfWord(w)}</span></button>`).join("")
-      : perm.map((orig, pos) => `<button class="pbtn c${pos}" data-c="${orig}"><span>${SHAPES[pos]} ${q.tf ? opts[orig] : LET[pos]}</span>${q.tf ? "" : `<span class="otext">${esc(opts[orig])}</span>`}</button>`).join("");
+      : perm.map((orig, pos) => `<button class="pbtn c${pos}${q.multi && cur.saved & (1 << orig) ? " picked" : ""}" data-c="${orig}"><span>${SHAPES[pos]} ${q.tf ? opts[orig] : LET[pos]}</span>${q.tf ? "" : `<span class="otext">${esc(opts[orig])}</span>`}</button>`).join("");
   };
-  cur.draw = draw; draw();
+  cur.draw = draw; draw(); if (q.multi) paintSaved(cur);
   show("t-q");
   const end = at + q.lim * 1000;
   const paint = () => {
     const left = Math.max(0, end - now());
     $("#qCount").textContent = Math.ceil(left / 1000);
-    if (left <= 0 && !cur.done) { cur.done = true; clearInterval(tick); timeUp(); }
+    if (left <= 0 && !cur.done) { clearInterval(tick); if (q.multi && pickedMask()) return lockMulti(); cur.done = true; timeUp(); }
   };
   clearInterval(tick); tick = setInterval(paint, 250); paint();
 }
 
-// lebih dari satu jawaban: tombol menjadi pilihan; dikirim sebagai bitmask indeks asli opsi
+// lebih dari satu jawaban: tombol menjadi pilihan (bitmask indeks asli opsi). Tiap klik disimpan sebagai draf
+// {c, at, draft: true} yang boleh diganti sampai waktu habis; lockMulti() menulisnya sebagai jawaban akhir (tanpa draft).
+// Draf yang tidak sempat dikunci (halaman ditutup, sinyal putus) tetap dinilai. Latihan: kunci tidak terbaca selama masih draf.
 const pickedMask = () => [...document.querySelectorAll("#qBtns .picked[data-c]")].reduce((m, b) => m | (1 << Number(b.dataset.c)), 0);
 // Tugas lama (dibuat sebelum penguncian di server, tanpa q.lock): pilihan langkah 1 hanya dikunci di perangkat
 const TFK = "kuislive_tugas_tf";
 function getTf(i) { try { const v = JSON.parse(localStorage.getItem(TFK) || "null"); return v && v.k === `${tid}/${uid}/${i}` ? v.t : null; } catch { return null; } }
 function setTf(i, t) { try { localStorage.setItem(TFK, JSON.stringify({ k: `${tid}/${uid}/${i}`, t })); } catch {} }
-$("#qSend").onclick = async () => { if (!cur || cur.done) return; if (cur.q.tfr) {
-  const t = document.querySelector("#qBtns .tfb.picked"); if (!t) return;
-  const c = cur; let v = Number(t.dataset.t);
+const posLetters = (m) => [...document.querySelectorAll("#qBtns [data-c]")].map((b, pos) => (m & (1 << Number(b.dataset.c)) ? LET[pos] : "")).filter(Boolean).join(", ");
+function paintSaved(c, text) {
+  if (cur !== c) return;
+  const l = posLetters(c.saved);
+  $("#qSaved").textContent = text || (c.pending ? tx("Menyimpan...") : c.failed ? (l ? tx`Perubahan terakhir gagal disimpan. Yang tersimpan: ${l}` : tx("Gagal menyimpan. Coba klik lagi.")) : l ? tx`✔ Tersimpan: ${l}. Masih bisa diubah.` : tx("Belum ada pilihan."));
+}
+function saveDraft(c, mask) {
+  c.pending++; paintSaved(c);
+  c.chain = db.set(P(`answers/${uid}/${c.i}`), mask ? { c: mask, at: TS, draft: true } : null)
+    .then(() => { c.saved = mask; c.failed = false; }, () => { c.failed = true; }).then(() => { c.pending--; paintSaved(c); });
+}
+async function lockMulti() {
+  const c = cur, mask = pickedMask(); if (!mask || c.done) return;
+  c.done = true; clearInterval(tick); box(false); paintSaved(c, tx("Mengunci jawaban..."));
+  await Promise.race([c.chain, new Promise((r) => setTimeout(r, 1200))]);
+  const path = P(`answers/${uid}/${c.i}`), a = c.pending ? null : await safeGet(path);
+  let ok = false;
+  if (a && a.c === mask) { try { await db.set(path, { c: mask, at: a.at }); ok = true; } catch {} } // waktu = perubahan terakhir
+  if (!ok) { try { await db.set(path, { c: mask, at: TS }); ok = true; } catch {} }
+  if (ok) return afterAnswer(c, mask);
+  if (c.saved) return feedback("⌛", tx`Waktu habis. Yang dinilai: pilihan terakhir yang tersimpan (${posLetters(c.saved)}).`, "");
+  feedback("⌛", tx("Waktu habis, jawaban tidak tercatat."), "");
+}
+$("#qSend").onclick = () => { if (cur && !cur.done && cur.q.multi) lockMulti(); };
+async function lockTf(v) {
+  const c = cur;
   if (c.q.lock) {
     box(false);
     try { await db.set(P(`tf/${uid}/${c.i}`), v); } catch { v = await safeGet(P(`tf/${uid}/${c.i}`)); } // gagal: mungkin sudah terkunci dari tab lain
@@ -156,20 +184,23 @@ $("#qSend").onclick = async () => { if (!cur || cur.done) return; if (cur.q.tfr)
     c.q.options = rs;
   } else setTf(c.i, v);
   c.tf = v; c.draw();
-} else { const m = pickedMask(); if (m) submit(m); } };
+}
 $("#qBtns").onclick = async (e) => {
   const b = e.target.closest("[data-c],[data-t]"); if (!b || !cur || cur.done) return;
-  if (b.dataset.t != null) { document.querySelectorAll("#qBtns .tfb").forEach((x) => x.classList.toggle("picked", x === b)); $("#qSend").disabled = false; return; }
+  if (b.dataset.t != null) { document.querySelectorAll("#qBtns .tfb").forEach((x) => x.classList.toggle("picked", x === b)); return lockTf(Number(b.dataset.t)); }
   if (cur.q.tfr) return submit(cur.tf * 4 + Number(b.dataset.c)); // kode = B/S × 4 + indeks asli alasan
-  if (cur.q.multi) { b.classList.toggle("picked"); $("#qSend").disabled = !pickedMask(); return; }
+  if (cur.q.multi) { b.classList.toggle("picked"); const m = pickedMask(); $("#qSend").disabled = !m; return saveDraft(cur, m); }
   submit(Number(b.dataset.c));
 };
 async function submit(c) {
   cur.done = true; clearInterval(tick);
   box(false);
-  const { i, q } = cur;
-  try { await db.set(P(`answers/${uid}/${i}`), { c, at: TS }); }
+  const me = cur;
+  try { await db.set(P(`answers/${uid}/${me.i}`), { c, at: TS }); }
   catch { return feedback("⌛", tx("Waktu habis, jawaban tidak tercatat."), ""); }
+  afterAnswer(me, c);
+}
+async function afterAnswer({ i, q }, c) {
   if (meta.mode !== "latihan") return resume();
   const key = await safeGet(P(`keys/${i}`));
   if (!key) return resume();

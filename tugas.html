@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tugas Kuis Live</title>
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <div class="player">
@@ -46,9 +46,11 @@
   <section id="t-q" data-screen class="hidden" style="flex:1;display:flex;flex-direction:column;gap:12px">
     <div class="row spread"><span class="muted" id="qNum"></span><span class="huge" id="qCount" style="font-size:2rem"></span></div>
     <div class="ptext" id="qText"></div>
-    <div class="multinote hidden" id="qMulti">Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.</div>
+    <div class="multinote hidden" id="qMulti">Jawaban bisa lebih dari satu. Pilih semua yang benar; pilihan tersimpan otomatis dan terkunci saat waktu habis. Tekan Lanjut hanya bila tidak ingin menunggu. Pilihan salah mengurangi nilai.</div>
+    <div class="tfrow hidden" id="qTf"></div>
     <div class="pbtns" id="qBtns"></div>
-    <button class="btn sendbtn hidden" id="qSend" disabled>Kirim jawaban</button>
+    <div class="savednote hidden" id="qSaved" role="status"></div>
+    <button class="btn sendbtn hidden" id="qSend" disabled>Lanjut</button>
   </section>
 
   <section id="t-fb" data-screen class="center hidden">
@@ -71,6 +73,6 @@
     <div class="muted" id="checkMsg"></div>
   </section>
 </div>
-<script type="module" src="tugas.js?v=16"></script>
+<script type="module" src="tugas.js?v=17"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 import { connect, mode, TS } from "./db.js?v=10";
-import { $, esc, show, SHAPES, rulesHtml, fmtNum } from "./common.js?v=22";
-import { tx, tfWord } from "./i18n.js?v=4";
+import { $, esc, show, SHAPES, rulesHtml, fmtNum, maskLetters } from "./common.js?v=23";
+import { tx, tfWord } from "./i18n.js?v=5";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -147,36 +147,40 @@ function render() {
       $("#pText").textContent = s.text || "";
       $("#pText").classList.toggle("hidden", !s.text);
       box.className = "pbtns n" + s.nOpt + (opts ? " withtext" : "");
-      // B/S + alasan: langkah 1 hanya BENAR/SALAH (bisa diubah sampai langkah 2), langkah 2 hanya alasan
-      const tfPick = s.tfr ? tfVal : null, noTf = s.tfr && !step1 && tfPick == null;
+      // B/S + alasan: langkah 1 hanya BENAR/SALAH (terkunci begitu diklik), langkah 2 hanya alasan
+      const tfPick = s.tfr ? tfVal : null, noTf = s.tfr && !step1 && tfPick == null, tfDone = step1 && tfPick != null;
       if (step1) box.className = "pbtns n2";
       box.innerHTML = step1 ? ["BENAR", "SALAH"].map((w, t) => `<button class="pbtn tfb tb${t}${tfPick === t ? " picked" : ""}" data-t="${t}"><span>${tfWord(w)}</span></button>`).join("")
         : Object.values(s.labels || {}).map((l, i) => `<button class="pbtn c${i}" data-i="${i}"><span>${SHAPES[i]} ${esc(tfWord(l))}</span>${opts ? `<span class="otext">${esc(opts[i])}</span>` : ""}</button>`).join("");
-      // lebih dari satu jawaban: tombol menjadi pilihan (toggle), dikirim sebagai bitmask lewat tombol Kirim
+      // langkah 2: pilihan BENAR/SALAH yang terkunci tetap terlihat di atas tombol alasan
+      $("#pTf").classList.toggle("hidden", !(s.tfr && !step1 && tfPick != null));
+      $("#pTf").innerHTML = s.tfr && !step1 && tfPick != null ? tfChips(tfPick) : "";
+      // lebih dari satu jawaban: tombol menjadi pilihan (toggle); tiap perubahan langsung disimpan sebagai bitmask (tanpa tombol Kirim)
       $("#pMulti").classList.toggle("hidden", !s.multi && !s.tfr);
-      $("#pMulti").textContent = step1 ? tx("Langkah 1 dari 2: pilih BENAR atau SALAH. Pilihan bisa diubah sampai alasan muncul.")
+      $("#pMulti").textContent = tfDone ? tx`Anda memilih ${tfWord(["BENAR", "SALAH"][tfPick])} (terkunci). Tunggu, pilihan alasan segera muncul.`
+        : step1 ? tx("Langkah 1 dari 2: pilih BENAR atau SALAH. Pilihan langsung terkunci saat diklik.")
         : noTf && tfPick === undefined ? ""
         : noTf ? tx("BENAR/SALAH tidak dipilih di langkah 1, jadi soal ini tidak bisa dijawab.")
-        : s.tfr ? tx`Langkah 2 dari 2: Anda memilih ${tfWord(["BENAR", "SALAH"][tfPick])}. Pilih alasannya; jawaban langsung terkirim.`
-        : tx("Jawaban bisa lebih dari satu. Pilih semua yang benar, lalu tekan Kirim. Pilihan salah mengurangi nilai.");
-      $("#pSend").classList.toggle("hidden", !s.multi); $("#pSend").disabled = true;
-      box.querySelectorAll("button").forEach((b) => { b.disabled = noTf; });
+        : s.tfr ? tx`Langkah 2 dari 2: Anda memilih ${tfWord(["BENAR", "SALAH"][tfPick])}. Pilih alasannya; jawaban langsung terkunci.`
+        : tx("Jawaban bisa lebih dari satu. Pilih semua yang benar; bisa diubah dan terkunci sendiri saat waktu habis. Pilihan salah mengurangi nilai.");
+      $("#pSaved").classList.toggle("hidden", !s.multi);
+      box.querySelectorAll("button").forEach((b) => { b.disabled = noTf || tfDone; });
       box.querySelectorAll("button").forEach((b) => (b.onclick = step1
         ? () => { // sorot dulu: Firebase memanggil watchTf seketika saat set(), dan itu menggambar ulang tombol
-          box.querySelectorAll("button").forEach((x) => x.classList.toggle("picked", x === b));
-          db.set(`${G}/tf/${s.qKey}/${uid}`, Number(b.dataset.t)).catch(() => { $("#status").textContent = tx("Gagal kirim (waktu habis?)"); });
+          box.querySelectorAll("button").forEach((x) => { x.classList.toggle("picked", x === b); x.disabled = true; });
+          db.set(`${G}/tf/${s.qKey}/${uid}`, Number(b.dataset.t)).catch(() => { $("#status").textContent = tx("Gagal kirim (waktu habis?)"); if (box.dataset.k === view) { box.dataset.k = ""; render(); } });
         }
         : s.tfr
         ? () => answer(s.qKey, tfPick * 4 + Number(b.dataset.i)) // kode = B/S × 4 + alasan
         : s.multi
-        ? () => { b.classList.toggle("picked"); const m = pickedMask(); $("#pSend").disabled = !m; }
+        ? () => { b.classList.toggle("picked"); saveMulti(s.qKey, pickedMask()); }
         : () => answer(s.qKey, Number(b.dataset.i))));
-      $("#pSend").onclick = () => { const m = pickedMask(); if (m) answer(s.qKey, m); };
+      if (s.multi) showMulti(s.qKey);
     }
     const upd = () => {
       const left = Math.max(0, s.startAt + (step1 ? s.tfMs : s.limitMs) - (Date.now() + db.serverOffset()));
       $("#pCount").textContent = Math.ceil(left / 1000);
-      if (left <= 0) { clearInterval(tick); box.querySelectorAll("button").forEach((b) => (b.disabled = true)); $("#pSend").disabled = true; }
+      if (left <= 0) { clearInterval(tick); box.querySelectorAll("button").forEach((b) => (b.disabled = true)); if (s.multi) { multi.over = true; paintMulti(); } }
     };
     upd(); tick = setInterval(upd, 100);
     return show("p-q");
@@ -214,6 +218,40 @@ function watchTf(qKey) {
     if (ready && state && state.phase === "question" && state.qKey === qKey) { $("#pBtns").dataset.k = ""; render(); }
   });
   ready = true;
+}
+const tfChips = (t) => ["BENAR", "SALAH"].map((w, i) => `<span class="tfchip tb${i}${i === t ? " on" : ""}">${i === t ? "🔒 " : ""}${tfWord(w)}</span>`).join("");
+
+/* Lebih dari satu jawaban: setiap klik langsung ditulis ke answers/{qKey}/{uid} (rules mengizinkan penggantian selama
+ soal aktif dan waktu belum habis), jadi yang terkunci saat soal ditutup adalah pilihan terakhir yang sudah sampai di server.
+ Tidak ada kiriman yang harus tepat waktu di detik terakhir. at = waktu perubahan terakhir. */
+let multi = { key: "" };
+function showMulti(qKey) {
+  const k = `${pin}/${qKey}`;
+  if (multi.key !== k) {
+    const m = multi = { key: k, mask: 0, saved: 0, pending: 0, touched: false, failed: false, over: false };
+    db.get(`${G}/answers/${qKey}/${uid}`).then((v) => { // halaman dimuat ulang: pilihan yang tersimpan ditampilkan lagi
+      if (multi !== m || m.touched || !v || !v.c) return;
+      m.mask = m.saved = v.c; markMulti();
+    }).catch(() => {});
+  }
+  markMulti();
+}
+function markMulti() {
+  document.querySelectorAll("#pBtns [data-i]").forEach((b) => b.classList.toggle("picked", !!(multi.mask & (1 << Number(b.dataset.i)))));
+  paintMulti();
+}
+function paintMulti() {
+  const m = multi, l = maskLetters(m.saved).split("").join(", ");
+  $("#pSaved").textContent = m.over ? (m.pending ? tx("Waktu habis. Memastikan pilihan terakhir tersimpan...") : l ? tx`Waktu habis. Jawaban terkunci: ${l}` : tx("Waktu habis. Tidak ada pilihan."))
+    : m.pending ? tx("Menyimpan...")
+    : m.failed ? (l ? tx`Perubahan terakhir gagal disimpan. Yang tersimpan: ${l}` : tx("Gagal menyimpan. Coba klik lagi."))
+    : l ? tx`✔ Tersimpan: ${l}. Masih bisa diubah.` : tx("Belum ada pilihan.");
+}
+async function saveMulti(qKey, mask) {
+  const m = multi; m.touched = true; m.mask = mask; m.pending++; paintMulti();
+  try { await db.set(`${G}/answers/${qKey}/${uid}`, mask ? { c: mask, at: TS } : null); m.saved = mask; m.failed = false; }
+  catch { m.failed = true; }
+  m.pending--; if (multi === m) paintMulti();
 }
 const pickedMask = () => [...document.querySelectorAll("#pBtns .picked[data-i]")].reduce((m, b) => m | (1 << Number(b.dataset.i)), 0);
 async function answer(qKey, i) {

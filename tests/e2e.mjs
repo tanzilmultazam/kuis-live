@@ -491,9 +491,16 @@ console.log("10. PG lebih dari satu jawaban");
   ok(!(await A.isVisible("#rulesBox")), "keterangan disembunyikan saat soal berjalan");
   ok(await h.isVisible("#qMulti"), "proyektor: keterangan jawaban bisa lebih dari satu");
   await A.waitForSelector("#p-q:not(.hidden)");
-  ok(await A.isVisible("#pMulti") && await A.isVisible("#pSend") && await A.isDisabled("#pSend"), "HP: tombol Kirim muncul, nonaktif sebelum memilih");
-  const pick = async (p, is) => { await p.waitForSelector("#p-q:not(.hidden)"); for (const i of is) await p.click(`.pbtn[data-i="${i}"]`); await p.click("#pSend"); };
-  await pick(A, [0, 2]); await pick(Bm, [0]); await pick(C, [0, 1]);
+  ok(await A.isVisible("#pMulti") && await A.locator("#pSend").count() === 0 && /Belum ada pilihan/.test(await A.textContent("#pSaved")), "HP: tanpa tombol Kirim, status pilihan tampil");
+  const pick = async (p, is) => { await p.waitForSelector("#p-q:not(.hidden)"); for (const i of is) await p.click(`.pbtn[data-i="${i}"]`); };
+  await pick(A, [0, 1, 1, 2]); await pick(Bm, [0]); await pick(C, [0, 1]); await h.waitForTimeout(300); // A membatalkan B
+  const live = await h.evaluate((p) => window.kuisDemoDb.get(`games/${p}/answers/q0`), pin);
+  ok(Object.values(live).map((x) => x.c).sort().join() === "1,3,5" && await h.isVisible("#s-question") && /Tersimpan: A, C/.test(await A.textContent("#pSaved")), "multi: tiap klik tersimpan, soal tidak tertutup walau semua sudah memilih", JSON.stringify(live));
+  await A.reload(); await A.waitForTimeout(300); await A.click("#btnJoin"); await A.waitForSelector("#pBtns .picked");
+  ok((await A.locator("#pBtns .picked").evaluateAll((b) => b.map((x) => x.dataset.i).join())) === "0,2", "HP dimuat ulang: pilihan multi bertahan");
+  await C.click('.pbtn[data-i="0"]'); await C.click('.pbtn[data-i="1"]'); await h.waitForTimeout(250);
+  ok((await h.textContent("#nAns")).trim() === "2" && /Belum ada pilihan/.test(await C.textContent("#pSaved")), "semua pilihan dibatalkan = belum menjawab");
+  await pick(C, [0, 1]);
   await h.waitForSelector("#s-reveal:not(.hidden)", { timeout: 15000 });
   ok(await h.locator("#rOpts .opt:not(.dim)").count() === 2, "layar kunci menandai dua kunci");
   await Bm.waitForSelector("#p-res:not(.hidden)");
@@ -501,7 +508,7 @@ console.log("10. PG lebih dari satu jawaban");
   ok((await C.textContent("#resHead")).includes("Salah"), "HP: kunci + pengecoh seimbang = salah");
   await next(h);
   await A.waitForSelector("#p-q:not(.hidden)");
-  ok(!(await h.isVisible("#qMulti")) && !(await A.isVisible("#pSend")), "soal satu jawaban kembali normal");
+  ok(!(await h.isVisible("#qMulti")) && !(await A.isVisible("#pSaved")), "soal satu jawaban kembali normal");
   await answerAll(h, [[A, 1], [Bm, 1], [C, 0]]); await next(h);
   await h.waitForSelector("#s-end:not(.hidden)");
   const [dl] = await Promise.all([h.waitForEvent("download"), h.click("#btnCsv")]);
@@ -527,7 +534,17 @@ console.log("10. PG lebih dari satu jawaban");
   await p.fill("#nameIn", "Dina Multi"); await p.fill("#nimIn", "242040100084"); await p.click("#btnJoin");
   for (let k = 0; k < 2; k++) {
     await p.waitForSelector("#t-ready:not(.hidden)"); await p.click("#btnOpen"); await p.waitForSelector("#t-q:not(.hidden)");
-    if (await p.isVisible("#qSend")) { await p.click('#qBtns [data-c="0"]'); await p.click("#qSend"); }
+    if (await p.isVisible("#qSend")) { // draf tersimpan tiap klik, bertahan saat dimuat ulang, terkunci sendiri saat waktu habis
+      const T = new URL(url).searchParams.get("t"), ans = async () => Object.values(Object.values(await h.evaluate((k) => window.kuisDemoDb.get(k), `tasks/${T}/answers`)).at(-1)).find((x) => x.c === 1);
+      await p.click('#qBtns [data-c="0"]'); await p.waitForTimeout(400);
+      ok((await ans()).draft === true && await p.isVisible("#t-q"), "tugas multi: pilihan tersimpan sebagai draf, soal tetap terbuka");
+      await p.reload(); await p.waitForSelector("#qBtns .picked");
+      ok(await p.locator("#qBtns .picked").getAttribute("data-c") === "0" && await p.isEnabled("#qSend"), "tugas multi dimuat ulang: pilihan bertahan");
+      const at = (await ans()).at; await p.evaluate(() => { const d = Date.now; Date.now = () => d() + 600000; });
+      await p.waitForSelector("#t-fb:not(.hidden)"); const f = await ans();
+      ok(!f.draft && f.at === at, "tugas multi: terkunci sendiri saat waktu habis, waktu jawab = perubahan terakhir", JSON.stringify(f));
+      await p.evaluate(() => { const d = Date.now; Date.now = () => d() - 600000; });
+    }
     else await p.click('#qBtns [data-c="1"]');
     await p.waitForSelector("#t-fb:not(.hidden)");
     if (k === 0 || (await p.textContent("#fbText")).includes("Sebagian")) var fb = await p.textContent("#fbText");
@@ -567,10 +584,11 @@ console.log("11. B/S + alasan");
   const pin = await play(h, "Alasan Uji", { limit: 5 });
   const A = await join(ctx, pin, "Ani Alasan", "242040100091"), Bq = await join(ctx, pin, "Budi Alasan", "242040100092"), C = await join(ctx, pin, "Cici Alasan", "242040100093"), D = await join(ctx, pin, "Dodi Alasan", "242040100095");
   await h.click("#btnStart"); await h.waitForSelector("#s-question:not(.hidden)");
-  ok(/Langkah 1/.test(await h.textContent("#qMulti")) && await h.locator("#qOpts .opt").count() === 0, "proyektor langkah 1: alasan belum tampil");
+  ok(/Langkah 1/.test(await h.textContent("#qMulti")) && await h.locator("#qOpts .opt").count() === 2 && /BENAR[\s\S]*SALAH/.test(await h.textContent("#qOpts")) && !/immutable/.test(await h.textContent("#qOpts")), "proyektor langkah 1: BENAR/SALAH tampil, alasan belum");
   const tf = async (p, t) => { await p.waitForSelector("#p-q:not(.hidden) .tfb"); await p.click(`.tfb[data-t="${t}"]`); };
-  await tf(A, 0); await tf(A, 1); await tf(Bq, 1); await tf(C, 0); // A mengubah pilihan sebelum langkah 2; D tidak memilih
-  ok(await A.locator("#pBtns [data-i]").count() === 0 && !(await A.isVisible("#pSend")), "HP langkah 1: hanya BENAR/SALAH");
+  await tf(A, 1); await tf(Bq, 1); await tf(C, 0); // D tidak memilih
+  ok(await A.isDisabled('.tfb[data-t="0"]') && await A.isDisabled('.tfb[data-t="1"]') && /SALAH \(terkunci\)/.test(await A.textContent("#pMulti")), "HP langkah 1: BENAR/SALAH terkunci begitu diklik");
+  ok(await A.locator("#pBtns [data-i]").count() === 0 && !(await A.isVisible("#pSaved")), "HP langkah 1: hanya BENAR/SALAH");
   ok(await A.locator(".tfb.picked").count() === 1 && await A.locator(".tfb.picked").getAttribute("data-t") === "1", "HP langkah 1: tombol yang dipilih tersorot (juga saat tulisan sendiri langsung memicu gambar ulang)");
   const st1 = await h.evaluate((p) => window.kuisDemoDb.get(`games/${p}/state`), pin);
   ok(st1.step === 1 && !st1.options, "langkah 1: teks alasan belum dikirim ke HP", JSON.stringify(st1));
@@ -580,7 +598,7 @@ console.log("11. B/S + alasan");
   ok(await A.locator(".tfb.picked").getAttribute("data-t") === "1", "HP dimuat ulang: pilihan langkah 1 bertahan");
   // tanpa klik: langkah 2 terbuka sendiri saat waktu langkah 1 habis
   await A.waitForSelector('#pBtns [data-i="0"]', { timeout: 9000 });
-  ok(/Langkah 2/.test(await h.textContent("#qMulti")) && await h.locator("#qOpts .opt").count() === 4 && await A.locator(".tfb").count() === 0, "langkah 2 terbuka sendiri: hanya alasan, B/S terkunci");
+  ok(/Langkah 2/.test(await h.textContent("#qMulti")) && await h.locator("#qOpts .opt").count() === 4 && await h.locator("#qOpts .tfchip").count() === 2 && await A.locator(".tfb").count() === 0 && /SALAH/.test(await A.textContent("#pTf .on")), "langkah 2 terbuka sendiri: alasan tampil, B/S terkunci tetap terlihat di proyektor dan HP");
   ok(/SALAH/.test(await A.textContent("#pMulti")) && Number(await A.textContent("#pCount")) >= 3 && /Kode immutable/.test(await A.textContent("#pBtns")), "HP langkah 2: pilihan B/S, waktu penuh lagi, teks alasan tampil");
   await D.waitForSelector('#pBtns [data-i="0"]');
   ok(await D.isDisabled('#pBtns [data-i="0"]') && /tidak dipilih/.test(await D.textContent("#pMulti")), "HP: tanpa B/S di langkah 1, alasan tidak bisa dipilih");
@@ -613,14 +631,14 @@ console.log("11. B/S + alasan");
   ok(/Benar\/Salah \+ alasan/.test(await p.locator("#t-join details.rules").textContent()), "tugas: panel aturan menyebut B/S + alasan");
   await p.fill("#nameIn", "Dina Alasan"); await p.fill("#nimIn", "242040100094"); await p.click("#btnJoin");
   await p.waitForSelector("#t-ready:not(.hidden)"); await p.click("#btnOpen"); await p.waitForSelector("#t-q:not(.hidden)");
-  ok(await p.locator("#qBtns .tfb").count() === 2 && await p.locator("#qBtns [data-c]").count() === 0 && await p.isDisabled("#qSend"), "tugas langkah 1: hanya BENAR/SALAH, Lanjut nonaktif");
+  ok(await p.locator("#qBtns .tfb").count() === 2 && await p.locator("#qBtns [data-c]").count() === 0 && !(await p.isVisible("#qSend")), "tugas langkah 1: hanya BENAR/SALAH, tanpa tombol Lanjut");
   const lims = await h.evaluate(async (t) => [await window.kuisDemoDb.get(`tasks/${t}/qs/0/lim`), await window.kuisDemoDb.get(`tasks/${t}/meta/limit`)], new URL(url).searchParams.get("t"));
   ok(lims[1] > 0 && lims[0] === 2 * lims[1] && Number(await p.textContent("#qCount")) > lims[1], "tugas: waktu dua kali untuk dua langkah", JSON.stringify(lims));
   const T = new URL(url).searchParams.get("t"), dbGet = (x) => h.evaluate((k) => window.kuisDemoDb.get(k), `tasks/${T}/${x}`);
   const q0 = await dbGet("qs/0");
   ok(q0.lock === true && !q0.options && Object.values(await dbGet("rs/0"))[0] === "Kode immutable", "tugas: teks alasan terpisah dari soal", JSON.stringify(q0));
-  await p.click('#qBtns .tfb[data-t="1"]'); await p.click("#qSend"); await p.waitForSelector("#qBtns [data-c]");
-  ok(Object.values(Object.values(await dbGet("tf"))[0])[0] === 1, "tugas: B/S terkunci di server lewat Lanjut");
+  await p.click('#qBtns .tfb[data-t="1"]'); await p.waitForSelector("#qBtns [data-c]");
+  ok(Object.values(Object.values(await dbGet("tf"))[0])[0] === 1, "tugas: B/S terkunci di server begitu diklik");
   ok(await p.locator("#qBtns .tfb").count() === 0 && await p.locator("#qBtns [data-c]").count() === 4, "tugas langkah 2: hanya alasan, B/S terkunci");
   await p.reload(); await p.waitForSelector("#qBtns [data-c]");
   ok(/SALAH/.test(await p.textContent("#qMulti")), "tugas dimuat ulang: B/S tetap terkunci");
@@ -635,7 +653,7 @@ console.log("11. B/S + alasan");
   await h.evaluate(async (t) => { const d = window.kuisDemoDb, o = await d.get(`tasks/${t}/rs/0`); await d.update(`tasks/${t}/qs/0`, { options: o, lock: null }); await d.set(`tasks/${t}/rs`, null); }, T);
   const o = await ctx.newPage(); o.on("pageerror", (e) => errors.push("tugas lama: " + e.message)); await o.goto(url); await o.waitForTimeout(400);
   await o.fill("#nameIn", "Eka Alasan"); await o.fill("#nimIn", "242040100096"); await o.click("#btnJoin"); await o.waitForSelector("#t-ready:not(.hidden)"); await o.click("#btnOpen");
-  await o.waitForSelector("#qBtns .tfb"); await o.click('#qBtns .tfb[data-t="1"]'); await o.click("#qSend"); await o.waitForSelector("#qBtns [data-c]");
+  await o.waitForSelector("#qBtns .tfb"); await o.click('#qBtns .tfb[data-t="1"]'); await o.waitForSelector("#qBtns [data-c]");
   await o.locator("#qBtns [data-c]", { hasText: "immutable" }).click(); await o.waitForSelector("#t-fb:not(.hidden)"); await o.click("#btnNextQ"); await o.waitForSelector("#t-done:not(.hidden)");
   ok((await o.textContent("#doneHead")).trim() === "100", "tugas lama tanpa penguncian server tetap berjalan");
   await ctx.close();
@@ -812,7 +830,7 @@ console.log("12. Perbaikan audit");
 
   const pg = await ctx.newPage(); await pg.goto(B + "panduan.html");
   ok((await pg.locator("h2").count()) >= 3 && (await pg.textContent("body")).includes("Lepas NIM"), "halaman panduan tersedia");
-  ok(await A.evaluate(() => getComputedStyle(document.querySelector("#pSend")).position === "sticky"), "tombol Kirim menempel di bawah layar HP");
+  ok(await A.evaluate(() => getComputedStyle(document.querySelector("#pSaved")).position === "sticky"), "status pilihan menempel di bawah layar HP");
   await ctx.close();
 }
 

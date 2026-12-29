@@ -8,7 +8,7 @@ export const LANG = [params.get("lang"), saved()].find((x) => x === "en" || x ==
 export const isEN = LANG === "en";
 export const LOCALE = isEN ? "en-GB" : "id-ID";
 export const LANGQ = isEN ? "&lang=en" : ""; // ditambahkan ke link/QR agar HP mengikuti bahasa layar dosen
-const M = isEN ? await import("./en.js?v=4") : {};
+const M = isEN ? await import("./en.js?v=5") : {};
 export const TEMPLATE_EN = M.TEMPLATE, PROMPT_EN = M.PROMPT;
 const D = M.EN || {};
 

@@ -70,7 +70,22 @@ console.log("1. Kuis live: B/S + alasan terkunci di server");
     await no(set("ani", `${g}/answers/${k}/ani`, { c: bad, at: TS }), `${k}: kode di luar rentang`);
     await yes(set("ani", `${g}/answers/${k}/ani`, { c, at: TS }), `${k}: B/S, PG, dan PG multi tetap berjalan`);
   }
-  await no(set("budi", g + "/tf/q4/budi", 1), "tf pada soal yang bukan B/S + alasan");
+  // lebih dari satu jawaban (q4 masih aktif): pilihan boleh diganti sampai waktu habis; soal satu jawaban tidak
+  await yes(set("ani", g + "/answers/q4/ani", { c: 3, at: TS }), "multi: mengganti pilihan");
+  await no(set("ani", g + "/answers/q4/ani", { c: 3, at: 1000 }), "CURANG: multi memalsukan waktu jawab");
+  await no(set("budi", g + "/answers/q4/ani", { c: 1, at: TS }), "mengganti pilihan peserta lain");
+  ok((await get("ani", g + "/answers/q4/ani")).v?.c === 3 && !(await get("budi", g + "/answers/q4/ani")).ok && !(await get("ani", g + "/answers/q4")).ok, "jawaban hanya terbaca pemiliknya dan dosen");
+  await yes(set("ani", g + "/answers/q4/ani", null), "multi: membatalkan semua pilihan");
+  await yes(set("ani", g + "/answers/q4/ani", { c: 5, at: TS }), "multi: memilih lagi");
+  await no(set("ani", g + "/answers/q3/ani", { c: 0, at: TS }), "mengganti jawaban soal yang sudah lewat");
+  await set("admin", g + "/state/startAt", Date.now() - 10500);
+  await no(set("ani", g + "/answers/q4/ani", { c: 1, at: TS }), "multi: mengganti setelah waktu habis");
+  ok((await get("ani", g + "/answers/q4/ani")).v?.c === 5, "multi: pilihan terakhir yang tersimpan tetap ada");
+  await set("dosen", g + "/state", { phase: "question", qKey: "q5", limitMs: 9000, startAt: TS, nOpt: 4 });
+  await yes(set("ani", g + "/answers/q5/ani", { c: 1, at: TS }), "PG satu jawaban");
+  await no(set("ani", g + "/answers/q5/ani", { c: 2, at: TS }), "CURANG: mengganti jawaban PG satu jawaban");
+  await no(set("ani", g + "/answers/q5/ani", null), "CURANG: menghapus jawaban PG satu jawaban");
+  await no(set("budi", g + "/tf/q5/budi", 1), "tf pada soal yang bukan B/S + alasan");
 }
 
 console.log("2. Tugas mandiri: alasan baru terbaca setelah B/S terkunci");
@@ -102,6 +117,25 @@ console.log("2. Tugas mandiri: alasan baru terbaca setelah B/S terkunci");
   ok((await get("ani", t + "/keys/0")).ok, "Latihan: kunci terbaca setelah menjawab");
   await set("ani", t + "/opens/ani/1", TS); await yes(set("ani", t + "/answers/ani/1", { c: 1, at: TS }), "B/S biasa tetap berjalan");
   await set("ani", t + "/opens/ani/2", TS); await yes(set("ani", t + "/answers/ani/2", { c: 7, at: TS }), "tugas lama (tanpa lock) tetap berjalan");
+  // lebih dari satu jawaban: draf boleh diganti, kunci Latihan tertutup sampai dikunci atau waktu habis
+  {
+    const a = t + "/answers/ani/3", at = async () => (await get("ani", a)).v.at;
+    await set("admin", t + "/subs/ani/pick/3", 3); await set("admin", t + "/qs/3", { text: "M", lim: 20, multi: true, options: ["a", "b", "c", "d"] }); await set("admin", t + "/keys/3", { c: 5, multi: true });
+    await set("ani", t + "/opens/ani/3", TS);
+    await yes(set("ani", a, { c: 1, at: TS, draft: true }), "multi: menyimpan draf");
+    ok(!(await get("ani", t + "/keys/3")).ok, "CURANG ditolak: membaca kunci Latihan selama masih draf");
+    await yes(set("ani", a, { c: 3, at: TS, draft: true }), "multi: mengganti draf");
+    await no(set("ani", a, { c: 5, at: await at() }), "CURANG: mengganti pilihan dengan waktu lama");
+    await yes(set("ani", a, { c: 3, at: await at() }), "multi: mengunci draf, waktu perubahan terakhir dipertahankan");
+    ok((await get("ani", t + "/keys/3")).ok, "Latihan: kunci terbaca setelah terkunci");
+    for (const v of [{ c: 5, at: TS }, { c: 5, at: TS, draft: true }, null]) await no(set("ani", a, v), "CURANG: mengubah jawaban multi yang sudah terkunci");
+    await set("admin", a, { c: 3, at: 1, draft: true }); await set("admin", t + "/opens/ani/3", Date.now() - 30000);
+    await no(set("ani", a, { c: 5, at: TS, draft: true }), "multi: mengganti draf setelah waktu habis");
+    ok((await get("ani", t + "/keys/3")).ok, "Latihan: draf yang waktunya habis, kunci terbaca");
+    await set("ani", t + "/opens/ani/1", TS); await set("admin", t + "/answers/ani/1", null);
+    await no(set("ani", t + "/answers/ani/1", { c: 1, at: TS, draft: true }), "CURANG: draf pada soal satu jawaban");
+    await yes(set("ani", t + "/answers/ani/1", { c: 1, at: TS }), "soal satu jawaban langsung terkunci");
+  }
   // waktu habis
   await set("admin", t + "/tf/ani/0", null); await set("admin", t + "/opens/ani/0", Date.now() - 30000);
   await no(set("ani", t + "/tf/ani/0", 1), "mengunci B/S setelah waktu soal habis");
