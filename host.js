@@ -1,8 +1,8 @@
 import { connect, mode, TS } from "./db.js?v=10";
-import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum, csvNum } from "./common.js?v=23";
-import { tx, dec, tfLetter, tfWord, isEN, LOCALE, LANGQ } from "./i18n.js?v=5";
-import { initRekap, nimOf } from "./rekap.js?v=28";
-import { initTasks } from "./tasks.js?v=18";
+import { $, esc, show, SHAPES, LETTERS, points, parseQuestions, qualityWarnings, guessSim, guessTable, TEMPLATE, PROMPT, pickQuestions, kindsOf, kindsText, qKey as qHash, isMulti, keysOf, answerFrac, answerLabel, keyLabel, fmtNum, csvNum } from "./common.js?v=24";
+import { tx, dec, tfLetter, tfWord, isEN, LOCALE, LANGQ } from "./i18n.js?v=6";
+import { initRekap, nimOf } from "./rekap.js?v=29";
+import { initTasks } from "./tasks.js?v=19";
 
 const db = await connect({ owner: true });
 const rekap = initRekap(db, TS, () => { renderBank(); tasks.syncRoster(); });
@@ -378,11 +378,13 @@ function showQuestion() {
   $("#qText").textContent = q.text;
   $("#qMulti").classList.toggle("hidden", !isMulti(q) && !q.tfr);
   const step1 = q.tfr && !curStep; // alasan belum tampil
-  $("#qMulti").textContent = step1 ? tx("Langkah 1 dari 2: pilih BENAR atau SALAH di HP. Pilihan alasan muncul setelah ini.")
-    : q.tfr ? tx("Langkah 2 dari 2: pilih alasannya (A-D) di HP. Alasan salah = jawaban gugur.")
-    : tx("Jawaban bisa lebih dari satu: pilih semua yang benar, lalu tekan Kirim.");
+  $("#qMulti").textContent = step1 ? tx("Langkah 1 dari 2: pilih BENAR atau SALAH di HP (langsung terkunci). Pilihan alasan muncul setelah ini.")
+    : q.tfr ? tx("Langkah 2 dari 2: BENAR/SALAH sudah terkunci. Sekarang pilih alasannya (A-D) di HP. Alasan salah = jawaban gugur.")
+    : tx("Jawaban bisa lebih dari satu: pilih semua yang benar. Pilihan terkunci sendiri saat waktu habis.");
   $("#btnCloseQ").textContent = step1 ? tx("Lanjut ke alasan") : tx("Tutup soal sekarang");
-  $("#qOpts").innerHTML = step1 ? "" : q.options.map((o, i) => `<div class="opt c${i}"><span class="shape">${SHAPES[i]}</span>${esc(q.tf ? tfWord(o) : o)}</div>`).join("");
+  // B/S + alasan: BENAR/SALAH selalu tampil di proyektor (besar di langkah 1, ringkas dan terkunci di langkah 2); teks alasan hanya di langkah 2
+  $("#qOpts").innerHTML = step1 ? ["BENAR", "SALAH"].map((w, t) => `<div class="opt tb${t}">${tfWord(w)}</div>`).join("")
+    : (q.tfr ? `<div class="tfrow">🔒 ${["BENAR", "SALAH"].map((w, t) => `<span class="tfchip on tb${t}">${tfWord(w)}</span>`).join("")}</div>` : "") + q.options.map((o, i) => `<div class="opt c${i}"><span class="shape">${SHAPES[i]}</span>${esc(q.tf ? tfWord(o) : o)}</div>`).join("");
   $("#nAns").textContent = "0"; $("#countdown").textContent = qLimit(q) / 1000;
   $("#timerBar").style.width = "100%";
   show("s-question");
@@ -414,11 +416,16 @@ async function openReasons() {
 function watchQuestion(qKey) {
   if (unsubAns) unsubAns();
   if (unsubTf) { unsubTf(); unsubTf = null; }
-  if (Q[idx].tfr && !curStep) unsubTf = db.on(`${G()}/tf/${qKey}`, (v) => { if (!curStep) $("#nAns").textContent = v ? Object.keys(v).length : 0; }); // langkah 1: jumlah yang sudah memilih
+  if (Q[idx].tfr && !curStep) unsubTf = db.on(`${G()}/tf/${qKey}`, (v) => { // langkah 1: jumlah yang sudah memilih; pilihan terkunci saat diklik, jadi alasan dibuka begitu semua memilih
+    if (curStep) return;
+    const n = v ? Object.keys(v).length : 0; $("#nAns").textContent = n;
+    if (n > 0 && n >= Object.keys(players).length) openReasons();
+  });
   unsubAns = db.on(`${G()}/answers/${qKey}`, (v) => {
     const n = v ? Object.keys(v).length : 0;
     if (!Q[idx].tfr || curStep) $("#nAns").textContent = n;
-    if (n > 0 && n >= Object.keys(players).length) endQuestion();
+    // lebih dari satu jawaban: pilihan masih bisa diubah, jadi soal baru ditutup saat waktu habis (atau oleh dosen)
+    if (!isMulti(Q[idx]) && n > 0 && n >= Object.keys(players).length) endQuestion();
   });
   clearInterval(tick);
   tick = setInterval(() => {
@@ -448,7 +455,7 @@ async function endQuestion() {
     let frac = 0;
     if (a && Number.isInteger(a.c)) {
       const el = a.at - curStart - curStep; // B/S + alasan: dihitung sejak alasan tampil
-      if (el <= qLimit(q) + 500) {
+      if (el <= qLimit(q) + (isMulti(q) ? 1000 : 500)) { // multi: perubahan terakhir yang diterima rules (+1000) tidak boleh menggugurkan pilihan sebelumnya
         answered = true;
         q.options.forEach((_, i) => { if (isMulti(q) ? a.c & (1 << i) : q.tfr ? (a.c & 3) === i : a.c === i) dist[i]++; });
         r.ans[idx] = answerLabel(q, a.c);
