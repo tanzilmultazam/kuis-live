@@ -61,6 +61,7 @@ async function makeDemo(owner) {
     on(p, cb) { const l = { path: p, cb }; listeners.add(l); cb(getAt(load(), p)); return () => listeners.delete(l); },
     async keysBefore(p, child, before) { const o = getAt(load(), p) || {}; return Object.keys(o).filter((k) => o[k] && typeof o[k][child] === "number" && o[k][child] < before); },
     serverOffset: () => 0,
+    onConn: (cb) => cb(true), ping: async () => {}, reconnect() {},
   };
 }
 
@@ -108,6 +109,9 @@ async function makeFirebase() {
     // kunci anak yang nilai `child`-nya < before (butuh .indexOn di rules), dipakai untuk membersihkan sesi lama
     keysBefore: async (p, child, before) => Object.keys((await dbM.get(dbM.query(dbM.ref(db, p), dbM.orderByChild(child), dbM.startAt(1), dbM.endAt(before)))).val() || {}),
     serverOffset: () => offset,
+    onConn: (cb) => dbM.onValue(dbM.ref(db, ".info/connected"), (s) => cb(s.val() === true)),
+    ping: (p) => dbM.get(dbM.ref(db, p)), // p tidak boleh sedang didengarkan (kalau ya, SDK menjawab dari memori)
+    reconnect() { dbM.goOffline(db); dbM.goOnline(db); }, // tulisan yang belum sampai dikirim ulang oleh SDK
   };
 }
 

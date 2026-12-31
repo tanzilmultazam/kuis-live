@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Kuis Live</title>
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <div class="player">
   <div id="demoBanner" class="banner hidden">MODE DEMO (lokal)</div>
+  <div id="netBar" class="banner netbar hidden" role="status">Koneksi terputus. Menyambung lagi... Jangan tutup halaman ini.</div>
   <div class="row spread"><b id="me"></b><span class="muted" id="status"></span></div>
 
   <section id="p-join" data-screen class="center">
@@ -55,12 +56,19 @@
     <div class="ptext hidden" id="pText"></div>
     <div class="multinote hidden" id="pMulti">Jawaban bisa lebih dari satu. Pilih semua yang benar; bisa diubah dan terkunci sendiri saat waktu habis. Pilihan salah mengurangi nilai.</div>
     <div class="tfrow hidden" id="pTf"></div>
-    <div class="pbtns" id="pBtns"></div>
+    <div class="multinote hidden" id="pOver" role="status">Waktu habis. Tunggu layar berikutnya.</div>
+    <div class="pbtns" id="pBtns" data-k=""></div>
     <div class="savednote hidden" id="pSaved" role="status"></div>
   </section>
 
   <section id="p-sent" data-screen class="center hidden">
-    <div class="huge">⏳</div><div>Jawaban terkunci. Tunggu hasil.</div>
+    <div class="huge" id="sentIco">⏳</div><div id="sentMsg" role="status">Jawaban terkunci. Tunggu hasil.</div>
+  </section>
+
+  <section id="p-miss" data-screen class="center hidden">
+    <div class="huge">⌛</div>
+    <div style="font-size:1.3rem;font-weight:700">Soal ini terlewat</div>
+    <div style="max-width:320px">BENAR/SALAH belum dipilih sampai langkah 1 ditutup, jadi alasannya tidak bisa dipilih. HP Anda tidak bermasalah. Tunggu soal berikutnya.</div>
   </section>
 
   <section id="p-res" data-screen class="center hidden">
@@ -77,6 +85,6 @@
     <div id="endTeam" style="font-size:1.2rem"></div>
   </section>
 </div>
-<script type="module" src="player.js?v=30"></script>
+<script type="module" src="player.js?v=31"></script>
 </body>
 </html>

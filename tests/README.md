@@ -24,3 +24,12 @@ mkdir -p ~/.cache/firebase/emulators && curl -o ~/.cache/firebase/emulators/fire
 ```
 
 Lokasi lain: `EMULATOR_JAR=/lokasi/berkas.jar node tests/rules.mjs`.
+
+## Uji koneksi HP
+
+`node tests/koneksi.mjs` membuka layar mahasiswa dengan SDK Firebase asli, rules asli di emulator, dan koneksi yang dimacetkan diam-diam. Memeriksa bahwa jawaban teman sekelompok tidak mengunci HP lain, langkah 1 yang terlewat dan waktu habis dijelaskan di layar, muat ulang setelah menjawab, serta penyambungan ulang otomatis. Butuh berkas emulator di atas dan SDK dari npm:
+
+```bash
+npm i --prefix /tmp/fb firebase@10.12.2
+FIREBASE_DIR=/tmp/fb/node_modules/firebase node tests/koneksi.mjs
+```
