@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kuis Live Guide</title>
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 <style>
   .guide{max-width:860px;margin:0 auto;padding:20px 18px 60px;line-height:1.6}
   .guide h1{margin-bottom:4px}.guide h2{margin-top:34px;border-bottom:1px solid #334;padding-bottom:4px}.guide h3{margin-top:20px}
@@ -136,6 +136,8 @@
     <tr><td>Student: "PIN not found"</td><td>Check the 6-digit PIN; make sure the lecturer has opened the lobby and the session has not been closed.</td></tr>
     <tr><td>Student: "Student ID is already used"</td><td>Live quiz: the lecturer removes the old entry in the lobby (✕). Assignment: the lecturer uses <b>Release ID</b> in the assignment's Results.</td></tr>
     <tr><td>Student: "Could not submit (out of time?)"</td><td>The answer arrived after time ran out (slow connection). That question cannot be repeated.</td></tr>
+    <tr><td>Student: answer buttons are dimmed and do not respond</td><td>The question time is over. On true/false + reason questions, the "You missed this question" screen means TRUE/FALSE was not chosen before step 1 closed. If this happens often, allow more time per question. A teammate's answer never locks another member's phone.</td></tr>
+    <tr><td>Student: "Connection lost" or "Sending your answer..."</td><td>The phone's network has a problem. The page reconnects by itself within seconds; keep it open. If it persists, switch to mobile data, reload, and join again with the same PIN, name, and student ID.</td></tr>
     <tr><td>The lecturer's laptop shuts down or the browser closes during a quiz</td><td>Open the lecturer screen on the same laptop and click <b>Resume session</b>. The scores of a running session cannot be recovered on another laptop.</td></tr>
     <tr><td>Class of more than about 90 people</td><td>The free Firebase plan is limited to 100 simultaneous connections; split the class into two sessions.</td></tr>
     <tr><td>A participant is missing from the gradebook</td><td>Check the student ID (⚠ not on roster); merge the rows if it was mistyped.</td></tr>

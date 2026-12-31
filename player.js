@@ -1,6 +1,6 @@
-import { connect, mode, TS } from "./db.js?v=10";
-import { $, esc, show, SHAPES, rulesHtml, fmtNum, maskLetters } from "./common.js?v=23";
-import { tx, tfWord } from "./i18n.js?v=5";
+import { connect, mode, TS } from "./db.js?v=11";
+import { $, esc, show, SHAPES, rulesHtml, fmtNum, maskLetters } from "./common.js?v=24";
+import { tx, tfWord } from "./i18n.js?v=6";
 
 const db = await connect();
 if (mode === "demo") $("#demoBanner").classList.remove("hidden");
@@ -11,6 +11,7 @@ $("#nameIn").value = localStorage.getItem("kuislive_nama") || "";
 $("#nimIn").value = localStorage.getItem("kuislive_nim") || "";
 
 let pin = "", G = "", state = null, myScore = null, answeredKey = null, tick = null;
+let sentOk = true, askKey = "";
 let me = null, team = 0, nTeams = 0, unsubs = [], editing = false, needNim = true, myNim = "", leaving = false;
 // known = false: PIN belum dikenali, kolom NIM disembunyikan dulu agar sesi tanpa NIM tidak sempat menampilkannya
 function setNimRequired(req, known = true) {
@@ -77,7 +78,7 @@ $("#btnJoin").onclick = async () => {
 };
 
 function start(p) {
-  pin = p; G = `games/${p}`;
+  pin = p; G = `games/${p}`; answeredKey = null; askKey = ""; $("#pBtns").dataset.k = "";
   $("#status").textContent = "PIN " + p;
   unsubs.forEach((u) => u()); unsubs = [];
   unsubs.push(db.on(`${G}/players/${uid}`, (v) => {
@@ -136,9 +137,11 @@ function render() {
   editing = false;
   if (s.phase === "question") {
     if (!me) { $("#waitMsg").textContent = tx("Kuis sudah dimulai tanpa Anda."); return show("p-wait"); }
-    if (answeredKey === s.qKey) return show("p-sent");
+    if (answeredKey === s.qKey) { paintSent(); return show("p-sent"); }
+    checkAnswered(s);
     $("#pNum").textContent = tx`Soal ${s.idx + 1}/${s.total}`;
     const box = $("#pBtns");
+    if (box.dataset.k.split("/")[0] !== s.qKey) $("#status").textContent = "PIN " + pin;
     if (s.tfr) watchTf(s.qKey);
     const step1 = s.tfr && s.step === 1, view = s.qKey + (s.tfr ? "/" + s.step : "");
     if (box.dataset.k !== view) {
@@ -148,7 +151,7 @@ function render() {
       $("#pText").classList.toggle("hidden", !s.text);
       box.className = "pbtns n" + s.nOpt + (opts ? " withtext" : "");
       // B/S + alasan: langkah 1 hanya BENAR/SALAH (terkunci begitu diklik), langkah 2 hanya alasan
-      const tfPick = s.tfr ? tfVal : null, noTf = s.tfr && !step1 && tfPick == null, tfDone = step1 && tfPick != null;
+      const tfPick = s.tfr ? tfVal : null, noTf = s.tfr && !step1 && tfPick === undefined, tfDone = step1 && tfPick != null;
       if (step1) box.className = "pbtns n2";
       box.innerHTML = step1 ? ["BENAR", "SALAH"].map((w, t) => `<button class="pbtn tfb tb${t}${tfPick === t ? " picked" : ""}" data-t="${t}"><span>${tfWord(w)}</span></button>`).join("")
         : Object.values(s.labels || {}).map((l, i) => `<button class="pbtn c${i}" data-i="${i}"><span>${SHAPES[i]} ${esc(tfWord(l))}</span>${opts ? `<span class="otext">${esc(opts[i])}</span>` : ""}</button>`).join("");
@@ -159,8 +162,7 @@ function render() {
       $("#pMulti").classList.toggle("hidden", !s.multi && !s.tfr);
       $("#pMulti").textContent = tfDone ? tx`Anda memilih ${tfWord(["BENAR", "SALAH"][tfPick])} (terkunci). Tunggu, pilihan alasan segera muncul.`
         : step1 ? tx("Langkah 1 dari 2: pilih BENAR atau SALAH. Pilihan langsung terkunci saat diklik.")
-        : noTf && tfPick === undefined ? ""
-        : noTf ? tx("BENAR/SALAH tidak dipilih di langkah 1, jadi soal ini tidak bisa dijawab.")
+        : noTf ? ""
         : s.tfr ? tx`Langkah 2 dari 2: Anda memilih ${tfWord(["BENAR", "SALAH"][tfPick])}. Pilih alasannya; jawaban langsung terkunci.`
         : tx("Jawaban bisa lebih dari satu. Pilih semua yang benar; bisa diubah dan terkunci sendiri saat waktu habis. Pilihan salah mengurangi nilai.");
       $("#pSaved").classList.toggle("hidden", !s.multi);
@@ -177,10 +179,13 @@ function render() {
         : () => answer(s.qKey, Number(b.dataset.i))));
       if (s.multi) showMulti(s.qKey);
     }
+    // langkah 1 terlewat: rules menolak jawaban apa pun, jadi jelaskan alih-alih menampilkan tombol yang tidak bisa diklik
+    if (s.tfr && !step1 && tfVal === null) return show("p-miss");
+    $("#pOver").classList.add("hidden");
     const upd = () => {
       const left = Math.max(0, s.startAt + (step1 ? s.tfMs : s.limitMs) - (Date.now() + db.serverOffset()));
       $("#pCount").textContent = Math.ceil(left / 1000);
-      if (left <= 0) { clearInterval(tick); box.querySelectorAll("button").forEach((b) => (b.disabled = true)); if (s.multi) { multi.over = true; paintMulti(); } }
+      if (left <= 0) { clearInterval(tick); box.querySelectorAll("button").forEach((b) => (b.disabled = true)); $("#pOver").classList.toggle("hidden", !!s.multi || (step1 && tfVal != null)); if (s.multi) { multi.over = true; paintMulti(); } }
     };
     upd(); tick = setInterval(upd, 100);
     return show("p-q");
@@ -256,7 +261,43 @@ async function saveMulti(qKey, mask) {
 const pickedMask = () => [...document.querySelectorAll("#pBtns .picked[data-i]")].reduce((m, b) => m | (1 << Number(b.dataset.i)), 0);
 async function answer(qKey, i) {
   if (answeredKey === qKey) return;
-  answeredKey = qKey; show("p-sent");
-  try { await db.set(`${G}/answers/${qKey}/${uid}`, { c: i, at: TS }); }
-  catch (e) { answeredKey = null; $("#status").textContent = tx("Gagal kirim (waktu habis?)"); render(); }
+  answeredKey = qKey; sentOk = false; paintSent(); show("p-sent");
+  const path = `${G}/answers/${qKey}/${uid}`, mine = () => answeredKey === qKey;
+  try { await db.set(path, { c: i, at: TS }); }
+  catch {
+    // kiriman ulang setelah koneksi putus bisa ditolak karena kiriman pertama sebenarnya sudah tersimpan
+    const old = await db.get(path).catch(() => null);
+    if (!old) { $("#status").textContent = tx("Gagal kirim (waktu habis?)"); if (mine()) { answeredKey = null; render(); } return; }
+  }
+  if (mine()) { sentOk = true; paintSent(); }
 }
+function paintSent() {
+  $("#sentIco").textContent = sentOk ? "🔒" : "⏳";
+  $("#sentMsg").textContent = sentOk ? tx("Jawaban terkunci. Tunggu hasil.") : tx("Mengirim jawaban... Jangan tutup halaman ini.");
+}
+// Halaman dimuat ulang setelah menjawab: tanpa ini tombol tampil lagi padahal server menolak jawaban kedua
+function checkAnswered(s) {
+  const k = `${pin}/${s.qKey}`; if (askKey === k || s.multi) return;
+  askKey = k;
+  db.get(`${G}/answers/${s.qKey}/${uid}`).then((v) => {
+    if (v && askKey === k && !answeredKey && state && state.qKey === s.qKey) { answeredKey = s.qKey; sentOk = true; render(); }
+  }).catch(() => {});
+}
+
+/* ---------- Penjaga koneksi ----------
+ Koneksi HP bisa mati tanpa pemberitahuan (layar terkunci, pindah Wi-Fi/data seluler): layar berhenti di soal lama
+ dan SDK Firebase baru menyadarinya setelah lama. Tiap 8 detik dikirim satu bacaan kecil; bila tidak dijawab, sambung ulang.
+ Batas tunggu digandakan tiap gagal agar jaringan yang hanya lambat tidak terus diputus. */
+let online = false, pinging = false, wait = 5000, netT = null;
+const netBar = (on) => { clearTimeout(netT); if (!on) $("#netBar").classList.add("hidden"); else netT = setTimeout(() => $("#netBar").classList.toggle("hidden", !pin), 2000); };
+db.onConn((v) => { online = v; netBar(!v); });
+async function ping() {
+  if (!pin || !online || pinging || document.hidden) return;
+  pinging = true; let t;
+  const res = await Promise.race([db.ping(`${G}/created`).then(() => "ok", () => "err"), new Promise((r) => { t = setTimeout(r, wait, "late"); })]);
+  clearTimeout(t); pinging = false;
+  if (res === "late") { wait = Math.min(wait * 2, 20000); if (online) db.reconnect(); }
+  else if (res === "ok") wait = 5000;
+}
+setInterval(ping, 8000);
+document.addEventListener("visibilitychange", ping);

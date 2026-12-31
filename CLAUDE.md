@@ -67,6 +67,7 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 
 1. Uji lokal tanpa Firebase: `python3 -m http.server 8000`, buka `host.html?demo=1`, lalu beberapa tab `index.html?demo=1`.
    Uji rules: `node tests/rules.mjs` (emulator Firebase, butuh Java dan berkas jar; lihat `tests/README.md`). Wajib bila `database.rules.json` berubah.
+   Uji koneksi HP: `node tests/koneksi.mjs` (SDK Firebase asli + rules + jaringan yang dimacetkan; lihat `tests/README.md`). Wajib bila `player.js` atau `db.js` berubah.
    Uji otomatis: `node tests/e2e.mjs` dan `node tests/i18n.mjs` (Playwright, mode demo, data fiktif; lihat `tests/README.md`). Wajib `0 gagal` sebelum push ke `main`; tambahkan skenario untuk fitur baru.
 2. **Naikkan penanda versi** di semua impor dan tag `<script>` (`?v=N`) setiap kali file JS berubah, agar browser tidak memakai cache lama (GitHub Pages cache ±10 menit).
 3. Commit dan push ke `main`, tunggu ±1 menit, lalu cek file yang tayang dengan `fetch(..., {cache: "no-store"})`.
@@ -171,6 +172,12 @@ Fase `state.phase`: `lobby` → `question` → `reveal` → `race` → (soal ber
 ## Privasi
 
 - Layar masuk mahasiswa memuat `<details class="privacy">`: data yang dicatat, tujuan, siapa yang melihat, lama simpan, kontak dosen. Perbarui teks ini bila data yang dicatat berubah.
+
+## Layar HP yang tampak macet (31 Des 2026)
+
+- Tidak ada kuota jawab per kelompok; rules dan kode menilai jawaban per `uid`. Laporan "HP freeze" saat kuis kelompok berasal dari keadaan yang tidak dijelaskan layar. Jangan pernah menampilkan tombol mati yang tampak normal: `.pbtn:disabled` redup + `#pOver` (waktu habis), `#p-miss` (B/S + alasan: langkah 1 terlewat).
+- `#p-sent` menulis *Mengirim jawaban...* sampai server menerima, baru *Jawaban terkunci*. Halaman yang dimuat ulang memeriksa jawaban yang sudah tersimpan (`checkAnswered()`).
+- Penjaga koneksi (`ping()` di `player.js`): tiap 8 detik membaca `games/{pin}/created`; tidak dijawab 5 detik (digandakan sampai 20) = `db.reconnect()`. `#netBar` tampil bila terputus > 2 detik.
 
 ## Batas yang diketahui
 
